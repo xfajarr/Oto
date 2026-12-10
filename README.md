@@ -152,8 +152,27 @@ flowchart LR
 Requirements: Node 20+, pnpm, Android Studio (SDK + platform tools), an Android phone or emulator, and a Cloudflare
 account for Workers AI.
 
-**Quick start:** after the one-time setup below, `./dev.sh` starts the backend and Metro, connects the USB phone and
-opens the app. `./dev.sh help` lists the other commands (`backend`, `mobile`, `phone`, `install`, `build`, `test`).
+### Quick start: `dev.sh`
+
+After the one-time setup below (keys in `server/.env`, `EXPO_PUBLIC_API_URL` in `app/.env.local`, dev client
+installed with `./dev.sh build`), one command runs everything:
+
+```bash
+./dev.sh            # backend + Metro, connects the USB phone and opens the app
+```
+
+| Command | What it does |
+| --- | --- |
+| `./dev.sh` | Backend on `:8799` (log lines prefixed `[api]`), Metro on `:8081`, then `adb reverse` and opens the app |
+| `./dev.sh backend` | Backend only (`wrangler dev`, cron trigger enabled) |
+| `./dev.sh mobile` | Metro only |
+| `./dev.sh phone` | Re-connect the USB phone (`adb reverse`) and open the app |
+| `./dev.sh install` | `pnpm install` for app and server |
+| `./dev.sh build` | Build and install the Android dev client (first time only) |
+| `./dev.sh test` | Server and app tests |
+
+Ctrl+C stops everything it started. A port that is already in use is skipped, so it never starts a second copy.
+The script checks that the env files exist but never reads or prints them.
 
 ### 1. Backend
 
