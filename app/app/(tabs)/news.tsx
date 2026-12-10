@@ -39,8 +39,7 @@ function StoryCard({ s, width, ai }: { s: Story; width: number; ai: boolean }) {
         gap: 12,
         justifyContent: 'space-between',
         backgroundColor: breaking ? '#FDEDE3' : C.card,
-        borderWidth: 2,
-        borderBottomWidth: 5,
+        borderBottomWidth: 4,
         borderColor: breaking ? 'rgba(229,83,75,0.35)' : C.border,
         opacity: pressed ? 0.85 : 1,
       })}

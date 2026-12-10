@@ -153,9 +153,6 @@ export default function Receive() {
                   gap: 14,
                   backgroundColor: C.card,
                   borderRadius: 28,
-                  borderWidth: 2,
-                  borderBottomWidth: 5,
-                  borderColor: C.border,
                   padding: 18,
                 }}
               >
@@ -214,7 +211,7 @@ export default function Receive() {
               >
                 <Otter size={44} />
                 <T v="caption" color="#5C3F00" style={{ flex: 1 }}>
-                  Only send on Solana. Coins sent from other networks can't reach this address.
+                  Only send on Solana. Coins sent from other networks can&apos;t reach this address.
                 </T>
               </View>
             </>
