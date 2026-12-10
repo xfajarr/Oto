@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+dist/
+*.apk
+*.aab
+.DS_Store
+# Expo prebuild output (regenerated from app.json); build caches
+app/android/
+app/ios/
+.expo/
+# Generated TTS experiments (large, regenerable)
+docs/voice-samples/
+*.log
