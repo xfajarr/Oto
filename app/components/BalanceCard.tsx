@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics'
-import { ArrowDownToLine, Compass, Wallet, type LucideIcon } from 'lucide-react-native'
+import { ArrowDownToLine, Plus, Wallet, type LucideIcon } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { Otter } from '@/components/Otter'
@@ -7,7 +7,21 @@ import { Logo, T } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import type { Asset } from '@/lib/api'
 
-function Action({ icon: Ic, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+/**
+ * Strip action: a pill on the dark strip with a round icon chip. Pressing sinks it 2px and brightens it.
+ * `primary` gets the sky chip so the main action (Buy) reads first.
+ */
+function Action({
+  icon: Ic,
+  label,
+  onPress,
+  primary,
+}: {
+  icon: LucideIcon
+  label: string
+  onPress: () => void
+  primary?: boolean
+}) {
   const y = useSharedValue(0)
   const face = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }))
   return (
@@ -20,14 +34,38 @@ function Action({ icon: Ic, label, onPress }: { icon: LucideIcon; label: string;
       onPressOut={() => y.set(withTiming(0, { duration: 80 }))}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={{ flex: 1, height: 52, justifyContent: 'center' }}
+      style={{ flex: 1 }}
     >
-      <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, face]}>
-        <Ic size={18} color="#FFFFFF" strokeWidth={2} />
-        <Text style={{ fontFamily: F.black, fontSize: 15, letterSpacing: 0.8, color: '#FFFFFF' }}>
-          {label.toUpperCase()}
-        </Text>
-      </Animated.View>
+      {({ pressed }) => (
+        <Animated.View
+          style={[
+            {
+              height: 52,
+              borderRadius: 18,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              backgroundColor: pressed ? '#24364F' : C.darkSurface,
+            },
+            face,
+          ]}
+        >
+          <View
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: primary ? C.primary : 'rgba(255,255,255,0.12)',
+            }}
+          >
+            <Ic size={16} color={primary ? C.onPrimary : '#FFFFFF'} strokeWidth={2.5} />
+          </View>
+          <Text style={{ fontFamily: F.black, fontSize: 16, color: '#FFFFFF' }}>{label}</Text>
+        </Animated.View>
+      )}
     </Pressable>
   )
 }
@@ -135,15 +173,14 @@ export function BalanceCard({
           </View>
         )}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: 8, padding: 4, paddingTop: 8 }}>
         {connected ? (
           <>
-            <Action icon={Compass} label="Buy" onPress={onBuy} />
-            <View style={{ width: 1, height: 28, backgroundColor: '#22324A' }} />
-            <Action icon={ArrowDownToLine} label="Receive" onPress={onReceive} />
+            <Action icon={Plus} label="Buy" onPress={onBuy} primary />
+            <Action icon={ArrowDownToLine} label="Add funds" onPress={onReceive} />
           </>
         ) : (
-          <Action icon={Wallet} label="Connect wallet" onPress={onConnect} />
+          <Action icon={Wallet} label="Connect wallet" onPress={onConnect} primary />
         )}
       </View>
     </View>
