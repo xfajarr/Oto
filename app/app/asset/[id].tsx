@@ -244,20 +244,20 @@ export default function AssetScreen() {
             <TimeframeTabs options={TFS} value={tf} onChange={setTf} />
           </View>
 
-          <View
-            style={{
-              flexDirection: 'row',
-              gap: 12,
-              backgroundColor: C.card,
-              borderRadius: 24,
-              borderWidth: 2,
-              borderColor: C.border,
-              padding: 16,
-              paddingLeft: 12,
-            }}
-          >
-            <Otter size={48} />
-            <View style={{ flex: 1, gap: 4 }}>
+          {/* Otto speaking: a borderless bubble whose tail corner points at him */}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+            <Otter size={52} />
+            <View
+              style={{
+                flex: 1,
+                gap: 4,
+                backgroundColor: C.card,
+                borderRadius: 22,
+                borderBottomLeftRadius: 6,
+                paddingVertical: 14,
+                paddingHorizontal: 16,
+              }}
+            >
               <T v="label" color={C.muted}>
                 Otto&apos;s take
               </T>
@@ -286,8 +286,6 @@ export default function AssetScreen() {
             accessibilityState={{ expanded: open }}
             style={{
               backgroundColor: '#FFF4D6',
-              borderColor: '#FFE08A',
-              borderWidth: 1,
               borderRadius: 20,
               padding: 16,
               gap: 8,
