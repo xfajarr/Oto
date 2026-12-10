@@ -5,11 +5,12 @@ import { Pressable, StyleProp, Text, View, ViewStyle } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { F } from '@/constants/theme'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost'
+export type ButtonVariant = 'primary' | 'secondary' | 'dark' | 'danger' | 'ghost'
 
 const V = {
   primary: { bg: '#7CBDF2', fg: '#0F2A40', lip: '#4F9AD6', border: 'transparent' },
   secondary: { bg: '#FFFFFF', fg: '#2A74B8', lip: '#C3D7EA', border: '#D9E8F5' },
+  dark: { bg: '#16324A', fg: '#FFFFFF', lip: '#0B1826', border: 'transparent' },
   danger: { bg: '#E5534B', fg: '#FFFFFF', lip: '#B83E37', border: 'transparent' },
   ghost: { bg: 'transparent', fg: '#2A74B8', lip: 'transparent', border: 'transparent' },
 } as const
