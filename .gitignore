@@ -15,3 +15,7 @@ app/ios/
 # Generated TTS experiments (large, regenerable)
 docs/voice-samples/
 *.log
+# Template's AI-agent tooling (not part of the app)
+app/.agents/
+app/.claude/
+app/skills-lock.json
