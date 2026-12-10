@@ -1,0 +1,98 @@
+// Dev-only: compare installed TTS voices on the current brief.
+import * as Speech from 'expo-speech'
+import { useQueryClient } from '@tanstack/react-query'
+import { useRouter } from 'expo-router'
+import { ChevronLeft } from 'lucide-react-native'
+import { useEffect, useState } from 'react'
+import { View } from 'react-native'
+import { Button } from '@/components/Button'
+import { Card } from '@/components/ds'
+import { IconButton, Label, Screen, Segmented, T } from '@/components/ui'
+import { C } from '@/constants/theme'
+import { useBrief } from '@/lib/api'
+import { chunkText, rankVoices, setStoredVoice, SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
+
+const RATES = [0.85, 0.95, 1.0].map((r) => ({ key: String(r), label: r.toFixed(2) }))
+const PITCHES = [0.95, 1.0, 1.05].map((r) => ({ key: String(r), label: r.toFixed(2) }))
+
+export default function VoiceLab() {
+  const router = useRouter()
+  const qc = useQueryClient()
+  const { data: brief } = useBrief([])
+  const { data: chosen } = useVoice()
+  const [voices, setVoices] = useState<ReturnType<typeof rankVoices<Speech.Voice>>>([])
+  const [sel, setSel] = useState<string | undefined>()
+  const [rate, setRate] = useState(String(SPEECH_DEFAULTS.rate))
+  const [pitch, setPitch] = useState(String(SPEECH_DEFAULTS.pitch))
+  const script = (brief?.segments ?? []).flatMap((s) => s.lines).join(' ')
+
+  useEffect(() => {
+    Speech.getAvailableVoicesAsync().then((v) => setVoices(rankVoices(v)))
+    return () => {
+      Speech.stop()
+    }
+  }, [])
+
+  const speak = (id: string) => {
+    setSel(id)
+    Speech.stop()
+    for (const chunk of chunkText(script || 'Good morning. This is a voice test.'))
+      Speech.speak(chunk, { language: 'en-US', voice: id, rate: Number(rate), pitch: Number(pitch) })
+  }
+
+  return (
+    <Screen>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <IconButton icon={ChevronLeft} label="Back" onPress={() => router.back()} />
+        <T v="h1">Voice lab</T>
+      </View>
+      <Button label="Radio voice picker" variant="secondary" small onPress={() => router.push('/voices')} />
+      <T v="caption" color={C.muted}>
+        Tap a voice to read the current brief ({script.length} characters). Best voices first.
+      </T>
+      <View style={{ gap: 8 }}>
+        <Label>Rate</Label>
+        <Segmented options={RATES} value={rate} onChange={setRate} />
+        <Label>Pitch</Label>
+        <Segmented options={PITCHES} value={pitch} onChange={setPitch} />
+        <Button label="Stop" variant="danger" small onPress={() => Speech.stop()} />
+      </View>
+      <View style={{ gap: 12 }}>
+        {voices.map((v) => (
+          <Card
+            key={v.identifier}
+            onPress={() => speak(v.identifier)}
+            style={{ gap: 4, borderColor: sel === v.identifier ? C.primary : C.border }}
+          >
+            <T v="bodyB">{v.name}</T>
+            <T v="caption" color={C.muted} selectable>
+              {v.identifier}
+            </T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <T v="captionB">{v.language}</T>
+              <T v="captionB" color={v.quality === 'Enhanced' ? C.up : C.muted}>
+                {v.quality}
+              </T>
+              {chosen === v.identifier && (
+                <T v="captionB" color="#2A74B8">
+                  In use
+                </T>
+              )}
+            </View>
+            {sel === v.identifier && (
+              <Button
+                label="Use this voice"
+                small
+                onPress={async () => {
+                  await setStoredVoice(v.identifier)
+                  qc.invalidateQueries({ queryKey: ['voice'] })
+                }}
+              />
+            )}
+          </Card>
+        ))}
+        {voices.length === 0 && <T color={C.muted}>No English voices found on this device.</T>}
+      </View>
+    </Screen>
+  )
+}
