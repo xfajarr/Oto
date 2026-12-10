@@ -3,10 +3,10 @@ import * as WebBrowser from 'expo-web-browser'
 import { Headphones, Newspaper } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import { C } from '@/constants/theme'
-import { ago, I, IconButton, Logo, T } from '@/components/ui'
+import { ago, I, Logo, T } from '@/components/ui'
 import type { Asset, NewsItem } from '@/lib/api'
 
-/** News row for a <Group>: logo (or neutral icon), 2-line title, meta, listen button. */
+/** Card-less news row: logo (or neutral icon), 2-line title, source + age, quiet listen button. */
 export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
@@ -44,17 +44,25 @@ export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
           </T>
         </View>
       </Pressable>
-      <IconButton
-        icon={Headphones}
-        label="Listen to this story"
-        size={36}
-        bg={C.chip}
-        border={false}
+      <Pressable
         onPress={() => {
           Speech.stop()
           Speech.speak(item.title, { language: 'en-US' })
         }}
-      />
+        accessibilityRole="button"
+        accessibilityLabel="Listen to this headline"
+        hitSlop={8}
+        style={({ pressed }) => ({
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: pressed ? C.chip : 'transparent',
+        })}
+      >
+        <I icon={Headphones} size={18} color={C.muted} />
+      </Pressable>
     </View>
   )
 }
