@@ -1,0 +1,365 @@
+import { usePortfolio } from '@/lib/use-portfolio'
+import { ChevronDown, ChevronLeft, ChevronUp, Info, TrendingDown, TrendingUp } from 'lucide-react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useEffect, useMemo, useState } from 'react'
+import { Pressable, View } from 'react-native'
+import { NewsRow } from '@/components/NewsRow'
+import { Otter } from '@/components/Otter'
+import { PriceChart } from '@/components/PriceChart'
+import { TimeframeTabs } from '@/components/TimeframeTabs'
+import {
+  AssetBodySkeleton,
+  AssetHeaderSkeleton,
+  ChartRefreshOverlay,
+  ChartSkeleton,
+  NewsListSkeleton,
+} from '@/components/skeletons'
+import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import {
+  Attribution,
+  compact,
+  Enter,
+  ErrorRow,
+  Group,
+  I,
+  IconButton,
+  Logo,
+  PrimaryButton,
+  Screen,
+  Section,
+  StickyBar,
+  STICKY_SPACE,
+  T,
+  usd,
+} from '@/components/ui'
+import { C } from '@/constants/theme'
+import { Timeframe, useAsset, useChart, useNews, usePrices } from '@/lib/api'
+import { ottoTake, TF_PHRASE } from '@/lib/take'
+
+const TFS = ['1D', '1W', '1M', '3M', '1Y', 'ALL'] as const satisfies readonly Timeframe[]
+
+export default function AssetScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  const router = useRouter()
+  const wallet = useSeekerWallet()
+  const aq = useAsset(id)
+  const { data: a, isLoading, isError } = aq
+  const nq = useNews([id])
+  const news = nq.data ?? []
+  const { data: portfolio } = usePortfolio(wallet.account?.address)
+  const [tf, setTf] = useState<Timeframe>('1W')
+  const cq = useChart(id, tf)
+  const { data: chart, isLoading: chartLoading, isError: chartError } = cq
+  const chartBusy = cq.isFetching
+  const [open, setOpen] = useState(false)
+  const owned = portfolio?.holdings.find((h) => h.assetId === id)?.valueUsd ?? 0
+  const pq = usePrices([id])
+  const tick = pq.data?.prices[id]
+  // Ticking clock (5s) so "Live" can lapse; Date.now() is only called inside the interval callback.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(t)
+  }, [])
+  const tickAt = tick ? Date.parse(tick.updatedAt) : NaN
+  const ageMs = tick && !Number.isNaN(tickAt) ? Math.max(0, Math.max(now, pq.dataUpdatedAt) - tickAt) : Infinity
+  const fresh = ageMs < 30_000
+  const price = tick?.price ?? a?.priceUsd ?? 0
+  const ageText =
+    ageMs === Infinity
+      ? ''
+      : ageMs < 60_000
+        ? `Updated ${Math.round(ageMs / 1000)}s ago`
+        : `Updated ${Math.floor(ageMs / 60_000)}m ago`
+  // 1D: extend the chart with the live tick (only while fresh) so the line keeps moving between 60s chart refreshes.
+  const points = useMemo(() => {
+    const pts = chart?.points ?? []
+    if (tf !== '1D' || !tick || !fresh || !pts.length) return pts
+    const at = Math.floor(tickAt / 1000)
+    return at > pts[pts.length - 1].time ? [...pts, { time: at, value: tick.price }] : pts
+  }, [chart, tf, tick, fresh, tickAt])
+  // Change chip comes from the displayed points so header and chart agree.
+  const first = points[0]?.value
+  const last = points[points.length - 1]?.value
+  const range = first && last !== undefined && points.length > 1 ? (last / first - 1) * 100 : undefined
+  const rangeUsd = first !== undefined && last !== undefined ? last - first : 0
+  const stats = a?.stats
+  const sym = a?.symbol ?? ''
+  const facts = [
+    stats?.marketCapUsd != null && {
+      label: 'Market size',
+      value: compact(stats.marketCapUsd),
+      help: `The total value of every ${sym} token that exists right now.`,
+    },
+    stats?.volume24hUsd != null && {
+      label: 'Traded today',
+      value: compact(stats.volume24hUsd),
+      help: `How much ${sym} changed hands in the last 24 hours. Higher usually means easier to buy and sell.`,
+    },
+    stats?.holders != null && {
+      label: 'People holding',
+      value: Intl.NumberFormat('en-US').format(stats.holders),
+      help: `Wallets that hold ${sym} today.`,
+    },
+    a?.referencePriceUsd != null && {
+      label: 'Real stock price',
+      value: usd(a.referencePriceUsd),
+      help: `The price of the actual share on the stock exchange${a.marketOpen ? '' : ' at its last close'}. The token trades 24/7, so the two can drift apart.`,
+    },
+    a?.premiumPct != null && {
+      label: 'vs. the real stock',
+      value: `${a.premiumPct >= 0 ? '+' : '−'}${Math.abs(a.premiumPct).toFixed(1)}%`,
+      help: `How far the token's price is ${a.premiumPct >= 0 ? 'above' : 'below'} the share price on the stock exchange.`,
+    },
+    a?.marketOpen !== undefined && {
+      label: 'US market',
+      value: a.marketOpen ? 'Open' : 'Closed',
+      help: 'Whether the US stock exchange is open right now. The token trades even when it is closed.',
+    },
+    a && {
+      label: 'Trading hours',
+      value: a.tradingHours,
+      help: a.tradingHours === '24/7' ? 'Buy any time, weekends included.' : 'Trades on weekdays, around the clock.',
+    },
+    a && { label: 'Issued by', value: a.issuer, help: 'The company that holds the real asset behind each token.' },
+  ].filter(Boolean) as FactProps[]
+
+  return (
+    <Screen
+      bottomSpace={STICKY_SPACE}
+      footer={
+        a && (
+          <StickyBar>
+            <View style={{ flex: 1 }}>
+              <T v="caption" color={C.muted}>
+                You own
+              </T>
+              <T v="bodyB">{usd(owned)}</T>
+            </View>
+            <PrimaryButton label="Buy" onPress={() => router.push(`/buy/${id}`)} style={{ flex: 1.4 }} />
+          </StickyBar>
+        )
+      }
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <IconButton
+          icon={ChevronLeft}
+          label="Back"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        />
+        {isLoading && <AssetHeaderSkeleton />}
+        {a && (
+          <>
+            <Logo asset={a} size={48} />
+            <View style={{ flex: 1 }}>
+              <T v="h2" numberOfLines={1}>
+                {a.name.replace(' xStock', '')}
+              </T>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <T v="captionB" color={C.muted}>
+                  {a.symbol}
+                </T>
+                <T v="caption" color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {a.blurb}
+                </T>
+              </View>
+            </View>
+          </>
+        )}
+      </View>
+      {isLoading && (
+        <AssetBodySkeleton>
+          <TimeframeTabs options={TFS} value={tf} onChange={setTf} />
+        </AssetBodySkeleton>
+      )}
+      {isError && <ErrorRow message="We couldn't load this asset." onRetry={() => aq.refetch()} />}
+      {a && (
+        <>
+          <View style={{ gap: 12 }}>
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <T v="display">{usd(price)}</T>
+                {tick && fresh && (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      height: 22,
+                      paddingHorizontal: 8,
+                      borderRadius: 11,
+                      backgroundColor: C.upBg,
+                    }}
+                  >
+                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.up }} />
+                    <T v="captionB" color={C.up}>
+                      Live
+                    </T>
+                  </View>
+                )}
+                {tick && !fresh && ageText !== '' && (
+                  <T v="caption" color={C.muted}>
+                    {ageText}
+                  </T>
+                )}
+              </View>
+              {range !== undefined && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      height: 28,
+                      paddingHorizontal: 10,
+                      borderRadius: 14,
+                      backgroundColor: range >= 0 ? C.upBg : C.downBg,
+                    }}
+                  >
+                    <I icon={range >= 0 ? TrendingUp : TrendingDown} size={14} color={range >= 0 ? C.up : C.down} />
+                    <T v="captionB" color={range >= 0 ? C.up : C.down}>
+                      {`${range >= 0 ? '+' : '−'}$${Math.abs(rangeUsd).toFixed(2)} (${Math.abs(range).toFixed(1)}%)`}
+                    </T>
+                  </View>
+                  <T v="caption" color={C.muted}>
+                    {TF_PHRASE[tf]}
+                  </T>
+                </View>
+              )}
+            </View>
+            {points.length > 1 ? (
+              <View>
+                <PriceChart points={points} up={(range ?? 0) >= 0} tfKey={tf} loading={chartBusy} />
+                {chartBusy && <ChartRefreshOverlay />}
+              </View>
+            ) : chartLoading ? (
+              <ChartSkeleton />
+            ) : chartError ? (
+              <ErrorRow message="The chart isn't available right now." onRetry={() => cq.refetch()} />
+            ) : (
+              <View style={{ height: 220, alignItems: 'center', justifyContent: 'center' }}>
+                <T color={C.muted}>No chart data for this range.</T>
+              </View>
+            )}
+            <TimeframeTabs options={TFS} value={tf} onChange={setTf} />
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: 12,
+              backgroundColor: C.card,
+              borderRadius: 24,
+              borderWidth: 2,
+              borderColor: C.border,
+              padding: 16,
+              paddingLeft: 12,
+            }}
+          >
+            <Otter size={48} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <T v="label" color={C.muted}>
+                OTTO&apos;S TAKE
+              </T>
+              <T v="body">
+                {ottoTake({
+                  name: a.name.replace(' xStock', ''),
+                  pct: range,
+                  tf,
+                  hours: a.tradingHours,
+                })}
+              </T>
+            </View>
+          </View>
+
+          <Section title="About this token">
+            <View>
+              {facts.map((f, i) => (
+                <Fact key={f.label} {...f} first={i === 0} />
+              ))}
+            </View>
+          </Section>
+
+          <Pressable
+            onPress={() => setOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            style={{
+              backgroundColor: '#FFF4D6',
+              borderColor: '#FFE08A',
+              borderWidth: 1,
+              borderRadius: 20,
+              padding: 16,
+              gap: 8,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <T v="h2">What do you actually own?</T>
+              <I icon={open ? ChevronUp : ChevronDown} />
+            </View>
+            {open &&
+              a.explainer.map((line) => (
+                <T key={line} v="caption">
+                  {line}
+                </T>
+              ))}
+          </Pressable>
+
+          <Section title="Latest news">
+            {nq.isLoading ? (
+              <NewsListSkeleton rows={2} />
+            ) : news.length === 0 ? (
+              <T color={C.muted}>No fresh stories for this one.</T>
+            ) : (
+              <Group>
+                {news.slice(0, 4).map((n, i) => (
+                  <Enter key={n.id} i={i}>
+                    <NewsRow item={n} />
+                  </Enter>
+                ))}
+              </Group>
+            )}
+          </Section>
+          <Attribution />
+        </>
+      )}
+    </Screen>
+  )
+}
+
+type FactProps = { label: string; value: string; help: string; first?: boolean }
+
+/** Plain label + value; tap to reveal a one-line explanation. Card-less row with a hairline divider. */
+function Fact({ label, value, help, first }: FactProps) {
+  const [show, setShow] = useState(false)
+  return (
+    <Pressable
+      onPress={() => setShow((v) => !v)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: show }}
+      accessibilityLabel={`${label}, ${value}. Tap for what this means`}
+      style={({ pressed }) => ({
+        paddingVertical: 14,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: C.border,
+        opacity: pressed ? 0.6 : 1,
+        gap: 4,
+      })}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0 }}>
+          {label}
+        </T>
+        <I icon={Info} size={14} color={show ? C.text : '#9DB3C8'} />
+        <T v="bodyB" numberOfLines={1} style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
+          {value}
+        </T>
+      </View>
+      {show && (
+        <T v="caption" color={C.muted}>
+          {help}
+        </T>
+      )}
+    </Pressable>
+  )
+}
