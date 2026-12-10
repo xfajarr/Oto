@@ -1,0 +1,223 @@
+<div align="center">
+
+# Kabarin
+
+**Calm news and simple buying for tokenized stocks on Solana.**
+
+Own a slice of Nvidia, Apple or gold from $5. Otto the otter reads you the news every morning,
+and you can call him to ask what happened. No charts to stare at all day, no buy or sell signals.
+
+Built for the **Solana Seeker** · Data by **CoinGecko** · Swaps by **Jupiter**
+
+<sub>Long Tail Hackathon (CoinGecko × Superteam) · Seeker Mobile Apps track</sub>
+
+</div>
+
+<p align="center">
+  <img src="docs/screenshots/readme/01-onboarding.jpg" width="180" alt="Onboarding" />
+  <img src="docs/screenshots/readme/02-home.jpg" width="180" alt="Home" />
+  <img src="docs/screenshots/readme/04-asset.jpg" width="180" alt="Asset detail with live price" />
+  <img src="docs/screenshots/readme/09-call.jpg" width="180" alt="Call Otto" />
+</p>
+
+---
+
+## Why
+
+Tokenized stocks (Backed **xStocks**, Ondo **USDY**) let anyone hold US stocks and T-bills on Solana, 24/7, from a few
+dollars. But the apps around them are built for traders: dense charts, order books, red and green everywhere.
+
+Beginners mostly want three things:
+
+1. **Know what happened** to the things they own, in plain words.
+2. **Buy a small amount** without learning a trading terminal.
+3. **Not be pushed** into decisions.
+
+Kabarin ("let me know" in Indonesian) is that app. It reads the news to you, explains every number, and never tells you
+to buy or sell.
+
+## Features
+
+| | |
+|---|---|
+| **107 tokenized assets** | Every Solana xStock CoinGecko tracks (stocks, ETFs, gold, silver, T-bills) plus Ondo USDY, with search and filters. |
+| **Morning Radio** | A one-minute spoken brief: breaking moves, the top 3 headlines, each of your assets, and the weekend tape. Read by Otto in an AI voice you pick. |
+| **Call Otto** | A hands-free voice call. Ask "what happened with Nvidia?" and Otto answers from today's prices and news, in two short sentences. |
+| **TL;DR + Breaking** | An AI summary of the last 24 hours, checked against the source headlines, plus rule-based breaking alerts (3% in 1h or 7% in 24h). |
+| **Weekend Tape** | What moved onchain while Wall Street was closed, from Friday's market close. |
+| **Plain-English asset pages** | Price with a live badge, chart from 1D to all time, "Otto's take", tap-to-explain facts, the real stock price and whether the US market is open. |
+| **Buy from $5** | USDC to xStock through Jupiter, signed in your Seeker wallet. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
+| **Portfolio** | Balance and holdings read from your wallet, valued with live prices. |
+
+> Kabarin shares news and data. It is not financial advice and never suggests buying, selling or holding.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/readme/03-discover.jpg" width="160" alt="Discover" />
+  <img src="docs/screenshots/readme/05-buy-ruler.jpg" width="160" alt="Buy with amount ruler" />
+  <img src="docs/screenshots/readme/06-buy-success.jpg" width="160" alt="Buy success" />
+  <img src="docs/screenshots/readme/07-buy-failed.jpg" width="160" alt="Buy failed" />
+  <img src="docs/screenshots/readme/08-radio.jpg" width="160" alt="Morning Radio" />
+</p>
+
+## How CoinGecko API is used
+
+CoinGecko is the primary data source for every price, chart, statistic and headline in the app. All calls go through
+the Kabarin backend with the CoinGecko Pro key, are cached, and are shown with CoinGecko attribution.
+
+| Endpoint | What it powers |
+|---|---|
+| `GET /coins/markets?category=xstocks-ecosystem` | Discovers every xStock (refreshed every 6h) |
+| `GET /coins/list?include_platform=true` | Maps each coin to its Solana mint, so only Solana xStocks are listed |
+| `GET /coins/markets?ids=…` | Asset list: price, 24h change, logo, market cap, 24h volume (60s cache) |
+| `GET /simple/price` | One price snapshot for all assets, with `last_updated_at` (20s cache) |
+| `GET /coins/{id}/market_chart` | Charts for 1D, 1W, 1M, 3M, 1Y and all time |
+| `GET /onchain/simple/networks/solana/token_price/{mints}` | Live onchain price on the asset page (10s), with pool reserves |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` + `/pools/{pool}/ohlcv/{tf}` | Weekend Tape candles and a chart fallback |
+| `GET /onchain/networks/solana/tokens/{mint}/info` | "People holding" (holder count) |
+| `GET /news` | Headlines per asset and for the market; they feed the TL;DR, Morning Radio and Call answers |
+
+**Accuracy notes**
+
+- xStocks are Token-2022 tokens with a *scaled UI amount*. Onchain prices are per raw token, so they are divided by the
+  token's multiplier (for example Netflix is 10×) before display.
+- The onchain tick is only used when the pools are deep (at least $250k) and it agrees with CoinGecko's aggregated
+  price within 2%. Otherwise the app shows the aggregated price. The **Live** badge appears only when the price is
+  less than 30 seconds old.
+- If CoinGecko is briefly unavailable, the backend serves the last known good data from Cloudflare KV instead of an
+  error.
+
+## How Solana Mobile is used
+
+- **Built for the Seeker.** The app started from the Solana Mobile Expo kit and targets Android and the Solana dApp
+  Store.
+- **Seeker Connect (Mobile Wallet Adapter).** Users connect their Seeker wallet from onboarding. Buys are signed
+  in the wallet: Jupiter builds the swap, and the app hands the serialized transaction to
+  `signAndSendTransactions`. Keys never leave the wallet.
+- **Mobile-first features.** Voice brief and voice calls with the microphone, haptics throughout, a QR code to add
+  funds, and deep links.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Phone["Seeker / Android app (Expo)"]
+    UI[Screens] --> RQ[react-query]
+    UI --> W[Seeker Connect wallet]
+  end
+  RQ -->|HTTPS| API
+  W -->|sign swap| SOL[(Solana)]
+  UI -->|quote + swap tx| JUP[Jupiter Swap API]
+
+  subgraph CF["Cloudflare"]
+    API[Worker API · Hono] --> C[Cache API]
+    API --> KV[(KV: last known good)]
+    API --> AI[Workers AI: Aura-2 TTS, Whisper]
+    API --> RL[Rate limiting]
+    CRON[Cron every minute] --> KV
+  end
+
+  API --> CG[CoinGecko Pro API]
+  API --> JP[Jupiter Price v3: multipliers, stock price]
+  API --> RPC[Solana RPC: wallet balances]
+  API --> LLM[LLM router: TL;DR + Call]
+```
+
+**App** (`app/`): Expo SDK 58, React Native 0.88, expo-router, react-query, Reanimated 4, Skia charts
+(react-native-livechart), expo-audio, Seeker Connect.
+
+**Backend** (`server/`): Cloudflare Worker with Hono.
+
+- **Cloudflare services:** Workers AI (Aura-2 voices, Whisper speech-to-text), Cache API, KV, Cron Triggers and the
+  Rate Limiting binding.
+- **Rate limits:** 120 requests per minute per IP on all routes, and 30 per minute on AI routes.
+
+### API
+
+| Route | Description |
+|---|---|
+| `GET /v1/assets` · `/v1/assets/:id` | Asset list and detail (stats, multiplier, stock reference, market open) |
+| `GET /v1/assets/:id/chart?tf=1D\|1W\|1M\|3M\|1Y\|ALL` | Chart points and range change |
+| `GET /v1/prices?ids=` | Live prices with `updatedAt` and `source` |
+| `GET /v1/news?ids=` · `/v1/digest?ids=` | Headlines, AI TL;DR and breaking moves |
+| `GET /v1/weekend-tape?ids=` | Moves since Friday's US market close |
+| `GET /v1/brief?ids=` · `/v1/brief/audio?voice=` | Morning Radio script and cached MP3 |
+| `GET /v1/voices` · `/v1/voices/:id/preview` · `/v1/tts` | Voice list, previews and short spoken replies |
+| `POST /v1/call` | Call Otto: audio or text in, transcript, reply and audio URL out |
+| `GET /v1/portfolio/:wallet` | Holdings (UI-scaled), USDC and SOL, valued with live prices |
+
+## Run it locally
+
+Requirements: Node 20+, pnpm, Android Studio (SDK + platform tools), an Android phone or emulator, and a Cloudflare
+account for Workers AI.
+
+### 1. Backend
+
+```bash
+cd server
+pnpm install
+cp .env.example .env   # fill in the keys below
+pnpm exec wrangler dev --port 8799
+```
+
+| Variable | Needed for |
+|---|---|
+| `COINGECKO_API_KEY` | All market data (CoinGecko Pro) |
+| `SOLANA_RPC_URL` | Wallet balances (use a keyed RPC such as Helius) |
+| `JUPITER_API_KEY` | Token multipliers, underlying stock prices, holdings fallback |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | AI TL;DR and Call replies (any OpenAI-compatible endpoint) |
+| `CALL_MODEL` | Optional faster model just for Call, or `workers-ai` |
+
+Without an LLM key, the TL;DR falls back to rule-based headlines and Call uses Workers AI.
+
+### 2. App
+
+```bash
+cd app
+pnpm install
+echo "EXPO_PUBLIC_API_URL=http://localhost:8799" > .env.local
+pnpm exec expo run:android        # first time: builds the dev client
+# afterwards: pnpm exec expo start --dev-client
+adb reverse tcp:8081 tcp:8081 && adb reverse tcp:8799 tcp:8799
+```
+
+Without `EXPO_PUBLIC_API_URL` the app runs on bundled sample data.
+
+### 3. Deploy the backend
+
+```bash
+cd server
+for k in COINGECKO_API_KEY SOLANA_RPC_URL JUPITER_API_KEY LLM_BASE_URL LLM_API_KEY LLM_MODEL; do
+  pnpm exec wrangler secret put $k
+done
+pnpm exec wrangler deploy
+```
+
+### Tests
+
+```bash
+cd server && pnpm test   # prices, multipliers, market hours, digest validation, brief wording, call guardrails
+cd app && pnpm test      # data layer, Otto's take, voice selection
+```
+
+## Project structure
+
+```
+app/        Expo app (screens in app/app, UI in app/components, data hooks in app/lib)
+server/     Cloudflare Worker API (src/index.ts routes, src/lib.ts pure helpers, src/assets.ts universe)
+docs/       API contract, design notes, screenshots
+```
+
+## Credits
+
+- Market data and news by [CoinGecko](https://www.coingecko.com/en/api)
+- Swaps and price data by [Jupiter](https://jup.ag)
+- Tokenized stocks by [Backed xStocks](https://xstocks.com) and [Ondo](https://ondo.finance)
+- Built on the [Solana Mobile](https://solanamobile.com) Expo kit
+
+## Disclaimer
+
+Kabarin is a hackathon project. Prices can be delayed or differ from the underlying stock. Tokenized stocks are tracker
+certificates, not the shares themselves, and may not be available in every region. Nothing in the app is financial
+advice.
