@@ -1,11 +1,11 @@
 import { usePortfolio } from '@/lib/use-portfolio'
-import { ChevronLeft, TrendingDown, TrendingUp } from 'lucide-react-native'
+import { ChevronDown, ChevronLeft, ChevronUp, Info, TrendingDown, TrendingUp } from 'lucide-react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { NewsRow } from '@/components/NewsRow'
 import { Otter } from '@/components/Otter'
-import { HowItTrades, isXStock, KeyNumbers, WhatYouOwn, XStocksMark } from '@/components/AssetFacts'
+import { isXStock, XStocksMark } from '@/components/AssetFacts'
 import { PriceChart } from '@/components/PriceChart'
 import { TimeframeTabs } from '@/components/TimeframeTabs'
 import {
@@ -30,6 +30,7 @@ import {
   StickyBar,
   STICKY_SPACE,
   T,
+  compact,
   usd,
 } from '@/components/ui'
 import { C } from '@/constants/theme'
@@ -54,6 +55,7 @@ export default function AssetScreen() {
   const { data: chart, isLoading: chartLoading, isError: chartError } = cq
   const chartBusy = cq.isFetching
   const owned = portfolio?.holdings.find((h) => h.assetId === id)?.valueUsd ?? 0
+  const [open, setOpen] = useState(false)
   const pq = usePrices([id], live ? 5_000 : 10_000)
   const tick = pq.data?.prices[id]
   // Ticking clock (5s) so "Live" can lapse; Date.now() is only called inside the interval callback.
@@ -95,6 +97,52 @@ export default function AssetScreen() {
   const last = points[points.length - 1]?.value
   const range = first && last !== undefined && points.length > 1 ? (last / first - 1) * 100 : undefined
   const rangeUsd = first !== undefined && last !== undefined ? last - first : 0
+  const stats = a?.stats
+  const sym = a?.symbol ?? ''
+  const facts = [
+    stats?.marketCapUsd != null && {
+      label: 'Market size',
+      value: compact(stats.marketCapUsd),
+      help: `The total value of every ${sym} token that exists right now.`,
+    },
+    stats?.volume24hUsd != null && {
+      label: 'Traded today',
+      value: compact(stats.volume24hUsd),
+      help: `How much ${sym} changed hands in the last 24 hours. Higher usually means easier to buy and sell.`,
+    },
+    stats?.holders != null && {
+      label: 'People holding',
+      value: Intl.NumberFormat('en-US').format(stats.holders),
+      help: `Wallets that hold ${sym} today.`,
+    },
+    a?.referencePriceUsd != null && {
+      label: 'Real stock price',
+      value: usd(a.referencePriceUsd),
+      help: `The price of the actual share on the stock exchange${a.marketOpen ? '' : ' at its last close'}. The token trades 24/7, so the two can drift apart.`,
+    },
+    a?.premiumPct != null && {
+      label: 'vs. the real stock',
+      value: `${a.premiumPct >= 0 ? '+' : '−'}${Math.abs(a.premiumPct).toFixed(1)}%`,
+      help: `How far the token's price is ${a.premiumPct >= 0 ? 'above' : 'below'} the share price on the stock exchange.`,
+    },
+    a?.marketOpen !== undefined && {
+      label: 'US market',
+      value: a.marketOpen ? 'Open' : 'Closed',
+      help: 'Whether the US stock exchange is open right now. The token trades even when it is closed.',
+    },
+    a && {
+      label: 'Trading hours',
+      value: a.tradingHours,
+      help: a.tradingHours === '24/7' ? 'Buy any time, weekends included.' : 'Trades on weekdays, around the clock.',
+    },
+    a && {
+      label: 'Issued by',
+      value: a.issuer,
+      mark: isXStock(a),
+      help: 'The company that holds the real asset behind each token.',
+    },
+  ].filter(Boolean) as FactProps[]
+
   return (
     <Screen
       bottomSpace={STICKY_SPACE}
@@ -251,9 +299,36 @@ export default function AssetScreen() {
             </View>
           </View>
 
-          <KeyNumbers a={a} />
-          <HowItTrades a={a} price={price} />
-          <WhatYouOwn a={a} />
+          <Section title="About this token">
+            <View>
+              {facts.map((f, i) => (
+                <Fact key={f.label} {...f} first={i === 0} />
+              ))}
+            </View>
+          </Section>
+
+          <Pressable
+            onPress={() => setOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            style={{
+              backgroundColor: '#FFF4D6',
+              borderRadius: 20,
+              padding: 16,
+              gap: 8,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <T v="h2">What do you actually own?</T>
+              <I icon={open ? ChevronUp : ChevronDown} />
+            </View>
+            {open &&
+              a.explainer.map((line) => (
+                <T key={line} v="caption">
+                  {line}
+                </T>
+              ))}
+          </Pressable>
 
           <Section title="Latest news">
             {nq.isLoading ? (
@@ -274,5 +349,44 @@ export default function AssetScreen() {
         </>
       )}
     </Screen>
+  )
+}
+
+type FactProps = { label: string; value: string; help: string; first?: boolean; mark?: boolean }
+
+/** Plain label + value; tap to reveal a one-line explanation. Card-less row with a hairline divider. */
+function Fact({ label, value, help, first, mark }: FactProps) {
+  const [show, setShow] = useState(false)
+  return (
+    <Pressable
+      onPress={() => setShow((v) => !v)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: show }}
+      accessibilityLabel={`${label}, ${value}. Tap for what this means`}
+      style={({ pressed }) => ({
+        paddingVertical: 14,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: C.border,
+        opacity: pressed ? 0.6 : 1,
+        gap: 4,
+      })}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0 }}>
+          {label}
+        </T>
+        <I icon={Info} size={14} color={show ? C.text : '#9DB3C8'} />
+        <View style={{ flex: 1 }} />
+        {mark && <XStocksMark size={18} />}
+        <T v="bodyB" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, textAlign: 'right' }}>
+          {value}
+        </T>
+      </View>
+      {show && (
+        <T v="caption" color={C.muted}>
+          {help}
+        </T>
+      )}
+    </Pressable>
   )
 }
