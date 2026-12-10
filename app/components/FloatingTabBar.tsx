@@ -3,12 +3,7 @@ import { useRouter } from 'expo-router'
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs'
 import { useEffect } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Otter } from '@/components/Otter'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
@@ -90,7 +85,7 @@ const GLIDE = { duration: 280, easing: Easing.out(Easing.cubic) }
 /** The one sky tile behind the active tab; slides (no bounce) when the tab changes. */
 // Fixed geometry of the pill: padding 6, tab 62 wide, gap 2, orb slot 76 after the second tab.
 const TAB_W = 62
-const slotX = (slot: number) => 6 + slot * (TAB_W + 2) + (slot >= 2 ? 76 + 2 : 0)
+const slotX = (slot: number) => 6 + slot * (TAB_W + 2) + (slot >= 2 ? OUTER + 2 : 0)
 // Remember where the tile was, so it still glides if the bar remounts on a screen change.
 let lastX = -1
 
@@ -120,17 +115,24 @@ function Glider({ x }: { x: number }) {
   )
 }
 
-const ORB = 60
+// Orb geometry (all derived, nothing eyeballed):
+// face disc FACE, a darker lip disc LIP px below it, inside a white ring of RING padding + 2px border.
+const FACE = 62
 const LIP = 4
+const RING = 6
+const OUTER = FACE + LIP + RING * 2 + 4 // ring diameter (incl. 2px border each side)
+const R = OUTER / 2
+// Tab rows are 56 tall; the icon row sits ~20px from the top. Center the orb 6px above it so it reads as raised
+// but still lines up with the icons.
+const ORB_CENTER_Y = 14
+const BADGE = 22
+const BADGE_AT = R + R * Math.SQRT1_2 - BADGE / 2 // exactly on the ring edge at 45°, bottom-right
 
-/** Raised 3D orb with Otto in headphones; shares the pill's border so it reads as part of the bar. */
+/** Raised 3D orb with Otto in headphones; the ring shares the pill's border colour so it reads as part of the bar. */
 function RadioOrb() {
   const router = useRouter()
   const press = useSharedValue(0)
-  const face = useAnimatedStyle(() => ({
-    borderBottomWidth: LIP - press.get(),
-    transform: [{ translateY: press.get() }],
-  }))
+  const face = useAnimatedStyle(() => ({ transform: [{ translateY: press.get() }] }))
   return (
     <Pressable
       onPress={() => router.push('/radio')}
@@ -141,28 +143,40 @@ function RadioOrb() {
       onPressOut={() => press.set(withTiming(0, { duration: 110 }))}
       accessibilityRole="button"
       accessibilityLabel="Play Morning Radio"
-      style={{ width: 76, height: 56, alignItems: 'center' }}
+      style={{ width: OUTER, height: 56, alignItems: 'center' }}
     >
       <View
         style={{
           position: 'absolute',
-          top: -32,
-          padding: 4,
-          borderRadius: 99,
+          top: ORB_CENTER_Y - R,
+          width: OUTER,
+          height: OUTER,
+          borderRadius: R,
           backgroundColor: '#FFFFFF',
           borderWidth: 2,
-          borderBottomWidth: 5,
           borderColor: C.border,
+          alignItems: 'center',
+          paddingTop: RING,
         }}
       >
+        {/* lip: same disc, darker, LIP px lower; the face covers it while pressed */}
+        <View
+          style={{
+            position: 'absolute',
+            top: RING + LIP,
+            width: FACE,
+            height: FACE,
+            borderRadius: FACE / 2,
+            backgroundColor: '#4F9AD6',
+          }}
+        />
         <Animated.View
           style={[
             {
-              width: ORB,
-              height: ORB,
-              borderRadius: ORB / 2,
+              width: FACE,
+              height: FACE,
+              borderRadius: FACE / 2,
               backgroundColor: C.primary,
-              borderColor: '#4F9AD6',
               alignItems: 'center',
               justifyContent: 'flex-end',
               overflow: 'hidden',
@@ -170,18 +184,16 @@ function RadioOrb() {
             face,
           ]}
         >
-          <View style={{ marginBottom: -6 }}>
-            <Otter size={56} phones />
-          </View>
+          <Otter size={58} phones />
         </Animated.View>
         <View
           style={{
             position: 'absolute',
-            right: -6,
-            bottom: -6,
-            width: 24,
-            height: 24,
-            borderRadius: 12,
+            left: BADGE_AT - 2,
+            top: BADGE_AT - 2,
+            width: BADGE,
+            height: BADGE,
+            borderRadius: BADGE / 2,
             backgroundColor: C.accent,
             borderWidth: 2,
             borderColor: '#FFFFFF',
@@ -189,8 +201,8 @@ function RadioOrb() {
             justifyContent: 'center',
           }}
         >
-          <Svg width={10} height={10} viewBox="0 0 10 10">
-            <Path d="M2.5 1.5v7l6-3.5z" fill="#7A5300" stroke="#7A5300" strokeWidth={1} strokeLinejoin="round" />
+          <Svg width={9} height={9} viewBox="0 0 10 10">
+            <Path d="M3 1.5v7l5.5-3.5z" fill="#7A5300" stroke="#7A5300" strokeWidth={1} strokeLinejoin="round" />
           </Svg>
         </View>
       </View>
