@@ -37,13 +37,11 @@ import { useRadioVoice } from '@/lib/voices'
 const REPO = 'https://github.com/xfajarr/Kabarin'
 const LOW_SOL = 0.005
 
-// Solid icon discs, one hue per meaning (Morning Sky palette).
+// Solid icon discs. Four hues, each with one meaning: sky = action, navy = info, mint = money, coral = destructive.
 const HUE = {
   sky: '#4F9AD6',
   navy: '#16324A',
   mint: '#1DB17A',
-  amber: '#E9A23B',
-  lilac: '#7C6FE0',
   coral: '#E5534B',
 } as const
 
@@ -254,7 +252,7 @@ export default function Profile() {
           />
           <Row
             icon={Fuel}
-            hue="amber"
+            hue="navy"
             label="Network fees"
             sub={lowSol ? 'Add about $1 of SOL to buy' : 'SOL in your wallet'}
             pill={{ text: sol === undefined ? '…' : `${sol.toFixed(3)} SOL`, tone: lowSol ? 'warn' : 'good' }}
@@ -265,7 +263,7 @@ export default function Profile() {
       <Rows title="Activity">
         <Row
           icon={History}
-          hue="lilac"
+          hue="navy"
           label="Your buys"
           sub={activity.length ? 'Tap to see them' : 'Nothing yet'}
           pill={{ text: String(activity.length), tone: activity.length ? 'info' : 'muted' }}
@@ -312,7 +310,7 @@ export default function Profile() {
           pill={{ text: radioVoice.voice?.label ?? 'On-device', tone: 'info' }}
           onPress={() => router.push('/voices')}
         />
-        <Row icon={Clock} hue="amber" label="Radio time" pill={{ text: 'Soon' }} />
+        <Row icon={Clock} hue="navy" label="Radio time" pill={{ text: 'Soon' }} />
         <Row icon={Bell} hue="navy" label="Notifications" pill={{ text: 'Soon' }} />
       </Rows>
 
@@ -322,7 +320,7 @@ export default function Profile() {
         {__DEV__ && (
           <Row
             icon={Code}
-            hue="lilac"
+            hue="navy"
             label="Developer"
             pill={{ text: dev ? 'Hide' : 'Show' }}
             onPress={() => setDev((v) => !v)}
@@ -330,11 +328,11 @@ export default function Profile() {
         )}
         {__DEV__ && dev && (
           <>
-            <Row icon={Code} hue="lilac" label="Voice lab" onPress={() => router.push('/voice-lab')} />
-            <Row icon={Code} hue="lilac" label="Replay intro" onPress={() => resetOnboarding(qc)} />
+            <Row icon={Code} hue="navy" label="Voice lab" onPress={() => router.push('/voice-lab')} />
+            <Row icon={Code} hue="navy" label="Replay intro" onPress={() => resetOnboarding(qc)} />
             <Row
               icon={Code}
-              hue="lilac"
+              hue="navy"
               label="Demo buys"
               pill={{ text: demoBuy, tone: demoBuy === 'off' ? 'muted' : 'warn' }}
               onPress={() => cycleDemoBuy(qc, demoBuy)}
