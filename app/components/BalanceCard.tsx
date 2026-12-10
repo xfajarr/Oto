@@ -1,19 +1,38 @@
-import { ArrowDownToLine, Plus, TrendingDown, TrendingUp, Wallet } from 'lucide-react-native'
-import { Text, View } from 'react-native'
-import { Button } from '@/components/Button'
+import * as Haptics from 'expo-haptics'
+import { ArrowDownToLine, Compass, Wallet, type LucideIcon } from 'lucide-react-native'
+import { Pressable, Text, View } from 'react-native'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { Otter } from '@/components/Otter'
-import { I, Logo, T } from '@/components/ui'
+import { Logo, T } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import type { Asset } from '@/lib/api'
 
-const INK = '#0F2A40'
-const INK_SOFT = 'rgba(15,42,64,0.62)'
+function Action({ icon: Ic, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+  const y = useSharedValue(0)
+  const face = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }))
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => {
+        y.set(withTiming(2, { duration: 80 }))
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+      }}
+      onPressOut={() => y.set(withTiming(0, { duration: 80 }))}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ flex: 1, height: 52, justifyContent: 'center' }}
+    >
+      <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, face]}>
+        <Ic size={18} color="#FFFFFF" strokeWidth={2} />
+        <Text style={{ fontFamily: F.black, fontSize: 15, letterSpacing: 0.8, color: '#FFFFFF' }}>
+          {label.toUpperCase()}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  )
+}
 
-/**
- * Home balance: one calm sky card with Kabarin's 3D lip.
- * Amount first, a 24h change pill when there is one, and the two actions inside the card.
- * Otto peeks in only when there is nothing to show yet; holders see their asset logos instead.
- */
+/** Dark frame, sky top panel (logos, big balance, change), dark action strip. */
 export function BalanceCard({
   connected,
   total,
@@ -32,102 +51,101 @@ export function BalanceCard({
   onConnect: () => void
 }) {
   const [dollars, cents] = total.toFixed(2).split('.')
-  const empty = logos.length === 0
-  const shown = logos.slice(0, 3)
+  const shown = logos.slice(0, 4)
   const more = logos.length - shown.length
+  const ink = connected ? '#0F2A40' : 'rgba(15,42,64,0.45)'
   const up = changeUsd >= 0
-  const hasChange = connected && Math.abs(changeUsd) >= 0.005
-
   return (
-    <View
-      style={{
-        backgroundColor: C.primary,
-        borderRadius: 28,
-        borderBottomWidth: 5,
-        borderColor: '#4F9AD6',
-        padding: 20,
-        gap: 16,
-        overflow: 'hidden',
-      }}
-    >
-      {empty && (
-        <View pointerEvents="none" style={{ position: 'absolute', right: -6, top: 18 }}>
-          <Otter size={104} mood={connected ? 'happy' : 'default'} />
-        </View>
-      )}
-
-      <View style={{ gap: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 }}>
-          <T v="captionB" color={INK_SOFT} numberOfLines={1} style={{ flex: 1 }}>
-            Total balance
-          </T>
-          {!empty && (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {shown.map((a, i) => (
-                <View
-                  key={a.id}
-                  style={{ marginLeft: i ? -8 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.primary }}
-                >
-                  <Logo asset={a} size={24} />
-                </View>
-              ))}
-              {more > 0 && (
-                <T v="captionB" color={INK_SOFT} style={{ marginLeft: 6 }}>
-                  {`+${more}`}
-                </T>
-              )}
-            </View>
-          )}
-        </View>
-
+    <View style={{ backgroundColor: C.darkBg, borderRadius: 28, padding: 6 }}>
+      <View style={{ backgroundColor: C.primary, borderRadius: 22, padding: 20, gap: 8, overflow: 'hidden' }}>
+        {/* ponytail: Otto peeks in when the card has nothing else to show */}
+        {shown.length === 0 && (
+          <View style={{ position: 'absolute', right: 6, bottom: -18 }} pointerEvents="none">
+            <Otter size={112} mood={connected ? 'happy' : 'default'} />
+          </View>
+        )}
+        <T v="captionB" color="rgba(15,42,64,0.6)">
+          Total balance
+        </T>
+        {shown.length > 0 && (
+          <View style={{ height: 32, flexDirection: 'row', alignItems: 'center' }}>
+            {shown.map((a, i) => (
+              <View
+                key={a.id}
+                style={{
+                  marginLeft: i ? -8 : 0,
+                  borderRadius: 16,
+                  borderWidth: 2,
+                  borderColor: '#FFFFFF',
+                  backgroundColor: '#FFFFFF',
+                }}
+              >
+                <Logo asset={a} size={28} />
+              </View>
+            ))}
+            {more > 0 && (
+              <View
+                style={{
+                  marginLeft: -8,
+                  height: 32,
+                  minWidth: 32,
+                  paddingHorizontal: 6,
+                  borderRadius: 16,
+                  borderWidth: 2,
+                  borderColor: '#FFFFFF',
+                  backgroundColor: C.accent,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <T v="captionB" color="#7A5300">{`+${more}`}</T>
+              </View>
+            )}
+          </View>
+        )}
         <View
           accessible
-          accessibilityLabel={`Total balance ${total.toFixed(2)} dollars`}
+          accessibilityLabel={`Balance ${total.toFixed(2)} dollars`}
           style={{ flexDirection: 'row', alignItems: 'baseline' }}
         >
-          <Text style={{ fontFamily: F.headBold, fontSize: 44, lineHeight: 52, color: connected ? INK : INK_SOFT }}>
+          <Text style={{ fontFamily: F.head, fontSize: 44, lineHeight: 52, color: ink }}>
             {'$' + Number(dollars).toLocaleString('en-US')}
           </Text>
-          <Text style={{ fontFamily: F.head, fontSize: 24, lineHeight: 30, color: INK_SOFT }}>{'.' + cents}</Text>
+          <Text style={{ fontFamily: F.head, fontSize: 24, lineHeight: 30, color: ink }}>{'.' + cents}</Text>
         </View>
-
-        {hasChange ? (
+        {shown.length === 0 && (
+          <T v="caption" color="rgba(15,42,64,0.7)" style={{ maxWidth: '62%' }}>
+            {connected ? 'Add USDC, then pick your first stock.' : 'Connect a wallet to see your assets.'}
+          </T>
+        )}
+        {connected && Math.abs(changeUsd) >= 0.005 && (
           <View
             style={{
               alignSelf: 'flex-start',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 4,
-              height: 28,
-              paddingHorizontal: 10,
-              borderRadius: 14,
+              borderRadius: 18,
+              height: 32,
+              paddingHorizontal: 12,
+              justifyContent: 'center',
               backgroundColor: up ? C.upBg : C.downBg,
             }}
           >
-            <I icon={up ? TrendingUp : TrendingDown} size={14} color={up ? C.up : C.down} />
             <T v="captionB" color={up ? C.up : C.down}>
-              {`${up ? '+' : '−'}$${Math.abs(changeUsd).toFixed(2)} in 24h`}
+              {`${up ? '+' : '−'} $${Math.abs(changeUsd).toFixed(2)} today`}
             </T>
           </View>
-        ) : (
-          <T v="caption" color={INK_SOFT} style={{ maxWidth: '62%' }}>
-            {!connected
-              ? 'Connect your wallet to see your balance.'
-              : empty
-                ? 'Add USDC, then pick your first stock.'
-                : 'No change in the last 24h.'}
-          </T>
         )}
       </View>
-
-      {connected ? (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label="Buy" icon={Plus} variant="dark" onPress={onBuy} style={{ flex: 1 }} />
-          <Button label="Add funds" icon={ArrowDownToLine} variant="secondary" onPress={onReceive} style={{ flex: 1 }} />
-        </View>
-      ) : (
-        <Button label="Connect wallet" icon={Wallet} variant="dark" onPress={onConnect} />
-      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {connected ? (
+          <>
+            <Action icon={Compass} label="Buy" onPress={onBuy} />
+            <View style={{ width: 1, height: 28, backgroundColor: '#22324A' }} />
+            <Action icon={ArrowDownToLine} label="Receive" onPress={onReceive} />
+          </>
+        ) : (
+          <Action icon={Wallet} label="Connect wallet" onPress={onConnect} />
+        )}
+      </View>
     </View>
   )
 }
