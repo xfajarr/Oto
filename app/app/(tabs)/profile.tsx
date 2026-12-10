@@ -16,14 +16,16 @@ import {
   type LucideIcon,
   Mic,
   QrCode,
-  Receipt,
+  DollarSign,
+  Fuel,
+  History,
 } from 'lucide-react-native'
 import { type ReactNode, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { TAB_SPACE } from '@/components/FloatingTabBar'
 import { Otter } from '@/components/Otter'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Attribution, Group, I, Label, Logo, PrimaryButton, Screen, T, usd } from '@/components/ui'
+import { Attribution, I, Label, Logo, PrimaryButton, Screen, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useActivity } from '@/lib/activity'
 import { useAssets } from '@/lib/api'
@@ -35,105 +37,116 @@ import { useRadioVoice } from '@/lib/voices'
 const REPO = 'https://github.com/xfajarr/Kabarin'
 const LOW_SOL = 0.005
 
-/** iOS-style grouped row: tinted icon tile, label, value, chevron. */
+// Solid icon discs, one hue per meaning (Morning Sky palette).
+const HUE = {
+  sky: '#4F9AD6',
+  navy: '#16324A',
+  mint: '#1DB17A',
+  amber: '#E9A23B',
+  lilac: '#7C6FE0',
+  coral: '#E5534B',
+} as const
+
+type Pill = { text: string; tone?: 'muted' | 'good' | 'warn' | 'info' }
+const PILL = {
+  muted: { bg: C.bg, fg: C.muted },
+  good: { bg: C.upBg, fg: C.up },
+  warn: { bg: '#FDEDE3', fg: C.down },
+  info: { bg: C.chip, fg: '#2A74B8' },
+}
+
+/**
+ * One row = one soft card with Kabarin's 3D lip; pressing sinks it into the lip.
+ * Solid colored icon disc on the left, an optional status pill on the right.
+ */
 function Row({
   icon,
-  tint = C.chip,
-  color = C.onPrimary,
+  hue,
   label,
-  value,
+  sub,
+  pill,
   onPress,
-  soon,
   danger,
 }: {
   icon: LucideIcon
-  tint?: string
-  color?: string
+  hue: keyof typeof HUE
   label: string
-  value?: ReactNode
+  sub?: string
+  pill?: Pill
   onPress?: () => void
-  soon?: boolean
   danger?: boolean
 }) {
+  const p = pill && PILL[pill.tone ?? 'muted']
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        Haptics.selectionAsync().catch(() => {})
+        onPress?.()
+      }}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={label}
+      accessibilityLabel={[label, sub, pill?.text].filter(Boolean).join(', ')}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
-        minHeight: 56,
-        opacity: pressed ? 0.6 : 1,
+        gap: 14,
+        minHeight: 72,
+        paddingHorizontal: 14,
+        borderRadius: 24,
+        backgroundColor: C.card,
+        borderBottomWidth: pressed ? 1 : 4,
+        borderColor: C.border,
+        transform: [{ translateY: pressed ? 3 : 0 }],
       })}
     >
       <View
         style={{
-          width: 32,
-          height: 32,
-          borderRadius: 10,
-          backgroundColor: danger ? '#FDEDE3' : tint,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          backgroundColor: HUE[hue],
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <I icon={icon} size={17} color={danger ? C.down : color} />
+        <I icon={icon} size={20} color="#FFFFFF" />
       </View>
-      <T v="bodyB" color={danger ? C.down : C.text} style={{ flex: 1 }}>
-        {label}
-      </T>
-      {soon ? (
+      <View style={{ flex: 1 }}>
+        <T v="bodyB" color={danger ? C.down : C.text} numberOfLines={1}>
+          {label}
+        </T>
+        {sub && (
+          <T v="caption" color={C.muted} numberOfLines={1}>
+            {sub}
+          </T>
+        )}
+      </View>
+      {p && (
         <View
           style={{
-            borderRadius: 10,
-            paddingHorizontal: 8,
-            height: 22,
+            borderRadius: 14,
+            paddingHorizontal: 10,
+            height: 28,
             justifyContent: 'center',
-            backgroundColor: C.bg,
+            backgroundColor: p.bg,
           }}
         >
-          <T v="captionB" color={C.muted}>
-            Soon
+          <T v="captionB" color={p.fg}>
+            {pill!.text}
           </T>
         </View>
-      ) : typeof value === 'string' ? (
-        <T v="caption" color={C.muted}>
-          {value}
-        </T>
-      ) : (
-        value
       )}
-      {onPress && !danger && <I icon={ChevronRight} size={16} color={C.muted} />}
+      {onPress && !danger && <I icon={ChevronRight} size={18} color={C.muted} />}
     </Pressable>
   )
 }
 
-/** Small balance tile; `warn` tints it when the balance is too low to be useful. */
-function Tile({ label, value, hint, warn }: { label: string; value: string; hint: string; warn?: boolean }) {
-  return (
-    <View
-      style={{
-        flex: 1,
-        gap: 2,
-        padding: 14,
-        borderRadius: 20,
-        backgroundColor: warn ? '#FDEDE3' : C.card,
-        borderWidth: 2,
-        borderColor: warn ? 'rgba(229,83,75,0.3)' : C.border,
-      }}
-    >
-      <T v="caption" color={C.muted}>
-        {label}
-      </T>
-      <T v="h2">{value}</T>
-      <T v="caption" color={warn ? C.down : C.muted} numberOfLines={2}>
-        {hint}
-      </T>
-    </View>
-  )
-}
+const Rows = ({ title, children }: { title?: string; children: ReactNode }) => (
+  <View style={{ gap: 8 }}>
+    {title && <Label>{title}</Label>}
+    {children}
+  </View>
+)
 
 export default function Profile() {
   const qc = useQueryClient()
@@ -147,6 +160,7 @@ export default function Profile() {
   const radioVoice = useRadioVoice()
   const [copied, setCopied] = useState(false)
   const [dev, setDev] = useState(false)
+  const [showActivity, setShowActivity] = useState(false)
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const sol = portfolio?.sol
@@ -166,9 +180,9 @@ export default function Profile() {
       <View style={{ alignItems: 'center', gap: 8, paddingTop: 8 }}>
         <View
           style={{
-            width: 88,
-            height: 88,
-            borderRadius: 44,
+            width: 112,
+            height: 112,
+            borderRadius: 56,
             backgroundColor: C.primary,
             borderWidth: 4,
             borderColor: C.card,
@@ -177,7 +191,7 @@ export default function Profile() {
             overflow: 'hidden',
           }}
         >
-          <Otter size={84} />
+          <Otter size={108} />
         </View>
         {address ? (
           <>
@@ -223,107 +237,114 @@ export default function Profile() {
       </View>
 
       {address && (
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Tile label="Ready to invest" value={portfolio ? `${usd(portfolio.usdc)}` : '…'} hint="USDC in your wallet" />
-          <Tile
-            label="For network fees"
-            value={sol === undefined ? '…' : `${sol.toFixed(3)} SOL`}
-            hint={lowSol ? 'Low: add about $1 of SOL' : 'Enough for fees'}
-            warn={lowSol}
-          />
-        </View>
-      )}
-
-      {address && (
-        <Group>
-          <Row icon={QrCode} label="Add funds" onPress={() => router.push('/receive')} />
-        </Group>
-      )}
-
-      <View style={{ gap: 8 }}>
-        <Label>Activity</Label>
-        <Group>
-          {activity.length === 0 ? (
-            <Row icon={Receipt} label="No buys yet" value="Your buys show up here" />
-          ) : (
-            activity.slice(0, 5).map((a) => {
-              const asset = assets.find((x) => x.id === a.assetId)
-              return (
-                <Pressable
-                  key={a.signature}
-                  onPress={() => WebBrowser.openBrowserAsync(`https://solscan.io/tx/${a.signature}`)}
-                  accessibilityRole="link"
-                  accessibilityLabel={`Bought ${a.name}, view on Solscan`}
-                  style={({ pressed }) => ({
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                    minHeight: 60,
-                    opacity: pressed ? 0.6 : 1,
-                  })}
-                >
-                  <Logo asset={asset ?? { kind: 'stock', symbol: a.symbol }} size={32} />
-                  <View style={{ flex: 1 }}>
-                    <T v="bodyB" numberOfLines={1}>
-                      Bought {a.name.replace(' xStock', '')}
-                    </T>
-                    <T v="caption" color={C.muted}>
-                      {when(a.at)}
-                    </T>
-                  </View>
-                  <T v="bodyB">{usd(a.usd)}</T>
-                </Pressable>
-              )
-            })
-          )}
-        </Group>
-      </View>
-
-      <View style={{ gap: 8 }}>
-        <Label>Morning Radio</Label>
-        <Group>
+        <Rows>
           <Row
-            icon={Mic}
-            label="Otto's voice"
-            value={radioVoice.voice?.label ?? 'On-device'}
-            onPress={() => router.push('/voices')}
+            icon={QrCode}
+            hue="sky"
+            label="Add funds"
+            sub="USDC or stocks on Solana"
+            onPress={() => router.push('/receive')}
           />
-          <Row icon={Clock} label="Radio time" soon />
-          <Row icon={Bell} label="Notifications" soon />
-        </Group>
-      </View>
+          <Row
+            icon={DollarSign}
+            hue="mint"
+            label="Ready to invest"
+            sub="USDC in your wallet"
+            pill={{ text: portfolio ? usd(portfolio.usdc) : '…', tone: 'info' }}
+          />
+          <Row
+            icon={Fuel}
+            hue="amber"
+            label="Network fees"
+            sub={lowSol ? 'Add about $1 of SOL to buy' : 'SOL in your wallet'}
+            pill={{ text: sol === undefined ? '…' : `${sol.toFixed(3)} SOL`, tone: lowSol ? 'warn' : 'good' }}
+          />
+        </Rows>
+      )}
 
-      <View style={{ gap: 8 }}>
-        <Label>About</Label>
-        <Group>
-          <Row icon={Info} label="Not financial advice" value="News and data only" />
-          <Row icon={FileText} label="How Kabarin works" onPress={() => WebBrowser.openBrowserAsync(REPO)} />
-          {__DEV__ && (
-            <Row icon={Code} label="Developer" value={dev ? 'Hide' : 'Show'} onPress={() => setDev((v) => !v)} />
-          )}
-          {__DEV__ && dev && (
-            <>
-              <Row icon={Code} label="Voice lab" onPress={() => router.push('/voice-lab')} />
-              <Row icon={Code} label="Replay intro" onPress={() => resetOnboarding(qc)} />
-              <Row
-                icon={Code}
-                label="Demo buys"
-                value={
-                  <T v="captionB" color={demoBuy === 'off' ? C.muted : C.down}>
-                    {demoBuy}
+      <Rows title="Activity">
+        <Row
+          icon={History}
+          hue="lilac"
+          label="Your buys"
+          sub={activity.length ? 'Tap to see them' : 'Nothing yet'}
+          pill={{ text: String(activity.length), tone: activity.length ? 'info' : 'muted' }}
+          onPress={activity.length ? () => setShowActivity((v) => !v) : undefined}
+        />
+        {showActivity &&
+          activity.slice(0, 5).map((a) => {
+            const asset = assets.find((x) => x.id === a.assetId)
+            return (
+              <Pressable
+                key={a.signature}
+                onPress={() => WebBrowser.openBrowserAsync(`https://solscan.io/tx/${a.signature}`)}
+                accessibilityRole="link"
+                accessibilityLabel={`Bought ${a.name}, view on Solscan`}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  minHeight: 56,
+                  paddingHorizontal: 18,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Logo asset={asset ?? { kind: 'stock', symbol: a.symbol }} size={32} />
+                <View style={{ flex: 1 }}>
+                  <T v="bodyB" numberOfLines={1}>
+                    {a.name.replace(' xStock', '')}
                   </T>
-                }
-                onPress={() => cycleDemoBuy(qc, demoBuy)}
-              />
-            </>
-          )}
-        </Group>
-      </View>
+                  <T v="caption" color={C.muted}>
+                    {when(a.at)}
+                  </T>
+                </View>
+                <T v="bodyB">{usd(a.usd)}</T>
+              </Pressable>
+            )
+          })}
+      </Rows>
 
-      {address && (
-        <Group>
+      <Rows title="Morning Radio">
+        <Row
+          icon={Mic}
+          hue="sky"
+          label="Otto's voice"
+          pill={{ text: radioVoice.voice?.label ?? 'On-device', tone: 'info' }}
+          onPress={() => router.push('/voices')}
+        />
+        <Row icon={Clock} hue="amber" label="Radio time" pill={{ text: 'Soon' }} />
+        <Row icon={Bell} hue="navy" label="Notifications" pill={{ text: 'Soon' }} />
+      </Rows>
+
+      <Rows title="About">
+        <Row icon={FileText} hue="navy" label="How Kabarin works" onPress={() => WebBrowser.openBrowserAsync(REPO)} />
+        <Row icon={Info} hue="mint" label="Not financial advice" sub="Otto shares news and data only" />
+        {__DEV__ && (
+          <Row
+            icon={Code}
+            hue="lilac"
+            label="Developer"
+            pill={{ text: dev ? 'Hide' : 'Show' }}
+            onPress={() => setDev((v) => !v)}
+          />
+        )}
+        {__DEV__ && dev && (
+          <>
+            <Row icon={Code} hue="lilac" label="Voice lab" onPress={() => router.push('/voice-lab')} />
+            <Row icon={Code} hue="lilac" label="Replay intro" onPress={() => resetOnboarding(qc)} />
+            <Row
+              icon={Code}
+              hue="lilac"
+              label="Demo buys"
+              pill={{ text: demoBuy, tone: demoBuy === 'off' ? 'muted' : 'warn' }}
+              onPress={() => cycleDemoBuy(qc, demoBuy)}
+            />
+          </>
+        )}
+        {address && (
           <Row
             icon={LogOut}
+            hue="coral"
             label="Disconnect wallet"
             danger
             onPress={async () => {
@@ -331,8 +352,9 @@ export default function Profile() {
               router.replace('/')
             }}
           />
-        </Group>
-      )}
+        )}
+      </Rows>
+
       <Attribution />
     </Screen>
   )
