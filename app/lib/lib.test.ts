@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calmDays, ActivityItem } from './activity'
 import { api, Asset, ChartResponse } from './api'
-import { ago } from './time'
+import { ago, bucketOf } from './time'
 import { resolveVoiceId } from './voices-resolve'
 import { chunkText, rankVoices } from './voice-rank'
 import { outToTokens, usdToUsdcUnits } from './jupiter'
@@ -136,5 +136,14 @@ describe("Otto's take", () => {
   it('turns a range % into a dollar move', () => {
     expect(rangeDelta(110, 10)).toBeCloseTo(10)
     expect(rangeDelta(90, -10)).toBeCloseTo(-10)
+  })
+})
+
+describe('news buckets', () => {
+  const ref = Date.parse('2026-12-11T12:00:00Z')
+  it('groups by age', () => {
+    expect(bucketOf('2026-12-11T11:30:00Z', ref)).toBe('Last hour')
+    expect(bucketOf('2026-12-11T01:00:00Z', ref)).toBe('Today')
+    expect(bucketOf('2026-12-09T12:00:00Z', ref)).toBe('Earlier')
   })
 })

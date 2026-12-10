@@ -8,3 +8,10 @@ export function ago(iso: string, now = Date.now()) {
   if (min < 1440) return `${Math.floor(min / 60)}h ago`
   return `${Math.floor(min / 1440)}d ago`
 }
+
+export type Bucket = 'Last hour' | 'Today' | 'Earlier'
+/** News grouping relative to `ref` (pass the query's fetch time, not Date.now(), to keep render pure). */
+export function bucketOf(iso: string, ref: number): Bucket {
+  const min = (ref - new Date(iso).getTime()) / 60000
+  return min < 60 ? 'Last hour' : min < 1440 ? 'Today' : 'Earlier'
+}
