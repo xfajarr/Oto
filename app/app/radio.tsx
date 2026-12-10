@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { Otter } from '@/components/Otter'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Sparkles, AlignLeft, ChevronDown, Pause, Play, SkipBack, SkipForward, Phone } from 'lucide-react-native'
+import { AudioLines, AlignLeft, ChevronDown, Pause, Play, SkipBack, SkipForward, Phone } from 'lucide-react-native'
 import { RadioDoneMoment } from '@/components/moments'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
 import { OttoLoader } from '@/components/OttoLoader'
@@ -168,20 +168,21 @@ export default function Radio() {
             border={false}
             onPress={() => router.back()}
           />
+          {/* The dot marks a real state: it shows only while Otto is actually reading. */}
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               gap: 8,
-              backgroundColor: C.accent,
+              backgroundColor: playing ? C.accent : C.darkSurface,
               borderRadius: 18,
               height: 36,
-              paddingHorizontal: 12,
+              paddingHorizontal: 14,
             }}
           >
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.darkBg }} />
-            <T v="label" color={C.darkBg}>
-              ON AIR
+            {playing && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.darkBg }} />}
+            <T v="label" color={playing ? C.darkBg : C.darkMuted}>
+              {playing ? 'On air' : 'Paused'}
             </T>
           </View>
           <IconButton
@@ -236,7 +237,7 @@ export default function Radio() {
           </Pressable>
           {useMp3 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <I icon={Sparkles} size={12} color={C.darkAccent} />
+              <I icon={AudioLines} size={12} color={C.darkAccent} />
               <T v="caption" color={C.darkAccent}>
                 AI voice
               </T>
@@ -276,7 +277,7 @@ export default function Radio() {
 
         <View style={{ flex: 1, backgroundColor: C.darkSurface, borderRadius: 20, padding: 16, gap: 12 }}>
           <T v="label" color={C.darkMuted}>
-            {transcript ? 'FULL TRANSCRIPT' : 'NOW READING'}
+            {transcript ? 'Full transcript' : 'Now reading'}
           </T>
           {isLoading && <TranscriptSkeleton />}
           {isError && <ErrorRow dark message="We couldn't load today's brief." onRetry={() => refetch()} />}
