@@ -26,8 +26,10 @@ API_PORT=8799   # backend (wrangler dev)
 METRO_PORT=8081 # Expo bundler
 APP_ID=app.oto.mobile
 
-# adb: use the one on PATH, otherwise the Android Studio default location.
-ADB="$(command -v adb || echo "$HOME/Library/Android/sdk/platform-tools/adb")"
+# Android SDK: Android Studio's default location unless ANDROID_HOME is already set (Gradle needs it to build).
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+# adb: use the one on PATH, otherwise the one inside the SDK.
+ADB="$(command -v adb || echo "$ANDROID_HOME/platform-tools/adb")"
 
 say() { printf '\033[1;34m▸ %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m! %s\033[0m\n' "$*"; }
