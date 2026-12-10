@@ -92,9 +92,7 @@ export default function Voices() {
                 key={i}
                 style={{
                   height: 76,
-                  borderRadius: 16,
-                  borderWidth: 2,
-                  borderColor: C.border,
+                  borderRadius: 20,
                   backgroundColor: C.card,
                   padding: 16,
                   flexDirection: 'row',

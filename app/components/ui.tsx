@@ -64,12 +64,7 @@ export { Card } from '@/components/ds'
 export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const rows = Children.toArray(children).filter(Boolean)
   return (
-    <View
-      style={[
-        { backgroundColor: C.card, borderColor: C.border, borderWidth: 2, borderRadius: 16, paddingHorizontal: 16 },
-        style,
-      ]}
-    >
+    <View style={[{ backgroundColor: C.card, borderRadius: 20, paddingHorizontal: 16 }, style]}>
       {rows.map((r, i) => (
         <Fragment key={i}>
           {i > 0 && <View style={{ height: 1, backgroundColor: C.bg }} />}
@@ -385,10 +380,8 @@ export function ErrorRow({ message, onRetry, dark }: { message: string; onRetry:
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        backgroundColor: dark ? C.darkBg : C.card,
-        borderColor: dark ? C.darkBg : C.border,
-        borderWidth: 2,
-        borderRadius: 16,
+        backgroundColor: dark ? C.darkSurface : C.card,
+        borderRadius: 20,
         padding: 12,
       }}
     >

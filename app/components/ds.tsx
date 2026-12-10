@@ -21,9 +21,7 @@ export function Card({
   const face = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }))
   const base = {
     backgroundColor: C.card,
-    borderColor: C.border,
-    borderWidth: 2,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 16,
     gap: 12,
   } as const
