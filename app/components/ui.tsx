@@ -29,17 +29,17 @@ const V = {
   bodyB: { fontFamily: F.bold, fontSize: 15, lineHeight: 22 },
   caption: { fontFamily: F.body, fontSize: 13, lineHeight: 18 },
   captionB: { fontFamily: F.black, fontSize: 13, lineHeight: 18 },
-  label: { fontFamily: F.black, fontSize: 12, lineHeight: 16, letterSpacing: 0.6 },
+  label: { fontFamily: F.black, fontSize: 13, lineHeight: 18 },
 } satisfies Record<string, TextStyle>
 
 export function T({ v = 'body', color = C.text, style, ...p }: TextProps & { v?: keyof typeof V; color?: string }) {
   return <Text {...p} style={[V[v], { color }, style]} />
 }
 
-export function Label({ children, color = '#8FA4BC' }: { children: string; color?: string }) {
+export function Label({ children, color = C.muted }: { children: string; color?: string }) {
   return (
-    <T v="label" color={color} style={{ letterSpacing: 2 }}>
-      {children.toUpperCase()}
+    <T v="label" color={color}>
+      {children}
     </T>
   )
 }

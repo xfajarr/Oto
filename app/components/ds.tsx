@@ -56,11 +56,7 @@ export function Card({
 }
 
 export function SectionLabel({ children, color = '#8FA4BC' }: { children: string; color?: string }) {
-  return (
-    <Text style={{ fontFamily: F.black, fontSize: 12, lineHeight: 16, letterSpacing: 2, color }}>
-      {children.toUpperCase()}
-    </Text>
-  )
+  return <Text style={{ fontFamily: F.black, fontSize: 13, lineHeight: 18, color }}>{children}</Text>
 }
 
 const ROLES = {

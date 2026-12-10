@@ -259,7 +259,7 @@ export default function AssetScreen() {
             <Otter size={48} />
             <View style={{ flex: 1, gap: 4 }}>
               <T v="label" color={C.muted}>
-                OTTO&apos;S TAKE
+                Otto&apos;s take
               </T>
               <T v="body">
                 {ottoTake({
