@@ -1,0 +1,154 @@
+import * as Haptics from 'expo-haptics'
+import { type ReactNode, useEffect } from 'react'
+import { View } from 'react-native'
+import Animated, {
+  Easing,
+  FadeInDown,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Svg, { Path } from 'react-native-svg'
+import { T } from '@/components/ui'
+import { C } from '@/constants/theme'
+
+const APath = Animated.createAnimatedComponent(Path)
+
+const TONES = {
+  success: { bg: '#E9FBF4', disc: '#1DB17A', halo: '#BFEFDB', title: '#0E6B4E' },
+  error: { bg: '#FDEDE3', disc: '#E5534B', halo: '#F8CFC4', title: '#B5400B' },
+} as const
+
+// Strokes drawn on a 100x100 canvas; lengths for the dash "draw-in".
+const CHECK = { d: 'M30 52 L44 66 L72 38', len: 60 }
+const CROSS = { d: 'M36 36 L64 64 M64 36 L36 64', len: 80 }
+
+/** Disc and halo fade in, then the mark draws itself. */
+function Mark({ kind }: { kind: 'success' | 'error' }) {
+  const reduce = useReducedMotion()
+  const t = TONES[kind]
+  const mark = kind === 'success' ? CHECK : CROSS
+  const show = useSharedValue(reduce ? 1 : 0)
+  const draw = useSharedValue(reduce ? 1 : 0)
+
+  // No scale, no spring: the disc fades in, then the mark draws itself once.
+  useEffect(() => {
+    show.set(withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) }))
+    draw.set(withDelay(180, withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) })))
+    Haptics.notificationAsync(
+      kind === 'success' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
+    ).catch(() => {})
+  }, [show, draw, kind])
+
+  const discStyle = useAnimatedStyle(() => ({ opacity: show.get() }))
+  const strokeProps = useAnimatedProps(() => ({ strokeDashoffset: mark.len * (1 - draw.get()) }))
+
+  return (
+    <View style={{ width: 168, height: 168, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View
+        style={[
+          { position: 'absolute', width: 168, height: 168, borderRadius: 84, backgroundColor: t.halo },
+          discStyle,
+        ]}
+      />
+      <Animated.View
+        style={[
+          {
+            width: 112,
+            height: 112,
+            borderRadius: 56,
+            backgroundColor: t.disc,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          discStyle,
+        ]}
+      >
+        <Svg width={112} height={112} viewBox="0 0 100 100">
+          <APath
+            d={mark.d}
+            stroke="#FFFFFF"
+            strokeWidth={9}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+            strokeDasharray={mark.len}
+            animatedProps={strokeProps}
+          />
+        </Svg>
+      </Animated.View>
+    </View>
+  )
+}
+
+/** Full-screen buy result: tone color, animated mark, plain message, a details card and actions. */
+export function ResultScreen({
+  kind,
+  title,
+  body,
+  details,
+  actions,
+}: {
+  kind: 'success' | 'error'
+  title: string
+  body: string
+  details?: [string, string][]
+  actions: ReactNode
+}) {
+  const insets = useSafeAreaInsets()
+  const t = TONES[kind]
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: t.bg,
+        paddingTop: insets.top + 24,
+        paddingBottom: Math.max(insets.bottom, 12) + 8,
+        paddingHorizontal: 20,
+      }}
+    >
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 }}>
+        <Mark kind={kind} />
+        <Animated.View entering={FadeInDown.delay(250).duration(300)} style={{ alignItems: 'center', gap: 8 }}>
+          <T v="display" color={t.title} style={{ textAlign: 'center' }}>
+            {title}
+          </T>
+          <T color={C.muted} style={{ textAlign: 'center', maxWidth: 320 }}>
+            {body}
+          </T>
+        </Animated.View>
+        {details && (
+          <Animated.View
+            entering={FadeInDown.delay(380).duration(300)}
+            style={{ alignSelf: 'stretch', backgroundColor: C.card, borderRadius: 24, paddingHorizontal: 18 }}
+          >
+            {details.map(([k, v], i) => (
+              <View
+                key={k}
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  paddingVertical: 14,
+                  borderTopWidth: i ? 1 : 0,
+                  borderTopColor: C.border,
+                }}
+              >
+                <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0, marginRight: 12 }}>
+                  {k}
+                </T>
+                <T v="bodyB" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {v}
+                </T>
+              </View>
+            ))}
+          </Animated.View>
+        )}
+      </View>
+      <View style={{ gap: 8 }}>{actions}</View>
+    </View>
+  )
+}
