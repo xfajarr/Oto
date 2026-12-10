@@ -37,9 +37,7 @@ export function Sheet({ children }: { children: (close: () => void) => ReactNode
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Animated.View
-        style={[{ position: 'absolute', inset: 0, backgroundColor: 'rgba(15,26,43,0.45)' }, backdrop]}
-      />
+      <Animated.View style={[{ position: 'absolute', inset: 0, backgroundColor: '#13233D73' }, backdrop]} />
       <Pressable style={{ flex: 1 }} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
       <Animated.View style={sheet}>{children(close)}</Animated.View>
     </View>

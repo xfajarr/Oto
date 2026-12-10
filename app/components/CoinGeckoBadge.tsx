@@ -1,6 +1,6 @@
 import { Image } from 'expo-image'
 import * as WebBrowser from 'expo-web-browser'
-import { Pressable } from 'react-native'
+import { Pressable, type StyleProp, type ViewStyle } from 'react-native'
 
 const LIGHT = require('@/assets/coingecko/CG-Lockup-2.svg') // dark wordmark, for light backgrounds
 const DARK = require('@/assets/coingecko/CG-Lockup.svg') // white wordmark, for dark backgrounds
@@ -16,10 +16,12 @@ export function CoinGeckoBadge({
   variant = 'light',
   symbolOnly = false,
   height,
+  style,
 }: {
   variant?: 'light' | 'dark'
   symbolOnly?: boolean
   height?: number
+  style?: StyleProp<ViewStyle>
 }) {
   const h = height ?? (symbolOnly ? 20 : 18)
   const ratio = symbolOnly ? 1000 / 1011 : 1000 / 219
@@ -29,7 +31,11 @@ export function CoinGeckoBadge({
       accessibilityRole="link"
       accessibilityLabel="Data provided by CoinGecko"
       hitSlop={8}
-      style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}
+      style={({ pressed }) => [
+        { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+        style,
+        pressed && { opacity: 0.65 },
+      ]}
     >
       <Image
         source={symbolOnly ? SYMBOL : variant === 'dark' ? DARK : LIGHT}

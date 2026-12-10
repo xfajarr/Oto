@@ -14,7 +14,7 @@ import { type Breaking, heldIds, useAssets, useDigest, useNews, useRefresh } fro
 import { type Bucket, bucketOf } from '@/lib/time'
 import { usePortfolio } from '@/lib/use-portfolio'
 
-const RED = '#E5534B'
+const RED = C.down
 const urlOf = (id: string) => (id.startsWith('http') ? id : null)
 
 type Story =
@@ -38,7 +38,7 @@ function StoryCard({ s, width, ai }: { s: Story; width: number; ai: boolean }) {
         padding: 20,
         gap: 12,
         justifyContent: 'space-between',
-        backgroundColor: breaking ? '#FDEDE3' : C.card,
+        backgroundColor: breaking ? C.downBg : C.card,
         borderBottomWidth: 4,
         borderColor: breaking ? 'rgba(229,83,75,0.35)' : C.border,
         opacity: pressed ? 0.85 : 1,
@@ -73,7 +73,7 @@ function StoryCard({ s, width, ai }: { s: Story; width: number; ai: boolean }) {
               justifyContent: 'center',
             }}
           >
-            <T v="captionB" color="#2A74B8">
+            <T v="captionB" color={C.primary}>
               {String(s.n)}
             </T>
           </View>
@@ -159,11 +159,11 @@ export default function News() {
             height: 36,
             paddingHorizontal: 14,
             borderRadius: 18,
-            backgroundColor: pressed ? C.primary : C.chip,
+            backgroundColor: pressed ? C.border : C.chip,
           })}
         >
-          <I icon={Headphones} size={16} color={C.onPrimary} />
-          <T v="captionB" color={C.onPrimary}>
+          <I icon={Headphones} size={16} color={C.primary} />
+          <T v="captionB" color={C.primary}>
             Radio · 1 min
           </T>
         </Pressable>

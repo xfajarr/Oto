@@ -165,7 +165,7 @@ export default function Buy() {
       borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: on ? C.text : C.bg,
+      backgroundColor: on ? C.text : C.surface,
     }) as const
 
   return (
@@ -192,17 +192,17 @@ export default function Buy() {
             {demo !== 'off' && (
               <View
                 style={{
-                  backgroundColor: C.accent,
+                  backgroundColor: C.softAccent,
                   borderRadius: 10,
                   paddingHorizontal: 8,
                   height: 24,
                   justifyContent: 'center',
                 }}
               >
-                <T v="captionB" color="#5C3F00">{`DEMO · ${demo}`}</T>
+                <T v="captionB" color={C.text}>{`DEMO · ${demo}`}</T>
               </View>
             )}
-            <IconButton icon={X} label="Close" bg={C.bg} border={false} onPress={close} />
+            <IconButton icon={X} label="Close" bg={C.surface} border={false} onPress={close} />
           </View>
 
           {/* Amount: odometer digits; the ruler appears only for a custom amount */}
@@ -253,7 +253,7 @@ export default function Buy() {
           </View>
 
           {/* Receipt-style preview */}
-          <View style={{ backgroundColor: C.bg, borderRadius: 20, paddingHorizontal: 16 }}>
+          <View style={{ backgroundColor: C.surface, borderRadius: 20, paddingHorizontal: 16 }}>
             {details.map(([k, v], i) => (
               <View
                 key={k}

@@ -18,7 +18,7 @@ export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
             width: 40,
             height: 40,
             borderRadius: 20,
-            backgroundColor: C.bg,
+            backgroundColor: C.surface,
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -39,7 +39,7 @@ export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
           <T v="captionB" color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
             {item.source}
           </T>
-          <T v="caption" color="#8FA4BC">
+          <T v="caption" color={C.tertiary}>
             {ago(item.publishedAt)}
           </T>
         </View>

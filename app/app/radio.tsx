@@ -2,6 +2,7 @@ import { usePortfolio } from '@/lib/use-portfolio'
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import * as Speech from 'expo-speech'
 import { useRouter } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
 import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { Otter } from '@/components/Otter'
@@ -148,16 +149,20 @@ export default function Radio() {
 
   if (finished)
     return (
-      <RadioDoneMoment
-        assets={brief?.segments.filter((s) => s.assetId).length ?? 0}
-        minutes={Math.max(1, Math.round(lines.length / 6))}
-        calm={calmDays(activity)}
-        onDone={() => router.back()}
-      />
+      <>
+        <StatusBar style="light" />
+        <RadioDoneMoment
+          assets={brief?.segments.filter((s) => s.assetId).length ?? 0}
+          minutes={Math.max(1, Math.round(lines.length / 6))}
+          calm={calmDays(activity)}
+          onDone={() => router.back()}
+        />
+      </>
     )
 
   return (
     <Screen bg={C.darkBg} scroll={false}>
+      <StatusBar style="light" />
       <View style={{ flex: 1, padding: 20, paddingTop: 12, gap: 16 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <IconButton
@@ -174,7 +179,7 @@ export default function Radio() {
               flexDirection: 'row',
               alignItems: 'center',
               gap: 8,
-              backgroundColor: playing ? C.accent : C.darkSurface,
+              backgroundColor: playing ? C.softAccent : C.darkSurface,
               borderRadius: 18,
               height: 36,
               paddingHorizontal: 14,
@@ -227,10 +232,10 @@ export default function Radio() {
               height: 36,
               paddingHorizontal: 14,
               borderRadius: 18,
-              backgroundColor: pressed ? '#22324A' : C.darkSurface,
+              backgroundColor: pressed ? C.darkLine : C.darkSurface,
             })}
           >
-            <Phone size={16} color={C.accent} />
+            <Phone size={16} color={C.softAccent} />
             <T v="captionB" color="#FFFFFF">
               Call Otto
             </T>

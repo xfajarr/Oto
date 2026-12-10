@@ -132,7 +132,7 @@ export default function Voices() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <T v="bodyB">{v.label}</T>
-                    {selected && <I icon={Check} size={18} color="#2A74B8" />}
+                    {selected && <I icon={Check} size={18} color={C.primary} />}
                   </View>
                   <T v="caption" color={C.muted}>
                     {off ? 'Not available yet' : failed === v.id ? 'Preview unavailable right now' : v.description}

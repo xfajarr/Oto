@@ -39,18 +39,18 @@ const LOW_SOL = 0.005
 
 // Solid icon discs. Four hues, each with one meaning: sky = action, navy = info, mint = money, coral = destructive.
 const HUE = {
-  sky: '#4F9AD6',
-  navy: '#16324A',
-  mint: '#1DB17A',
-  coral: '#E5534B',
+  sky: C.darkLine,
+  navy: C.text,
+  mint: C.up,
+  coral: C.down,
 } as const
 
 type Pill = { text: string; tone?: 'muted' | 'good' | 'warn' | 'info' }
 const PILL = {
-  muted: { bg: C.bg, fg: C.muted },
+  muted: { bg: C.surface, fg: C.muted },
   good: { bg: C.upBg, fg: C.up },
-  warn: { bg: '#FDEDE3', fg: C.down },
-  info: { bg: C.chip, fg: '#2A74B8' },
+  warn: { bg: C.downBg, fg: C.down },
+  info: { bg: C.chip, fg: C.primary },
 }
 
 /**

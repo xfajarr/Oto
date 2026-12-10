@@ -82,7 +82,7 @@ const PAGES = [
   {
     title: 'Own a slice of real stocks',
     body: 'Nvidia, Apple, gold and more, as tokens on Solana. Start from $5 with USDC.',
-    bg: '#CFE8FB',
+    bg: C.surface,
     scene: (
       <>
         <Floaty delay={0} style={{ top: 28, left: 18 }}>
@@ -101,7 +101,7 @@ const PAGES = [
   {
     title: 'Otto reads you the news',
     body: 'A one-minute Morning Radio about what you own. Call Otto any time to ask a question.',
-    bg: '#FFF1CC',
+    bg: C.softAccent,
     scene: (
       <>
         <Floaty delay={0} style={{ top: 30, left: 16 }}>
@@ -117,7 +117,7 @@ const PAGES = [
   {
     title: 'Calm, never pushy',
     body: 'No buy or sell signals. Just clear facts in plain words. Your keys stay in your Seeker wallet.',
-    bg: '#DDF5E9',
+    bg: C.darkMuted,
     scene: (
       <>
         <Floaty delay={0} style={{ top: 30, right: 18 }}>

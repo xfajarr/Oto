@@ -74,7 +74,7 @@ export default function VoiceLab() {
                 {v.quality}
               </T>
               {chosen === v.identifier && (
-                <T v="captionB" color="#2A74B8">
+                <T v="captionB" color={C.primary}>
                   In use
                 </T>
               )}

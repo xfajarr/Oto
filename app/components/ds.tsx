@@ -53,14 +53,14 @@ export function Card({
   )
 }
 
-export function SectionLabel({ children, color = '#8FA4BC' }: { children: string; color?: string }) {
-  return <Text style={{ fontFamily: F.black, fontSize: 13, lineHeight: 18, color }}>{children}</Text>
+export function SectionLabel({ children, color = C.tertiary }: { children: string; color?: string }) {
+  return <Text style={{ fontFamily: F.bold, fontSize: 13, lineHeight: 18, color }}>{children}</Text>
 }
 
 const ROLES = {
-  up: { fg: '#0E6B4E', tint: '#E9FBF4' },
-  down: { fg: '#B5400B', tint: '#FDEDE3' },
-  info: { fg: '#2A74B8', tint: '#E3EEF7' },
+  up: { fg: C.up, tint: C.upBg },
+  down: { fg: C.down, tint: C.downBg },
+  info: { fg: C.primary, tint: C.surface },
   reward: { fg: '#7A5300', tint: '#FFF4D6' },
   streak: { fg: '#C26A10', tint: '#FFEBD6' },
 } as const
@@ -89,7 +89,7 @@ export function Badge({
       }}
     >
       {Ic && <Ic size={14} color={r.fg} strokeWidth={2} />}
-      <Text style={{ fontFamily: F.black, fontSize: 12, lineHeight: 16, color: r.fg, letterSpacing: 0.6 }}>
+      <Text style={{ fontFamily: F.bold, fontSize: 12, lineHeight: 16, color: r.fg, letterSpacing: 0.6 }}>
         {label.toUpperCase()}
       </Text>
     </View>
@@ -98,7 +98,7 @@ export function Badge({
 
 export function ProgressBar({ value, color = C.primary }: { value: number; color?: string }) {
   return (
-    <View style={{ height: 12, borderRadius: 6, backgroundColor: '#E3EEF7', overflow: 'hidden' }}>
+    <View style={{ height: 12, borderRadius: 6, backgroundColor: C.surface, overflow: 'hidden' }}>
       <View
         style={{
           width: `${Math.max(0, Math.min(1, value)) * 100}%`,
@@ -139,7 +139,7 @@ export function StatCard({
       <View style={{ backgroundColor: color, paddingVertical: 4, alignItems: 'center' }}>
         <Text
           numberOfLines={1}
-          style={{ fontFamily: F.black, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, color: '#0F1A2B' }}
+          style={{ fontFamily: F.bold, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, color: C.text }}
         >
           {label.toUpperCase()}
         </Text>

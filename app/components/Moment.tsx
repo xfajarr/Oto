@@ -23,7 +23,7 @@ function scallop(w: number, h: number, y: number, r: number, offset: number) {
   return `${d} L${x0 + n * 2 * r} ${h} Z`
 }
 
-function Twinkle({ x, y, delay = 0, color = C.accent }: { x: number; y: number; delay?: number; color?: string }) {
+function Twinkle({ x, y, delay = 0, color = C.softAccent }: { x: number; y: number; delay?: number; color?: string }) {
   const reduced = useReducedMotion()
   // ponytail: static sparkle (fades in once); endless twinkling was decoration with no purpose
   const o = useSharedValue(reduced ? 0.8 : 0)
@@ -77,15 +77,15 @@ export function Moment({
   const { w, h } = size
   const bands = night
     ? [
-        ['#182639', 84, 36, 0],
-        ['#22324A', 58, 30, 20],
-        ['#2E4264', 34, 26, 8],
+        [C.darkSurface, 84, 36, 0],
+        [C.darkLine, 58, 30, 20],
+        [C.softAccent, 34, 26, 8],
         [C.darkBg, 14, 22, 30],
       ]
     : [
         [C.chip, 84, 36, 0],
-        [C.accent, 58, 30, 20],
-        [C.darkAccent, 34, 26, 8],
+        [C.softAccent, 58, 30, 20],
+        [C.darkLine, 34, 26, 8],
         [C.darkBg, 14, 22, 30],
       ]
 
@@ -99,8 +99,8 @@ export function Moment({
           <Svg width={w} height={h} style={{ position: 'absolute' }}>
             <Defs>
               <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={night ? '#182639' : '#9CCBF2'} />
-                <Stop offset="1" stopColor={night ? '#0F1A2B' : '#EEF6FD'} />
+                <Stop offset="0" stopColor={night ? C.darkSurface : C.softAccent} />
+                <Stop offset="1" stopColor={night ? C.darkBg : C.surface} />
               </LinearGradient>
             </Defs>
             <Rect width={w} height={h} fill="url(#sky)" />

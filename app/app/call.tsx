@@ -9,12 +9,13 @@ import {
 import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import * as Speech from 'expo-speech'
+import { StatusBar } from 'expo-status-bar'
 import { Mic, MicOff, MessageSquareText, PhoneOff } from 'lucide-react-native'
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import Animated, { FadeInUp, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { Otter } from '@/components/Otter'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { T } from '@/components/ui'
@@ -362,17 +363,7 @@ export default function Call() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.darkBg }}>
-      <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#9CCBF2" />
-            <Stop offset="0.5" stopColor="#4F9AD6" />
-            <Stop offset="1" stopColor="#0F1A2B" />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#bg)" />
-      </Svg>
-
+      <StatusBar style="light" />
       <View style={{ flex: 1, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12, paddingHorizontal: 20 }}>
         <View style={{ alignItems: 'center', gap: 2 }}>
           <Text style={{ fontFamily: F.bold, fontSize: 17, color: '#FFFFFF' }}>Otto</Text>
@@ -398,7 +389,7 @@ export default function Call() {
             {status}
           </Text>
           {!!note && (
-            <Text style={{ fontFamily: F.body, fontSize: 13, color: C.accent, textAlign: 'center' }}>{note}</Text>
+            <Text style={{ fontFamily: F.body, fontSize: 13, color: C.darkMuted, textAlign: 'center' }}>{note}</Text>
           )}
         </View>
 
@@ -414,9 +405,9 @@ export default function Call() {
               <Svg width={ORB + 70} height={ORB + 70}>
                 <Defs>
                   <RadialGradient id="orb" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0" stopColor="#BFE3FF" stopOpacity="1" />
-                    <Stop offset="0.5" stopColor="#4F9AD6" stopOpacity="0.9" />
-                    <Stop offset="1" stopColor="#4F9AD6" stopOpacity="0" />
+                    <Stop offset="0" stopColor={C.softAccent} stopOpacity="1" />
+                    <Stop offset="0.5" stopColor={C.darkLine} stopOpacity="0.9" />
+                    <Stop offset="1" stopColor={C.darkLine} stopOpacity="0" />
                   </RadialGradient>
                 </Defs>
                 <Circle cx={(ORB + 70) / 2} cy={(ORB + 70) / 2} r={(ORB + 70) / 2} fill="url(#orb)" />
@@ -472,7 +463,7 @@ export default function Call() {
           >
             {muted ? <MicOff size={26} color="#FFFFFF" /> : <Mic size={26} color="#FFFFFF" />}
           </Pressable>
-          <Pressable onPress={hangUp} accessibilityRole="button" accessibilityLabel="End call" style={round('#E5534B')}>
+          <Pressable onPress={hangUp} accessibilityRole="button" accessibilityLabel="End call" style={round(C.accent)}>
             <PhoneOff size={26} color="#FFFFFF" />
           </Pressable>
           <Pressable
@@ -506,7 +497,7 @@ export default function Call() {
             bottom: insets.bottom + 12 + BTN + 12 + 20 + 12,
             maxHeight: '55%',
             borderRadius: 24,
-            backgroundColor: 'rgba(15,26,43,0.88)',
+            backgroundColor: '#13233DE0',
             padding: 12,
           }}
         >
@@ -522,7 +513,7 @@ export default function Call() {
                 style={{
                   alignSelf: t.role === 'user' ? 'flex-end' : 'flex-start',
                   maxWidth: '85%',
-                  backgroundColor: t.role === 'user' ? C.primary : C.darkSurface,
+                  backgroundColor: t.role === 'user' ? C.darkLine : C.darkSurface,
                   borderRadius: 20,
                   borderBottomRightRadius: t.role === 'user' ? 6 : 20,
                   borderBottomLeftRadius: t.role === 'user' ? 20 : 6,

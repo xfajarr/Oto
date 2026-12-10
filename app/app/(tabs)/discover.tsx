@@ -67,7 +67,7 @@ export default function Discover() {
       </ScrollView>
       <View
         style={{
-          backgroundColor: C.accent,
+          backgroundColor: C.softAccent,
           borderRadius: 20,
           paddingVertical: 8,
           paddingHorizontal: 16,

@@ -97,7 +97,7 @@ function GroupedAddress({ address }: { address: string }) {
       {groups.map((g, i) => {
         const key = i === 0 || i === groups.length - 1
         return (
-          <Text key={i} style={{ color: key ? C.text : C.muted, fontFamily: key ? F.black : F.bold }}>
+          <Text key={i} style={{ color: key ? C.text : C.muted, fontFamily: F.bold }}>
             {g + (i < groups.length - 1 ? '  ' : '')}
           </Text>
         )
@@ -124,7 +124,7 @@ export default function Receive() {
       {(close) => (
         <View
           style={{
-            backgroundColor: C.bg,
+            backgroundColor: C.surface,
             borderTopLeftRadius: 32,
             borderTopRightRadius: 32,
             paddingHorizontal: 20,
@@ -168,7 +168,7 @@ export default function Receive() {
                     height: 28,
                   }}
                 >
-                  <T v="captionB" color={C.onPrimary}>
+                  <T v="captionB" color={C.primary}>
                     Solana network
                   </T>
                 </View>
@@ -203,14 +203,14 @@ export default function Receive() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 12,
-                  backgroundColor: C.accent,
+                  backgroundColor: C.softAccent,
                   borderRadius: 20,
                   padding: 14,
                   paddingLeft: 8,
                 }}
               >
                 <Otter size={44} />
-                <T v="caption" color="#5C3F00" style={{ flex: 1 }}>
+                <T v="caption" color={C.text} style={{ flex: 1 }}>
                   Only send on Solana. Coins sent from other networks can&apos;t reach this address.
                 </T>
               </View>

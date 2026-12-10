@@ -19,8 +19,8 @@ import { C } from '@/constants/theme'
 const APath = Animated.createAnimatedComponent(Path)
 
 const TONES = {
-  success: { bg: '#E9FBF4', disc: '#1DB17A', halo: '#BFEFDB', title: '#0E6B4E' },
-  error: { bg: '#FDEDE3', disc: '#E5534B', halo: '#F8CFC4', title: '#B5400B' },
+  success: { bg: C.upBg, disc: C.up, halo: '#BFEFDB', title: C.up },
+  error: { bg: C.downBg, disc: C.down, halo: '#F8CFC4', title: C.down },
 } as const
 
 // Strokes drawn on a 100x100 canvas; lengths for the dash "draw-in".

@@ -55,9 +55,7 @@ export function TimeframeTabs<K extends string>({
             hitSlop={{ top: 6, bottom: 6 }}
             style={{ flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ fontFamily: on ? F.black : F.bold, fontSize: 13, color: on ? '#FFFFFF' : C.muted }}>
-              {k}
-            </Text>
+            <Text style={{ fontFamily: F.bold, fontSize: 13, color: on ? '#FFFFFF' : C.muted }}>{k}</Text>
           </Pressable>
         )
       })}

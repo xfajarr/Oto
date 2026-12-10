@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import type { LucideIcon } from 'lucide-react-native'
 import { Children, Fragment, ReactNode } from 'react'
-import Animated, { FadeInDown } from 'react-native-reanimated'
+import Animated, { Easing, FadeInDown, ReduceMotion } from 'react-native-reanimated'
 import {
   Pressable,
   RefreshControl,
@@ -28,8 +28,8 @@ const V = {
   body: { fontFamily: F.body, fontSize: 15, lineHeight: 22 },
   bodyB: { fontFamily: F.bold, fontSize: 15, lineHeight: 22 },
   caption: { fontFamily: F.body, fontSize: 13, lineHeight: 18 },
-  captionB: { fontFamily: F.black, fontSize: 13, lineHeight: 18 },
-  label: { fontFamily: F.black, fontSize: 13, lineHeight: 18 },
+  captionB: { fontFamily: F.bold, fontSize: 13, lineHeight: 18 },
+  label: { fontFamily: F.bold, fontSize: 13, lineHeight: 18 },
 } satisfies Record<string, TextStyle>
 
 export function T({ v = 'body', color = C.text, style, ...p }: TextProps & { v?: keyof typeof V; color?: string }) {
@@ -67,7 +67,7 @@ export function Group({ children, style }: { children: ReactNode; style?: StyleP
     <View style={[{ backgroundColor: C.card, borderRadius: 20, paddingHorizontal: 16 }, style]}>
       {rows.map((r, i) => (
         <Fragment key={i}>
-          {i > 0 && <View style={{ height: 1, backgroundColor: C.bg }} />}
+          {i > 0 && <View style={{ height: 1, backgroundColor: C.border }} />}
           {r}
         </Fragment>
       ))}
@@ -272,6 +272,7 @@ export function Screen({
   bg = C.bg,
   footer,
   bottomSpace = 0,
+  contentContainerStyle,
   onRefresh,
   refreshing = false,
 }: {
@@ -281,6 +282,7 @@ export function Screen({
   /** Floats over the content (no backdrop); pair with bottomSpace so the last item can scroll clear of it. */
   footer?: ReactNode
   bottomSpace?: number
+  contentContainerStyle?: StyleProp<ViewStyle>
   onRefresh?: () => void
   refreshing?: boolean
 }) {
@@ -288,7 +290,10 @@ export function Screen({
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={['top']}>
       {scroll ? (
         <ScrollView
-          contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 24 + bottomSpace, gap: 24 }}
+          contentContainerStyle={[
+            { padding: 20, paddingTop: 12, paddingBottom: 24 + bottomSpace, gap: 24 },
+            contentContainerStyle,
+          ]}
           refreshControl={
             onRefresh ? (
               <RefreshControl
@@ -365,6 +370,8 @@ export function Enter({ i = 0, children }: { i?: number; children: ReactNode }) 
     <Animated.View
       entering={FadeInDown.duration(220)
         .delay(Math.min(i, 8) * 30)
+        .easing(Easing.out(Easing.cubic))
+        .reduceMotion(ReduceMotion.System)
         .withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] })}
     >
       {children}

@@ -133,7 +133,7 @@ export function RadioDoneMoment({
       stats={
         <>
           <StatCard label="Assets" value={String(assets)} icon={Layers} color={C.darkAccent} />
-          <StatCard label="Minutes" value={String(minutes)} icon={Clock} color={C.accent} />
+          <StatCard label="Minutes" value={String(minutes)} icon={Clock} color={C.softAccent} />
           <StatCard label="Calm days" value={calm === null ? '0' : String(calm)} icon={Leaf} color="#5FD3A5" />
         </>
       }

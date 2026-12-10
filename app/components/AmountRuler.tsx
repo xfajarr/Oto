@@ -22,7 +22,7 @@ const Segment = memo(function Segment({ start }: { start: number }) {
             width={2}
             height={h}
             rx={1}
-            fill={v % 10 === 0 ? '#8FA4BC' : '#C9D8E6'}
+            fill={v % 10 === 0 ? C.tertiary : C.border}
           />
         )
       })}
@@ -142,7 +142,7 @@ export function RollingAmount({ value, muted }: { value: number; muted?: boolean
       {chars.map((ch, i) => (
         // key by position from the right + char: only the digits that change re-mount and animate
         <Animated.View key={`${chars.length - i}-${ch}`} entering={FadeInDown.duration(160)}>
-          <Text style={{ fontFamily: F.headBold, fontSize: 52, lineHeight: 64, color }}>{ch}</Text>
+          <Text style={{ fontFamily: F.black, fontSize: 52, lineHeight: 64, color }}>{ch}</Text>
         </Animated.View>
       ))}
     </View>
