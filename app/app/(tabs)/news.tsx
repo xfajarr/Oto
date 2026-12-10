@@ -133,7 +133,10 @@ export default function News() {
   // Grouped by age relative to the fetch time (keeps render pure).
   const groups = useMemo(() => {
     const g = new Map<Bucket, typeof items>()
+    const seen = new Set<string>() // keys must be unique even if the feed repeats a story
     for (const n of items) {
+      if (seen.has(n.id)) continue
+      seen.add(n.id)
       const b = bucketOf(n.publishedAt, dataUpdatedAt)
       g.set(b, [...(g.get(b) ?? []), n])
     }
