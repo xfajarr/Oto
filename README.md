@@ -1,6 +1,6 @@
 <div align="center">
 
-# Kabarin
+# Oto
 
 **Calm news and simple buying for tokenized stocks on Solana.**
 
@@ -33,7 +33,7 @@ Beginners mostly want three things:
 2. **Buy a small amount** without learning a trading terminal.
 3. **Not be pushed** into decisions.
 
-Kabarin ("let me know" in Indonesian) is that app. It reads the news to you, explains every number, and never tells you
+Oto (音, "sound" in Japanese) is that app. It reads the news to you, explains every number, and never tells you
 to buy or sell.
 
 ## Features
@@ -49,7 +49,7 @@ to buy or sell.
 | **Buy from $5** | USDC to xStock through Jupiter, signed in your Seeker wallet. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
 | **Portfolio** | Balance and holdings read from your wallet, valued with live prices. |
 
-> Kabarin shares news and data. It is not financial advice and never suggests buying, selling or holding.
+> Oto shares news and data. It is not financial advice and never suggests buying, selling or holding.
 
 ## Screenshots
 
@@ -64,7 +64,7 @@ to buy or sell.
 ## How CoinGecko API is used
 
 CoinGecko is the primary data source for every price, chart, statistic and headline in the app. All calls go through
-the Kabarin backend with the CoinGecko Pro key, are cached, and are shown with CoinGecko attribution.
+the Oto backend with the CoinGecko Pro key, are cached, and are shown with CoinGecko attribution.
 
 | Endpoint | What it powers |
 |---|---|
@@ -240,6 +240,6 @@ docs/       API contract, design notes, screenshots
 
 ## Disclaimer
 
-Kabarin is a hackathon project. Prices can be delayed or differ from the underlying stock. Tokenized stocks are tracker
+Oto is a hackathon project. Prices can be delayed or differ from the underlying stock. Tokenized stocks are tracker
 certificates, not the shares themselves, and may not be available in every region. Nothing in the app is financial
 advice.

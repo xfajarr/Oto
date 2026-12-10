@@ -168,8 +168,8 @@ export function buildBrief(now: Date, held: BriefAsset[], assetNews: NewsItem[],
   const date = `${DAYS[now.getUTCDay()]}, ${MONTHS[now.getUTCMonth()]} ${ordinal(now.getUTCDate())}`
   const segments: Segment[] = [{ label: 'Intro', assetId: null, lines: [
     `Good morning, it's ${date}.`,
-    x.picks ? `Here's your Kabarin brief with today's ${held.length} top picks.`
-      : `Here's your Kabarin brief for ${held.length === 1 ? 'your holding' : `your ${held.length} holdings`}.`] }]
+    x.picks ? `Here's your Oto brief with today's ${held.length} top picks.`
+      : `Here's your Oto brief for ${held.length === 1 ? 'your holding' : `your ${held.length} holdings`}.`] }]
 
   if (x.breaking?.length) {
     const lines = ['Breaking first.']
@@ -318,7 +318,7 @@ const adapt = (p: Provider, body: any) => {
 }
 const post = (p: Provider, path: string, body: object, f: typeof fetch = fetch) => f(p.base + path, {
   method: 'POST', body: JSON.stringify(adapt(p, body)),
-  headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}`, 'user-agent': 'kabarin-server/1.0' } })
+  headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}`, 'user-agent': 'oto-server/1.0' } })
 
 export async function llmDigest(news: NewsItem[], ctx: string[], p: Provider, f?: typeof fetch): Promise<Bullet[] | null> {
   try {
@@ -384,7 +384,7 @@ export const listVoices = (env: VoiceEnv) => ({
   voices: VOICES.map(({ id, label, provider, description }) => ({ id, label, provider, description, available: provider_ok(id, env) })), defaultId: DEFAULT_VOICE })
 const provider_ok = (id: string, env: VoiceEnv) => isAvailable(parseVoice(id)!, env)
 // Cache key: model-agnostic per (voice, text); a different voice or text never shares an entry.
-export const ttsCacheUrl = async (voiceId: string, text: string) => 'https://cache.kabarin.local/tts/' + await sha256Hex(voiceId + '\n' + text)
+export const ttsCacheUrl = async (voiceId: string, text: string) => 'https://cache.oto.local/tts/' + await sha256Hex(voiceId + '\n' + text)
 
 // Deepgram Aura-2 accepts at most 2000 characters per request. Pack whole segments (blank-line separated),
 // splitting an oversize segment by sentence/word so no chunk exceeds `max`.
@@ -444,7 +444,7 @@ export async function aiDigest(news: NewsItem[], ctx: string[], ai: Ai): Promise
 // ---- Call mode: user speaks, Otto answers from today's brief. Never advice. ----
 export type Turn = { role: 'user' | 'otto'; text: string }
 export const CALL_STT_MODEL = '@cf/openai/whisper-large-v3-turbo'
-const CALL_SYSTEM = `You are Otto, the calm, friendly otter host of Kabarin, a news app for tokenized stocks on Solana.
+const CALL_SYSTEM = `You are Otto, the calm, friendly otter host of Oto, a news app for tokenized stocks on Solana.
 You are on a live voice call. Rules:
 - Reply in at most 2 short, plain spoken sentences (under 40 words): this is a live call, be quick. No lists, no markdown, no emojis.
 - Only use facts from TODAY'S CONTEXT below. If it is not there, say you don't have that yet.

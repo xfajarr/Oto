@@ -82,7 +82,7 @@ describe('brief', () => {
   it('segment order and exact wording (Tuesday, picks)', () => {
     const b = buildBrief(TUE, [nv, ts], own, [], { picks: true, breaking, bullets })
     expect(b.segments.map(s => s.label)).toEqual(['Intro', 'Breaking', 'Headlines', 'NVDAx', 'TSLAx', 'Outro'])
-    expect(b.segments[0].lines).toEqual(["Good morning, it's Tuesday, December 8th.", "Here's your Kabarin brief with today's 2 top picks."])
+    expect(b.segments[0].lines).toEqual(["Good morning, it's Tuesday, December 8th.", "Here's your Oto brief with today's 2 top picks."])
     expect(b.segments[1].lines).toEqual(['Breaking first.', "Tesla's token, TSLAx, is down 10.2 percent in the last 24 hours."])
     expect(b.segments[2].lines).toEqual(['Now the top headlines.', 'One: Asian stocks drop on AI trade woes; Bitcoin slide.', 'Two: Fed holds rates at 4.5 percent.', 'Three: Gold hits 2 billion dollars volume.'])
     // first mention in Breaking -> afterwards just "Tesla"; recency for the old headline
@@ -96,9 +96,9 @@ describe('brief', () => {
     const m = buildBrief(MON, [nv], own, w, { bullets: [], breaking: [] })
     expect(m.date).toBe('2026-12-07')
     expect(m.segments.map(s => s.label)).toEqual(['Intro', 'NVDAx', 'Weekend Tape', 'Outro'])
-    expect(m.segments[0].lines[1]).toBe("Here's your Kabarin brief for your holding.")
+    expect(m.segments[0].lines[1]).toBe("Here's your Oto brief for your holding.")
     expect(m.segments[2].lines[1]).toBe('Nvidia fell 0.0 percent'.replace('fell 0.0', 'rose 10.0') + ', from about 100 dollars to about 110 dollars.')
-    expect(buildBrief(MON, [nv, ts], [], [], {}).segments[0].lines[1]).toBe("Here's your Kabarin brief for your 2 holdings.")
+    expect(buildBrief(MON, [nv, ts], [], [], {}).segments[0].lines[1]).toBe("Here's your Oto brief for your 2 holdings.")
     expect(buildBrief(new Date('2026-12-09T09:00:00Z'), [nv], own, w).segments.map(s => s.label)).toEqual(['Intro', 'NVDAx', 'Outro'])
   })
   it('number formatting', () => {

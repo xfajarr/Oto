@@ -1,4 +1,4 @@
-# Kabarin API contract (server <-> app)
+# Oto API contract (server <-> app)
 
 The app never talks to CoinGecko directly: the key stays on the server (Seeker track rule).
 Base URL comes from `EXPO_PUBLIC_API_URL`. All responses are JSON, all prices in USD.

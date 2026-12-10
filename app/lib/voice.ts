@@ -5,7 +5,7 @@ import { rankVoices } from './voice-rank'
 
 export { chunkText, rankVoices, SPEECH_DEFAULTS } from './voice-rank'
 
-const KEY = 'kabarin.voice'
+const KEY = 'oto.voice'
 
 export const getStoredVoice = () => AsyncStorage.getItem(KEY)
 export const setStoredVoice = (id: string | null) => (id ? AsyncStorage.setItem(KEY, id) : AsyncStorage.removeItem(KEY))

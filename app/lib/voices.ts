@@ -7,7 +7,7 @@ import type { VoicesResponse } from './voices-resolve'
 export { DEVICE_VOICE } from './voices-resolve'
 export type { RadioVoice, VoicesResponse } from './voices-resolve'
 
-const KEY = 'kabarin.radioVoice'
+const KEY = 'oto.radioVoice'
 export const PREVIEW_LINE = "Hi, I'm Otto! Good morning. Here's a quick look at your markets today."
 
 export const useVoices = () => useQuery({ queryKey: ['voices'], queryFn: () => api<VoicesResponse>('/v1/voices') })

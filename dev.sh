@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-# Kabarin dev runner: starts the backend (Cloudflare Worker) and the mobile app
+# Oto dev runner: starts the backend (Cloudflare Worker) and the mobile app
 # (Expo dev client) for local development on an Android phone.
 #
 # Usage (from the repo root):
@@ -24,7 +24,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 API_PORT=8799   # backend (wrangler dev)
 METRO_PORT=8081 # Expo bundler
-APP_ID=app.kabarin.mobile
+APP_ID=app.oto.mobile
 
 # adb: use the one on PATH, otherwise the Android Studio default location.
 ADB="$(command -v adb || echo "$HOME/Library/Android/sdk/platform-tools/adb")"
@@ -66,7 +66,7 @@ phone() {
   "$ADB" reverse tcp:$API_PORT tcp:$API_PORT >/dev/null
   # Open the dev client and point it at Metro.
   "$ADB" shell am start -a android.intent.action.VIEW \
-    -d "kabarin://expo-development-client/?url=http%3A%2F%2Flocalhost%3A$METRO_PORT" $APP_ID >/dev/null
+    -d "oto://expo-development-client/?url=http%3A%2F%2Flocalhost%3A$METRO_PORT" $APP_ID >/dev/null
   say "app opened on the phone"
 }
 

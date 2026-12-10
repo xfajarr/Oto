@@ -11,7 +11,7 @@ export interface ActivityItem {
   at: number
 }
 
-const KEY = 'kabarin.activity'
+const KEY = 'oto.activity'
 const DAY = 86400000
 
 export async function loadActivity(): Promise<ActivityItem[]> {

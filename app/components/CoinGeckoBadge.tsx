@@ -6,7 +6,7 @@ const LIGHT = require('@/assets/coingecko/CG-Lockup-2.svg') // dark wordmark, fo
 const DARK = require('@/assets/coingecko/CG-Lockup.svg') // white wordmark, for dark backgrounds
 const SYMBOL = require('@/assets/coingecko/CG-Symbol.svg')
 
-const URL = 'https://www.coingecko.com/en/api?utm_source=kabarin&utm_medium=referral'
+const URL = 'https://www.coingecko.com/en/api?utm_source=oto&utm_medium=referral'
 
 /**
  * Official CoinGecko attribution. Files are unmodified (no recolor). Keep it right under the data,

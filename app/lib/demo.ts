@@ -3,7 +3,7 @@ import { QueryClient, useQuery } from '@tanstack/react-query'
 
 /** Dev-only buy simulation, so success and failure screens can be reviewed without real funds. */
 export type DemoBuy = 'off' | 'success' | 'fail'
-const KEY = 'kabarin.demoBuy'
+const KEY = 'oto.demoBuy'
 const NEXT: Record<DemoBuy, DemoBuy> = { off: 'success', success: 'fail', fail: 'off' }
 
 export const useDemoBuy = () =>

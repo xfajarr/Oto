@@ -69,7 +69,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
         </View>
       </Animated.View>
       <Animated.View style={[{ alignItems: 'center', marginTop: 20, gap: 4 }, wordStyle]}>
-        <Text style={{ fontFamily: F.headBold, fontSize: 40, lineHeight: 46, color: C.onPrimary }}>Kabarin</Text>
+        <Text style={{ fontFamily: F.headBold, fontSize: 40, lineHeight: 46, color: C.onPrimary }}>Oto</Text>
         <Text style={{ fontFamily: F.bold, fontSize: 15, lineHeight: 20, color: 'rgba(15,42,64,0.7)' }}>
           Calm news for the stocks you own
         </Text>

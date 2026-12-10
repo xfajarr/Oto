@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Kabarin",
+    "name": "Oto",
     "slug": "app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "kabarin",
+    "scheme": "oto",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -21,7 +21,7 @@
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "predictiveBackGestureEnabled": false,
-      "package": "app.kabarin.mobile"
+      "package": "app.oto.mobile"
     },
     "web": {
       "output": "static",
@@ -53,7 +53,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Kabarin uses the microphone so you can ask Otto questions in Call mode.",
+          "microphonePermission": "Oto uses the microphone so you can ask Otto questions in Call mode.",
           "recordAudioAndroid": true
         }
       ]

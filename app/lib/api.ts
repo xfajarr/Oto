@@ -251,7 +251,7 @@ export async function callTurn(
   if (!base)
     return {
       transcript: 'text' in input ? input.text : '…',
-      reply: 'I need the Kabarin server to answer. Try again online.',
+      reply: 'I need the Oto server to answer. Try again online.',
       audioUrl: null,
     }
   const root = base.replace(/\/$/, '')

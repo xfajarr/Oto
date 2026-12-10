@@ -4,7 +4,7 @@ import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
 import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, pickProvider, rulesDigest, sha256Hex, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints,  lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
-type Env = { KABARIN_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
+type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
 const CG = 'https://pro-api.coingecko.com/api/v3'
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const TOKEN_PROGRAMS = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb']
@@ -30,10 +30,10 @@ app.use('*', async (c, next) => {
 // lkg = also keep a last-known-good copy in KV: refreshed on every success, served if `fn` throws.
 type Kv = { get(k: string, t: 'json'): Promise<any>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void> }
 async function cached<T>(c: { env?: any; executionCtx: { waitUntil(p: Promise<unknown>): void } }, key: string, ttl: number, fn: () => Promise<T>, lkg = false): Promise<T> {
-  const req = new Request('https://cache.kabarin.local/' + encodeURIComponent(key))
+  const req = new Request('https://cache.oto.local/' + encodeURIComponent(key))
   const hit = await (caches as any).default.match(req)
   if (hit) return hit.json()
-  const kv: Kv | undefined = lkg ? c.env?.KABARIN_KV : undefined
+  const kv: Kv | undefined = lkg ? c.env?.OTO_KV : undefined
   let v: T
   try { v = await fn() }
   catch (e) {

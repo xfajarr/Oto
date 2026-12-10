@@ -1,4 +1,4 @@
-name = "kabarin-api"
+name = "oto-api"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
@@ -25,7 +25,7 @@ simple = { limit = 30, period = 60 }
 # Last-known-good copies of upstream data (universe, markets, prices, multipliers), so a CoinGecko/Jupiter error
 # serves the latest good data instead of a 502. Kept fresh by the cron below and by every successful refresh.
 [[kv_namespaces]]
-binding = "KABARIN_KV"
+binding = "OTO_KV"
 id = "708448ab4fe04e1fad244263156a7176"
 
 [triggers]

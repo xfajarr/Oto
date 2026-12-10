@@ -34,7 +34,7 @@ import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { useRadioVoice } from '@/lib/voices'
 
-const REPO = 'https://github.com/xfajarr/Kabarin'
+const REPO = 'https://github.com/xfajarr/Oto'
 const LOW_SOL = 0.005
 
 // Solid icon discs. Four hues, each with one meaning: sky = action, navy = info, mint = money, coral = destructive.
@@ -54,7 +54,7 @@ const PILL = {
 }
 
 /**
- * One row = one soft card with Kabarin's 3D lip; pressing sinks it into the lip.
+ * One row = one soft card with Oto's 3D lip; pressing sinks it into the lip.
  * Solid colored icon disc on the left, an optional status pill on the right.
  */
 function Row({
@@ -315,7 +315,7 @@ export default function Profile() {
       </Rows>
 
       <Rows title="About">
-        <Row icon={FileText} hue="navy" label="How Kabarin works" onPress={() => WebBrowser.openBrowserAsync(REPO)} />
+        <Row icon={FileText} hue="navy" label="How Oto works" onPress={() => WebBrowser.openBrowserAsync(REPO)} />
         <Row icon={Info} hue="mint" label="Not financial advice" sub="Otto shares news and data only" />
         {__DEV__ && (
           <Row

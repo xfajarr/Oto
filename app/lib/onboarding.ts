@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { QueryClient, useQuery } from '@tanstack/react-query'
 
-const KEY = 'kabarin.onboarded'
+const KEY = 'oto.onboarded'
 
 /** undefined while loading, then true/false. */
 export const useOnboarded = () =>

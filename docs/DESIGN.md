@@ -1,4 +1,4 @@
-# Kabarin mobile design rules (v2, cleaner pass)
+# Oto mobile design rules (v2, cleaner pass)
 
 Palette stays "Morning Sky" (see app/constants/theme.ts). This pass is about spacing, type and density.
 
@@ -38,12 +38,12 @@ No other sizes. Headlines never wrap to more than 2 lines (numberOfLines + ellip
 
 ---
 
-# v3: Duolingo-style system, Kabarin colors and fonts
+# v3: Duolingo-style system, Oto colors and fonts
 
 Structure and feel come from Duolingo's design system. Colors stay Morning Sky (theme.ts) and fonts stay Fredoka (display) + Nunito (body). Do not import Duolingo colors, fonts, logos or art.
 
 ## Tokens (mapped to our palette)
-| Duolingo role | Kabarin value |
+| Duolingo role | Oto value |
 |---|---|
 | green (primary) | sky #7CBDF2, text #0F2A40 |
 | green-shadow (3D lip) | #4F9AD6 |

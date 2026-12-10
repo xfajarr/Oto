@@ -6,5 +6,5 @@ export class AppConfig {
   static cluster: SolanaCluster = createSolanaMainnet({
     url: process.env.EXPO_PUBLIC_RPC_URL || 'https://api.mainnet-beta.solana.com',
   })
-  static identity: DappIdentity = { name: 'Kabarin', uri: 'https://kabarin.app' }
+  static identity: DappIdentity = { name: 'Oto', uri: 'https://github.com/xfajarr/Oto' }
 }
