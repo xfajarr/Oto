@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest'
+import { calmDays, ActivityItem } from './activity'
+import { api, Asset, ChartResponse } from './api'
+import { ago } from './time'
+import { resolveVoiceId } from './voices-resolve'
+import { chunkText, rankVoices } from './voice-rank'
+import { outToTokens, usdToUsdcUnits } from './jupiter'
+
+import { ottoTake, rangeDelta } from './take'
+
+describe('api fixtures fallback', () => {
+  it('serves sample data when EXPO_PUBLIC_API_URL is unset', async () => {
+    delete process.env.EXPO_PUBLIC_API_URL
+    const { assets } = await api<{ assets: Asset[] }>('/v1/assets')
+    expect(assets.map((a) => a.id)).toContain('nvidia-xstock')
+    const news = await api<{ items: { assetId: string | null }[] }>('/v1/news?ids=gold-xstock')
+    expect(news.items.every((n) => n.assetId === 'gold-xstock')).toBe(true)
+    const brief = await api<{ segments: unknown[] }>('/v1/brief')
+    expect(brief.segments.length).toBeGreaterThan(1)
+  })
+})
+
+describe('jupiter units', () => {
+  it('converts USD to USDC base units', () => {
+    expect(usdToUsdcUnits(10)).toBe('10000000')
+    expect(usdToUsdcUnits(5.25)).toBe('5250000')
+    expect(usdToUsdcUnits(0.1 + 0.2)).toBe('300000')
+  })
+  it('converts out amount to tokens', () => {
+    expect(outToTokens('54800000', 8)).toBeCloseTo(0.548)
+  })
+})
+
+describe('calmDays', () => {
+  const day = 86400000
+  const item = (type: 'buy' | 'sell', daysAgo: number, now: number): ActivityItem => ({
+    type,
+    assetId: 'x',
+    symbol: 'X',
+    name: 'X',
+    usd: 1,
+    signature: 's' + daysAgo + type,
+    at: now - daysAgo * day,
+  })
+  it('is null with no activity', () => expect(calmDays([], 0)).toBeNull())
+  it('counts from the last sell', () => {
+    const now = 100 * day
+    expect(calmDays([item('buy', 1, now), item('sell', 4, now), item('sell', 9, now)], now)).toBe(4)
+  })
+  it('counts from the first buy when never sold', () => {
+    const now = 100 * day
+    expect(calmDays([item('buy', 2, now), item('buy', 12, now)], now)).toBe(12)
+  })
+})
+
+describe('chart fixture + relative time', () => {
+  it('serves a chart per timeframe', async () => {
+    const c = await api<ChartResponse>('/v1/assets/nvidia-xstock/chart?tf=1M')
+    expect(c.tf).toBe('1M')
+    expect(c.points.length).toBeGreaterThan(10)
+    expect(c.points[0].time).toBeLessThan(c.points[c.points.length - 1].time)
+  })
+  it('formats relative time', () => {
+    const now = Date.parse('2026-12-08T12:00:00Z')
+    expect(ago('2026-12-08T11:30:00Z', now)).toBe('30m ago')
+    expect(ago('2026-12-08T09:00:00Z', now)).toBe('3h ago')
+    expect(ago('2026-12-06T12:00:00Z', now)).toBe('2d ago')
+  })
+})
+
+describe('voices', () => {
+  const v = (identifier: string, language: string, quality: 'Default' | 'Enhanced') => ({
+    identifier,
+    name: identifier,
+    language,
+    quality,
+  })
+  it('ranks Enhanced, on-device, en-US first and drops non-English', () => {
+    const r = rankVoices([
+      v('fr', 'fr-FR', 'Enhanced'),
+      v('gb-default', 'en-GB', 'Default'),
+      v('us-network', 'en-us', 'Default').identifier === ''
+        ? v('x', 'en-US', 'Default')
+        : v('en-us-x-tpd-network', 'en-US', 'Default'),
+      v('us-default', 'en-US', 'Default'),
+      v('au-enh', 'en-AU', 'Enhanced'),
+      v('us-enh', 'en-US', 'Enhanced'),
+    ])
+    expect(r.map((x) => x.identifier)).toEqual(['us-enh', 'au-enh', 'us-default', 'gb-default', 'en-us-x-tpd-network'])
+  })
+  it('chunks long text on sentence boundaries', () => {
+    const c = chunkText('One two. Three four. Five six.', 12)
+    expect(c.join(' ')).toBe('One two. Three four. Five six.')
+    expect(c.every((x) => x.length <= 20)).toBe(true)
+  })
+})
+
+describe('resolveVoiceId', () => {
+  const data = {
+    defaultId: 'aura2:iris',
+    voices: [
+      { id: 'aura2:iris', label: 'Iris', provider: 'x', description: '', available: true },
+      { id: 'kokoro:af_heart', label: 'Heart', provider: 'x', description: '', available: false },
+      { id: 'device', label: 'On-device', provider: 'device', description: '', available: true },
+    ],
+  }
+  it('keeps a valid stored choice', () => expect(resolveVoiceId('device', data)).toBe('device'))
+  it('ignores unavailable or unknown stored voices and uses the default', () => {
+    expect(resolveVoiceId('kokoro:af_heart', data)).toBe('aura2:iris')
+    expect(resolveVoiceId('nope', data)).toBe('aura2:iris')
+  })
+  it('falls back to device when nothing is available', () => {
+    expect(resolveVoiceId(null, undefined)).toBe('device')
+    expect(resolveVoiceId(null, { ...data, defaultId: 'kokoro:af_heart' })).toBe('device')
+  })
+})
+
+describe("Otto's take", () => {
+  it('states the move and hours in plain words', () => {
+    expect(ottoTake({ name: 'NVIDIA', pct: -14.68, tf: '1W', hours: '24/7' })).toBe(
+      'NVIDIA is down 14.7% this past week. The token trades 24/7, even when Wall Street is closed.',
+    )
+  })
+  it('calls tiny moves flat and works without news or range', () => {
+    expect(ottoTake({ name: 'Gold', pct: 0.2, tf: '1D', hours: '24/7' })).toMatch(
+      /^Gold has barely moved in the last 24h\./,
+    )
+    expect(ottoTake({ name: 'Gold', pct: undefined, tf: '1D', hours: '24/5' })).toBe(
+      "Here's Gold at a glance. The token trades on weekdays.",
+    )
+  })
+  it('never gives advice', () => {
+    const t = ottoTake({ name: 'X', pct: 30, tf: '1M', hours: '24/7' })
+    expect(t).not.toMatch(/\b(buy|sell|hold|should)\b/i)
+  })
+  it('turns a range % into a dollar move', () => {
+    expect(rangeDelta(110, 10)).toBeCloseTo(10)
+    expect(rangeDelta(90, -10)).toBeCloseTo(-10)
+  })
+})
