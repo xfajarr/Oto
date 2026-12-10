@@ -32,7 +32,7 @@ export function BreakingBanner({ items }: { items: Breaking[] }) {
         <I icon={Zap} size={18} color={DANGER} fill={DANGER} />
         <View style={{ borderRadius: 20, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: DANGER }}>
           <T v="label" color="#FFFFFF">
-            BREAKING
+            Breaking
           </T>
         </View>
       </View>

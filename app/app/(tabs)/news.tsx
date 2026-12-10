@@ -1,6 +1,6 @@
 import * as WebBrowser from 'expo-web-browser'
 import { useRouter } from 'expo-router'
-import { Headphones, Sparkles, Zap } from 'lucide-react-native'
+import { Headphones, TrendingDown, TrendingUp } from 'lucide-react-native'
 import { Fragment, useMemo, useState } from 'react'
 import { FlatList, Pressable, useWindowDimensions, View } from 'react-native'
 import { TAB_SPACE } from '@/components/FloatingTabBar'
@@ -58,9 +58,9 @@ function StoryCard({ s, width, ai }: { s: Story; width: number; ai: boolean }) {
               backgroundColor: RED,
             }}
           >
-            <I icon={Zap} size={12} color="#FFFFFF" fill="#FFFFFF" />
+            <I icon={s.item.changePct >= 0 ? TrendingUp : TrendingDown} size={14} color="#FFFFFF" />
             <T v="label" color="#FFFFFF">
-              BREAKING
+              Breaking
             </T>
           </View>
         ) : (
@@ -172,10 +172,7 @@ export default function News() {
 
       {/* Top stories: breaking moves first, then the TL;DR, as big swipeable cards */}
       <View style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <I icon={Sparkles} size={14} color={C.muted} />
-          <Label>Top stories · last 24h</Label>
-        </View>
+        <Label>Top stories from the last 24 hours</Label>
         {dq.isLoading ? (
           <Shimmer>
             <Bone w={cardW} h={172} r={28} />
