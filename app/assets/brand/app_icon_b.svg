@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img">
+<title>Oto · Ensō app icon</title>
+<rect x="0" y="0" width="1024" height="1024" rx="224" fill="#223A5E"/><g transform="translate(168 173) scale(3.5)">
+<g aria-label="Ensō and sound">
+<path d="M169 148 C182 128 185 109 181 85 C176 45 144 16 107 14 C60 10 22 44 18 89 C16 113 17 122 23 135 C34 159 59 177 87 182 C108 187 134 184 151 174 C139 184 112 193 86 190 C37 186 3 146 5 101 C5 77 12 56 26 39 C44 17 68 6 92 5 C140 1 181 32 190 77 C196 103 188 131 169 148 Z M13 119 Q18 147 42 166 Q22 152 15 133 Z" fill="#F6F1E7" fill-rule="evenodd"/><g transform="translate(54 48) scale(0.91)">
+<g aria-label="音">
+<g aria-label="dot">
+<path d="M49 2 L51 5" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="upper bar">
+<path d="M17 16 H83" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="left inward stroke">
+<path d="M29 25 L34 34" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="right inward stroke">
+<path d="M71 25 L65 34" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="base of stand">
+<path d="M3 41 H97" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="left side of sun">
+<path d="M17 54 V98" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="fold and hook">
+<path d="M17 54 H83 V96 Q83 98 80 97" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="middle of sun">
+<path d="M19 76 H81" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="base of sun">
+<path d="M17 98 H83" fill="none" stroke="#F6F1E7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g><circle cx="165" cy="163" r="6.3" fill="#C23B22"/>
+</g>
+</g>
+</svg>

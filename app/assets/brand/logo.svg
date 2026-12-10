@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="268" viewBox="0 0 220 268" role="img">
+<title>Oto · Ensō</title>
+<g transform="translate(10 4) scale(1)">
+<g aria-label="Ensō and sound">
+<path d="M169 148 C182 128 185 109 181 85 C176 45 144 16 107 14 C60 10 22 44 18 89 C16 113 17 122 23 135 C34 159 59 177 87 182 C108 187 134 184 151 174 C139 184 112 193 86 190 C37 186 3 146 5 101 C5 77 12 56 26 39 C44 17 68 6 92 5 C140 1 181 32 190 77 C196 103 188 131 169 148 Z M13 119 Q18 147 42 166 Q22 152 15 133 Z" fill="#1F1D1A" fill-rule="evenodd"/><g transform="translate(54 48) scale(0.91)">
+<g aria-label="音">
+<g aria-label="dot">
+<path d="M49 2 L51 5" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="upper bar">
+<path d="M17 16 H83" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="left inward stroke">
+<path d="M29 25 L34 34" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="right inward stroke">
+<path d="M71 25 L65 34" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="base of stand">
+<path d="M3 41 H97" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="left side of sun">
+<path d="M17 54 V98" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="fold and hook">
+<path d="M17 54 H83 V96 Q83 98 80 97" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="middle of sun">
+<path d="M19 76 H81" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g aria-label="base of sun">
+<path d="M17 98 H83" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g><circle cx="165" cy="163" r="6.3" fill="#C23B22"/>
+</g>
+</g><g transform="translate(61 213) scale(0.55)">
+<g aria-label="oto">
+<path d="M31 23.2 A25.8 25.8 0 1 1 31 74.8 A25.8 25.8 0 1 1 31 23.2 Z" fill="none" stroke="#1F1D1A" stroke-width="10.4" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(105 0) scale(1)">
+<path d="M31 23.2 A25.8 25.8 0 1 1 31 74.8 A25.8 25.8 0 1 1 31 23.2 Z" fill="none" stroke="#1F1D1A" stroke-width="10.4" stroke-linecap="round" stroke-linejoin="round"/>
+</g><path d="M74 0 H84.8 V19 H101 V28.8 H84.8 V58.7 Q84.8 70.2 96.7 70.2 Q99.8 70.2 102.3 69.3 V78.8 Q98.4 80 94.8 80 Q74 80 74 59.4 V28.8 H66 V19 H74 Z" fill="#1F1D1A"/>
+</g>
+</g>
+</svg>
