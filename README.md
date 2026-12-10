@@ -152,6 +152,9 @@ flowchart LR
 Requirements: Node 20+, pnpm, Android Studio (SDK + platform tools), an Android phone or emulator, and a Cloudflare
 account for Workers AI.
 
+**Quick start:** after the one-time setup below, `./dev.sh` starts the backend and Metro, connects the USB phone and
+opens the app. `./dev.sh help` lists the other commands (`backend`, `mobile`, `phone`, `install`, `build`, `test`).
+
 ### 1. Backend
 
 ```bash
