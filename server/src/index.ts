@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, pickProvider, rulesDigest, sha256Hex, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints,  lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, pickProvider, rulesDigest, sha256Hex, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints,  lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { KABARIN_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
@@ -183,13 +183,15 @@ app.get('/v1/prices', async c => {
 
 async function news(c: any, ids: Curated[]) {
   const key = ids.map(a => a.id).join(',')
-  return cached(c, 'news:' + key, 600, async () => {
-    const general = async () => parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null)
+  return cached(c, 'news2:' + key, 600, async () => {
+    // CoinGecko /news can repeat a story: dedupe by URL on every path, newest first
+    const uniq = (xs: NewsItem[]) => [...new Map(xs.map(n => [n.url, n])).values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+    const general = async () => uniq(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))
     if (!ids.length) return general()
     const per = await Promise.all(ids.map(async a => parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id)))
     const own = per.flat()
     const out = own.length ? own : await general() // no coverage for these assets -> general news, assetId null
-    return [...new Map(out.map(n => [n.url, n])).values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 20)
+    return uniq(out).slice(0, 20)
   })
 }
 app.get('/v1/news', async c => c.json({ items: await news(c, await pick(c, c.req.query('ids'), 0)), attribution: ATTRIBUTION }))
