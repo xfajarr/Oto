@@ -1,6 +1,11 @@
 import type { Timeframe } from './api'
 
-export const TF_PHRASE: Record<Timeframe, string> = {
+/** Chart ranges: the server timeframes plus a client-only 'Live' view (last 15 minutes, ticking). */
+export type Range = Timeframe | 'Live'
+export const LIVE_WINDOW = 15 * 60
+
+export const TF_PHRASE: Record<Range, string> = {
+  Live: 'in the last 15 minutes',
   '1D': 'in the last 24h',
   '1W': 'this past week',
   '1M': 'this past month',
@@ -17,7 +22,7 @@ export const rangeDelta = (price: number, pct: number) => price - price / (1 + p
  * The latest headline is shown separately as a tappable row, so this stays short.
  * ponytail: rule-based, no LLM, so it is instant, free and can't drift into buy/sell talk.
  */
-export function ottoTake(o: { name: string; pct: number | undefined; tf: Timeframe; hours: '24/7' | '24/5' }): string {
+export function ottoTake(o: { name: string; pct: number | undefined; tf: Range; hours: '24/7' | '24/5' }): string {
   const move =
     o.pct === undefined
       ? `Here's ${o.name} at a glance.`

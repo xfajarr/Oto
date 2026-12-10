@@ -173,13 +173,13 @@ export const useChart = (id: string, tf: Timeframe) =>
   })
 
 /** Live prices by asset id (CoinGecko onchain price, 10s server cache). Polls every 10s while mounted. */
-export const usePrices = (ids: string[]) =>
+export const usePrices = (ids: string[], every = 10_000) =>
   useQuery({
     queryKey: ['prices', ids.join(',')],
     queryFn: () => api<{ prices: Record<string, PriceTick>; at: string }>(`/v1/prices?ids=${ids.join(',')}`),
     enabled: ids.length > 0 && !usingSamples(),
-    refetchInterval: 10_000,
-    staleTime: 5_000,
+    refetchInterval: every,
+    staleTime: Math.min(5_000, every / 2),
   })
 
 export const useNews = (ids: string[]) =>
