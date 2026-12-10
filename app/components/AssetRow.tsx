@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
+import { PressFeedback } from '@/components/PressFeedback'
 import { C } from '@/constants/theme'
 import { Change, Logo, T, usd } from '@/components/ui'
 import type { Asset } from '@/lib/api'
@@ -19,19 +20,18 @@ export function AssetRow({
   const money = usd(value ?? asset.priceUsd)
 
   return (
-    <Pressable
+    <PressFeedback
       onPress={() => router.push(`/asset/${asset.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`${asset.name}, ${money}`}
-      style={({ pressed }) => ({
-        height: symbolOnly ? 64 : 72,
+      style={{
+        minHeight: 64,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        opacity: pressed ? 0.6 : 1,
-      })}
+      }}
     >
-      <Logo asset={asset} size={symbolOnly ? 40 : 48} />
+      <Logo asset={asset} size={40} />
       <View style={{ flex: 1, gap: 2 }}>
         <T v="bodyB" numberOfLines={1} style={symbolOnly && { fontSize: 16 }}>
           {asset.name.replace(' xStock', '')}
@@ -53,6 +53,6 @@ export function AssetRow({
         </T>
         {showChange && <Change pct={asset.change24hPct} />}
       </View>
-    </Pressable>
+    </PressFeedback>
   )
 }

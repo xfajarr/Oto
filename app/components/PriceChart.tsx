@@ -11,14 +11,12 @@ import { LIVE_WINDOW } from '@/lib/take'
  */
 export function PriceChart({
   points,
-  up,
   tfKey,
   loading = false,
   live = false,
   tick,
 }: {
   points: LiveChartPoint[]
-  up: boolean
   tfKey: string
   loading?: boolean
   live?: boolean
@@ -48,27 +46,26 @@ export function PriceChart({
   }, [loading, opacity])
   const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }))
 
-  const color = up ? C.primary : C.down
   return (
-    <Animated.View style={[{ height: 220, backgroundColor: C.bg }, fade]}>
+    <Animated.View style={[{ height: 180, backgroundColor: C.bg }, fade]}>
       <LiveChart
         data={data}
         value={value}
         theme="light"
-        accentColor={color}
-        line={{ width: 2.5, color }}
-        gradient={{ topOpacity: 0.25, bottomOpacity: 0 }}
+        accentColor={C.primary}
+        line={{ width: 2.5, color: C.primary }}
+        gradient={{ topOpacity: 0.35, bottomOpacity: 0 }}
         timeWindow={live ? LIVE_WINDOW : Math.max(last - first, 1)}
         nowOverride={live ? undefined : last}
         windowBuffer={live ? 0.06 : 0.02}
         snapKey={tfKey}
         scrub={{ tooltip: true, clampToPlot: true }}
-        palette={{ bgRgb: [238, 246, 253] }}
+        palette={{ bgRgb: [255, 255, 255] }}
         valueLine={false}
         leftEdgeFade={live}
         badge={false}
         pulse={false}
-        dot={live ? { radius: 5, ring: true, color } : false}
+        dot={{ radius: 5, ring: live, color: C.accent }}
         momentum={false}
         yAxis={false}
         xAxis={false}

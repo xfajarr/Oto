@@ -6,8 +6,8 @@ import { ChevronLeft } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { Button } from '@/components/Button'
-import { Card } from '@/components/ds'
-import { IconButton, Label, Screen, Segmented, T } from '@/components/ui'
+import { PressFeedback } from '@/components/PressFeedback'
+import { Attribution, Enter, IconButton, Label, Screen, Segmented, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useBrief } from '@/lib/api'
 import { chunkText, rankVoices, setStoredVoice, SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
@@ -41,7 +41,7 @@ export default function VoiceLab() {
   }
 
   return (
-    <Screen>
+    <Screen contentContainerStyle={{ paddingTop: 0, gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <IconButton icon={ChevronLeft} label="Back" onPress={() => router.back()} />
         <T v="h1">Voice lab</T>
@@ -58,41 +58,55 @@ export default function VoiceLab() {
         <Button label="Stop" variant="danger" small onPress={() => Speech.stop()} />
       </View>
       <View style={{ gap: 12 }}>
-        {voices.map((v) => (
-          <Card
-            key={v.identifier}
-            onPress={() => speak(v.identifier)}
-            style={{ gap: 4, borderColor: sel === v.identifier ? C.primary : C.border }}
-          >
-            <T v="bodyB">{v.name}</T>
-            <T v="caption" color={C.muted} selectable>
-              {v.identifier}
-            </T>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <T v="captionB">{v.language}</T>
-              <T v="captionB" color={v.quality === 'Enhanced' ? C.up : C.muted}>
-                {v.quality}
-              </T>
-              {chosen === v.identifier && (
-                <T v="captionB" color={C.primary}>
-                  In use
+        {voices.map((v, i) => (
+          <Enter key={v.identifier} i={i}>
+            <View
+              style={{
+                borderRadius: 24,
+                padding: 16,
+                gap: 8,
+                backgroundColor: C.surface,
+                borderWidth: 1,
+                borderColor: sel === v.identifier ? C.primary : C.border,
+              }}
+            >
+              <PressFeedback
+                onPress={() => speak(v.identifier)}
+                accessibilityRole="button"
+                style={{ minHeight: 44, gap: 4 }}
+              >
+                <T v="bodyB">{v.name}</T>
+                <T v="caption" color={C.muted} selectable>
+                  {v.identifier}
                 </T>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <T v="captionB">{v.language}</T>
+                  <T v="captionB" color={v.quality === 'Enhanced' ? C.up : C.muted}>
+                    {v.quality}
+                  </T>
+                  {chosen === v.identifier && (
+                    <T v="captionB" color={C.primary}>
+                      In use
+                    </T>
+                  )}
+                </View>
+              </PressFeedback>
+              {sel === v.identifier && (
+                <Button
+                  label="Use this voice"
+                  small
+                  onPress={async () => {
+                    await setStoredVoice(v.identifier)
+                    qc.invalidateQueries({ queryKey: ['voice'] })
+                  }}
+                />
               )}
             </View>
-            {sel === v.identifier && (
-              <Button
-                label="Use this voice"
-                small
-                onPress={async () => {
-                  await setStoredVoice(v.identifier)
-                  qc.invalidateQueries({ queryKey: ['voice'] })
-                }}
-              />
-            )}
-          </Card>
+          </Enter>
         ))}
         {voices.length === 0 && <T color={C.muted}>No English voices found on this device.</T>}
       </View>
+      {!!script && <Attribution />}
     </Screen>
   )
 }

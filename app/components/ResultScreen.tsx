@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics'
 import { type ReactNode, useEffect } from 'react'
-import { View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import Animated, {
   Easing,
   FadeInDown,
+  ReduceMotion,
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
@@ -13,14 +14,14 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
-import { T } from '@/components/ui'
+import { Attribution, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 
 const APath = Animated.createAnimatedComponent(Path)
 
 const TONES = {
-  success: { bg: C.upBg, disc: C.up, halo: '#BFEFDB', title: C.up },
-  error: { bg: C.downBg, disc: C.down, halo: '#F8CFC4', title: C.down },
+  success: { disc: C.primary, halo: C.surface },
+  error: { disc: C.down, halo: C.surface },
 } as const
 
 // Strokes drawn on a 100x100 canvas; lengths for the dash "draw-in".
@@ -37,12 +38,14 @@ function Mark({ kind }: { kind: 'success' | 'error' }) {
 
   // No scale, no spring: the disc fades in, then the mark draws itself once.
   useEffect(() => {
-    show.set(withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) }))
-    draw.set(withDelay(180, withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) })))
+    if (!reduce) {
+      show.set(withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) }))
+      draw.set(withDelay(180, withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) })))
+    }
     Haptics.notificationAsync(
       kind === 'success' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
     ).catch(() => {})
-  }, [show, draw, kind])
+  }, [show, draw, kind, reduce])
 
   const discStyle = useAnimatedStyle(() => ({ opacity: show.get() }))
   const strokeProps = useAnimatedProps(() => ({ strokeDashoffset: mark.len * (1 - draw.get()) }))
@@ -100,21 +103,23 @@ export function ResultScreen({
   actions: ReactNode
 }) {
   const insets = useSafeAreaInsets()
-  const t = TONES[kind]
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: t.bg,
+    <ScrollView
+      style={{ flex: 1, backgroundColor: C.bg }}
+      contentContainerStyle={{
+        flexGrow: 1,
         paddingTop: insets.top + 24,
         paddingBottom: Math.max(insets.bottom, 12) + 8,
-        paddingHorizontal: 20,
+        paddingHorizontal: 24,
       }}
     >
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingBottom: 24 }}>
         <Mark kind={kind} />
-        <Animated.View entering={FadeInDown.delay(250).duration(300)} style={{ alignItems: 'center', gap: 8 }}>
-          <T v="display" color={t.title} style={{ textAlign: 'center' }}>
+        <Animated.View
+          entering={FadeInDown.delay(250).duration(300).reduceMotion(ReduceMotion.System)}
+          style={{ alignItems: 'center', gap: 8 }}
+        >
+          <T v="display" style={{ textAlign: 'center' }}>
             {title}
           </T>
           <T color={C.muted} style={{ textAlign: 'center', maxWidth: 320 }}>
@@ -123,8 +128,8 @@ export function ResultScreen({
         </Animated.View>
         {details && (
           <Animated.View
-            entering={FadeInDown.delay(380).duration(300)}
-            style={{ alignSelf: 'stretch', backgroundColor: C.card, borderRadius: 24, paddingHorizontal: 18 }}
+            entering={FadeInDown.delay(380).duration(300).reduceMotion(ReduceMotion.System)}
+            style={{ alignSelf: 'stretch', backgroundColor: C.surface, borderRadius: 24, paddingHorizontal: 16 }}
           >
             {details.map(([k, v], i) => (
               <View
@@ -147,8 +152,9 @@ export function ResultScreen({
             ))}
           </Animated.View>
         )}
+        {kind === 'success' && <Attribution />}
       </View>
       <View style={{ gap: 8 }}>{actions}</View>
-    </View>
+    </ScrollView>
   )
 }

@@ -1,13 +1,14 @@
+import { Image } from 'expo-image'
 import Clipboard from '@react-native-clipboard/clipboard'
 import * as Haptics from 'expo-haptics'
 import { Check, Copy, Share2, X } from 'lucide-react-native'
-import qrcode from 'qrcode-generator'
+import createQrCode from 'qrcode-generator'
 import { useMemo, useState } from 'react'
-import { Pressable, Share, Text, View } from 'react-native'
+import { ScrollView, Share, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path, Rect } from 'react-native-svg'
 import { Button } from '@/components/Button'
-import { Otter } from '@/components/Otter'
+import { PressFeedback } from '@/components/PressFeedback'
 import { Sheet } from '@/components/Sheet'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { IconButton, T } from '@/components/ui'
@@ -18,7 +19,7 @@ const QR = 216
 /** Soft-square modules, navy eyes with a sky pupil, Otto in the middle (level H tolerates the hole). */
 function AddressQR({ value }: { value: string }) {
   const { n, dark } = useMemo(() => {
-    const q = qrcode(0, 'H')
+    const q = createQrCode(0, 'H')
     q.addData(value)
     q.make()
     return { n: q.getModuleCount(), dark: (r: number, c: number) => q.isDark(r, c) }
@@ -79,11 +80,15 @@ function AddressQR({ value }: { value: string }) {
           borderWidth: 3,
           borderColor: '#FFFFFF',
           alignItems: 'center',
-          justifyContent: 'flex-end',
+          justifyContent: 'center',
           overflow: 'hidden',
         }}
       >
-        <Otter size={logo * 0.95} />
+        <Image
+          source={require('@/assets/brand/otto_head.svg')}
+          style={{ width: logo * 0.84, height: logo * 0.84 }}
+          accessible={false}
+        />
       </View>
     </View>
   )
@@ -108,6 +113,7 @@ function GroupedAddress({ address }: { address: string }) {
 
 export default function Receive() {
   const insets = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
   const wallet = useSeekerWallet()
   const address = wallet.account?.address ?? ''
   const [copied, setCopied] = useState(false)
@@ -122,18 +128,22 @@ export default function Receive() {
   return (
     <Sheet>
       {(close) => (
-        <View
+        <ScrollView
+          bounces={false}
           style={{
-            backgroundColor: C.surface,
+            backgroundColor: C.bg,
             borderTopLeftRadius: 32,
             borderTopRightRadius: 32,
-            paddingHorizontal: 20,
-            paddingTop: 10,
-            paddingBottom: Math.max(insets.bottom, 12) + 8,
+            maxHeight: height - insets.top,
+          }}
+          contentContainerStyle={{
+            paddingHorizontal: 24,
+            paddingTop: 12,
+            paddingBottom: Math.max(insets.bottom, 16),
             gap: 16,
           }}
         >
-          <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.border }} />
+          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
               <T v="h2">Add funds</T>
@@ -141,7 +151,7 @@ export default function Receive() {
                 USDC and tokenized stocks land here
               </T>
             </View>
-            <IconButton icon={X} label="Close" bg={C.card} border={false} onPress={close} />
+            <IconButton icon={X} label="Close" bg={C.surface} border={false} onPress={close} />
           </View>
 
           {address ? (
@@ -153,7 +163,9 @@ export default function Receive() {
                   gap: 14,
                   backgroundColor: C.card,
                   borderRadius: 28,
-                  padding: 18,
+                  borderWidth: 1,
+                  borderColor: C.border,
+                  padding: 16,
                 }}
               >
                 <AddressQR value={address} />
@@ -174,14 +186,14 @@ export default function Receive() {
                 </View>
               </View>
 
-              <Pressable
+              <PressFeedback
                 onPress={copy}
                 accessibilityRole="button"
                 accessibilityLabel={`Wallet address ${address}. Tap to copy`}
-                style={{ backgroundColor: C.card, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 18 }}
+                style={{ backgroundColor: C.surface, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16 }}
               >
                 <GroupedAddress address={address} />
-              </Pressable>
+              </PressFeedback>
 
               <View style={{ flexDirection: 'row', gap: 12 }}>
                 <Button
@@ -203,13 +215,17 @@ export default function Receive() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 12,
-                  backgroundColor: C.softAccent,
-                  borderRadius: 20,
+                  backgroundColor: C.surface,
+                  borderRadius: 24,
                   padding: 14,
                   paddingLeft: 8,
                 }}
               >
-                <Otter size={44} />
+                <Image
+                  source={require('@/assets/brand/otto_head.svg')}
+                  style={{ width: 44, height: 44 }}
+                  accessible={false}
+                />
                 <T v="caption" color={C.text} style={{ flex: 1 }}>
                   Only send on Solana. Coins sent from other networks can&apos;t reach this address.
                 </T>
@@ -217,7 +233,11 @@ export default function Receive() {
             </>
           ) : (
             <View style={{ alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-              <Otter size={96} />
+              <Image
+                source={require('@/assets/brand/otto_head.svg')}
+                style={{ width: 96, height: 96 }}
+                accessible={false}
+              />
               <T color={C.muted} style={{ textAlign: 'center' }}>
                 Connect a wallet to get your deposit address.
               </T>
@@ -228,7 +248,7 @@ export default function Receive() {
               />
             </View>
           )}
-        </View>
+        </ScrollView>
       )}
     </Sheet>
   )

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics'
 import { memo, useEffect, useRef, useState } from 'react'
 import { FlatList, Text, View } from 'react-native'
-import Animated, { FadeInDown } from 'react-native-reanimated'
+import Animated, { FadeInDown, ReduceMotion, useReducedMotion } from 'react-native-reanimated'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { C, F } from '@/constants/theme'
 
@@ -62,6 +62,7 @@ export function AmountRuler({
   max?: number
   bg?: string
 }) {
+  const reduced = useReducedMotion()
   const [w, setW] = useState(0)
   const list = useRef<FlatList<number>>(null)
   const last = useRef(value)
@@ -72,9 +73,9 @@ export function AmountRuler({
   useEffect(() => {
     if (value !== last.current && w) {
       last.current = value
-      list.current?.scrollToOffset({ offset: (value - min) * TICK, animated: true })
+      list.current?.scrollToOffset({ offset: (value - min) * TICK, animated: !reduced })
     }
-  }, [value, min, w])
+  }, [value, min, w, reduced])
 
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 44 }}>
@@ -141,8 +142,11 @@ export function RollingAmount({ value, muted }: { value: number; muted?: boolean
     >
       {chars.map((ch, i) => (
         // key by position from the right + char: only the digits that change re-mount and animate
-        <Animated.View key={`${chars.length - i}-${ch}`} entering={FadeInDown.duration(160)}>
-          <Text style={{ fontFamily: F.black, fontSize: 52, lineHeight: 64, color }}>{ch}</Text>
+        <Animated.View
+          key={`${chars.length - i}-${ch}`}
+          entering={FadeInDown.duration(160).reduceMotion(ReduceMotion.System)}
+        >
+          <Text style={{ fontFamily: F.black, fontSize: 48, lineHeight: 64, color }}>{ch}</Text>
         </Animated.View>
       ))}
     </View>

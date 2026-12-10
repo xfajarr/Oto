@@ -1,164 +1,51 @@
 import { useQueryClient } from '@tanstack/react-query'
-import * as Haptics from 'expo-haptics'
-import { Headphones, Leaf, Phone, ShieldCheck } from 'lucide-react-native'
-import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from 'react-native-reanimated'
+import { Image } from 'expo-image'
+import { type ComponentRef, useRef, useState } from 'react'
+import { ScrollView, useWindowDimensions, View } from 'react-native'
+import { useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
-import { Otter } from '@/components/Otter'
+import { PressFeedback } from '@/components/PressFeedback'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { I, T } from '@/components/ui'
+import { T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { finishOnboarding } from '@/lib/onboarding'
 
-/** A chip that rises into place once (staggered); then it stays still. No endless drift. */
-function Floaty({ children, delay, style }: { children: ReactNode; delay: number; style: object }) {
-  const reduce = useReducedMotion()
-  const y = useSharedValue(0)
-  useEffect(() => {
-    if (reduce) return
-    y.set(12)
-    y.set(withDelay(delay / 3, withTiming(0, { duration: 420, easing: Easing.out(Easing.cubic) })))
-  }, [y, delay, reduce])
-  const a = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }], opacity: 1 - y.get() / 12 }))
-  return <Animated.View style={[{ position: 'absolute' }, style, a]}>{children}</Animated.View>
-}
-
-function Chip({ label, bg, fg }: { label: string; bg: string; fg: string }) {
-  return (
-    <View
-      style={{
-        backgroundColor: '#FFFFFF',
-        borderRadius: 18,
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        borderWidth: 2,
-        borderBottomWidth: 4,
-        borderColor: C.border,
-      }}
-    >
-      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: bg }} />
-      <T v="captionB" color={fg}>
-        {label}
-      </T>
-    </View>
-  )
-}
-
-function Bubble({ icon, text }: { icon: typeof Leaf; text: string }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        borderWidth: 2,
-        borderBottomWidth: 4,
-        borderColor: C.border,
-      }}
-    >
-      <I icon={icon} size={16} color={C.text} />
-      <T v="captionB">{text}</T>
-    </View>
-  )
-}
-
 const PAGES = [
-  {
-    title: 'Own a slice of real stocks',
-    body: 'Nvidia, Apple, gold and more, as tokens on Solana. Start from $5 with USDC.',
-    bg: C.surface,
-    scene: (
-      <>
-        <Floaty delay={0} style={{ top: 28, left: 18 }}>
-          <Chip label="NVDAx" bg="#76B900" fg={C.text} />
-        </Floaty>
-        <Floaty delay={500} style={{ top: 88, right: 16 }}>
-          <Chip label="AAPLx" bg="#555555" fg={C.text} />
-        </Floaty>
-        <Floaty delay={900} style={{ top: 150, left: 22 }}>
-          <Chip label="GLDx" bg="#E9B949" fg={C.text} />
-        </Floaty>
-        <Otter size={250} mood="happy" />
-      </>
-    ),
-  },
   {
     title: 'Otto reads you the news',
     body: 'A one-minute Morning Radio about what you own. Call Otto any time to ask a question.',
-    bg: C.softAccent,
-    scene: (
-      <>
-        <Floaty delay={0} style={{ top: 30, left: 16 }}>
-          <Bubble icon={Headphones} text="Morning Radio" />
-        </Floaty>
-        <Floaty delay={700} style={{ top: 86, right: 14 }}>
-          <Bubble icon={Phone} text="Call Otto" />
-        </Floaty>
-        <Otter size={250} mood="talk" phones />
-      </>
-    ),
+    art: require('@/assets/brand/otto_float.svg'),
+    fullBleed: true,
+  },
+  {
+    title: 'Own a slice of real stocks',
+    body: 'Nvidia, Apple, gold and more, as tokens on Solana. Start from $5 with USDC.',
+    art: require('@/assets/brand/otto_head.svg'),
+    fullBleed: false,
   },
   {
     title: 'Calm, never pushy',
     body: 'No buy or sell signals. Just clear facts in plain words. Your keys stay in your Seeker wallet.',
-    bg: C.darkMuted,
-    scene: (
-      <>
-        <Floaty delay={0} style={{ top: 30, right: 18 }}>
-          <Bubble icon={ShieldCheck} text="Your keys, your coins" />
-        </Floaty>
-        <Floaty delay={800} style={{ top: 92, left: 16 }}>
-          <Bubble icon={Leaf} text="No hype" />
-        </Floaty>
-        <Otter size={250} mood="default" />
-      </>
-    ),
+    art: require('@/assets/brand/otto_listen.svg'),
+    fullBleed: false,
   },
 ]
-
-/** Thin story-style progress bars instead of dots. */
-function Progress({ index }: { index: number }) {
-  return (
-    <View style={{ flexDirection: 'row', gap: 6, flex: 1 }}>
-      {PAGES.map((_, i) => (
-        <View
-          key={i}
-          style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= index ? C.text : C.border }}
-        />
-      ))}
-    </View>
-  )
-}
 
 export default function Onboarding() {
   const qc = useQueryClient()
   const wallet = useSeekerWallet()
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
+  const reduced = useReducedMotion()
   const pager = useRef<ComponentRef<typeof ScrollView>>(null)
   const [index, setIndex] = useState(0)
   const last = index === PAGES.length - 1
+  const artSize = Math.min(width - 48, Math.max(156, height - insets.top - insets.bottom - 370))
   const done = () => finishOnboarding(qc)
 
   const goTo = (i: number) => {
-    Haptics.selectionAsync().catch(() => {})
-    pager.current?.scrollTo({ x: i * width, animated: true })
+    pager.current?.scrollTo({ x: i * width, animated: !reduced })
     setIndex(i)
   }
 
@@ -171,21 +58,50 @@ export default function Onboarding() {
     done()
   }
 
+  const dots = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessible={false}>
+      {PAGES.map((p, i) => (
+        <View
+          key={p.title}
+          style={{
+            width: i === index ? 24 : 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: i === index ? C.accent : C.border,
+          }}
+        />
+      ))}
+    </View>
+  )
+
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, height: 44 }}>
-        <Progress index={index} />
-        <Pressable
-          onPress={done}
-          accessibilityRole="button"
-          accessibilityLabel="Skip intro"
-          style={{ opacity: last ? 0 : 1, paddingVertical: 8 }}
-          disabled={last}
-        >
-          <T v="bodyB" color={C.muted}>
-            Skip
-          </T>
-        </Pressable>
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: 24,
+          height: 64,
+        }}
+      >
+        <Image
+          source={require('@/assets/brand/logo.svg')}
+          contentFit="contain"
+          style={{ width: (64 * 220) / 268, height: 64, marginLeft: -4 }}
+          accessibilityLabel="Oto"
+        />
+        {!last && (
+          <PressFeedback
+            onPress={done}
+            accessibilityRole="button"
+            style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 12 }}
+          >
+            <T v="bodyB" color={C.muted}>
+              Skip intro
+            </T>
+          </PressFeedback>
+        )}
       </View>
 
       <ScrollView
@@ -194,39 +110,71 @@ export default function Onboarding() {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
+        onLayout={() => pager.current?.scrollTo({ x: index * width, animated: false })}
         style={{ flex: 1 }}
       >
-        {PAGES.map((p) => (
-          <View key={p.title} style={{ width, paddingHorizontal: 20, paddingTop: 12, gap: 24 }}>
-            <View
-              style={{
-                flex: 1,
-                maxHeight: 420,
-                backgroundColor: p.bg,
-                borderRadius: 36,
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                overflow: 'hidden',
-              }}
-            >
-              {p.scene}
-            </View>
-            <View style={{ gap: 8, paddingHorizontal: 4, minHeight: 130 }}>
-              <T v="display">{p.title}</T>
-              <T color={C.muted}>{p.body}</T>
-            </View>
+        {PAGES.map((p, i) => (
+          <View
+            key={p.title}
+            style={{ width }}
+            accessibilityElementsHidden={i !== index}
+            importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}
+          >
+            <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 12 }}>
+              <View
+                style={{
+                  height: artSize,
+                  backgroundColor: C.surface,
+                  borderRadius: 32,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                }}
+              >
+                <Image
+                  source={p.art}
+                  contentFit={p.fullBleed ? 'cover' : 'contain'}
+                  accessible={false}
+                  style={
+                    p.fullBleed ? { width: '100%', height: '100%' } : { width: artSize * 0.64, height: artSize * 0.64 }
+                  }
+                />
+              </View>
+              <T v="display" style={{ fontSize: 30, lineHeight: 38, marginTop: 28 }}>
+                {p.title}
+              </T>
+              <T color={C.muted} style={{ fontSize: 16, lineHeight: 26, marginTop: 8 }}>
+                {p.body}
+              </T>
+              <View style={{ marginTop: 12, minHeight: 44, justifyContent: 'center', alignItems: 'flex-start' }}>
+                {last ? (
+                  <View accessible accessibilityLabel={`Page ${index + 1} of ${PAGES.length}`}>
+                    {dots}
+                  </View>
+                ) : (
+                  <PressFeedback
+                    onPress={() => goTo(index + 1)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Page ${index + 1} of ${PAGES.length}. Next page`}
+                    style={{ minHeight: 44, minWidth: 64, justifyContent: 'center' }}
+                  >
+                    {dots}
+                  </PressFeedback>
+                )}
+              </View>
+            </ScrollView>
           </View>
         ))}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 8, gap: 8, minHeight: 124 }}>
-        {last ? (
+      <View style={{ paddingHorizontal: 24, paddingBottom: Math.max(insets.bottom, 16), gap: 8 }}>
+        {index === 1 ? (
+          <Button label="Next" onPress={() => goTo(index + 1)} />
+        ) : (
           <>
             <Button label="Connect wallet" onPress={connect} />
             <Button label="Explore first" variant="ghost" onPress={done} />
           </>
-        ) : (
-          <Button label="Next" onPress={() => goTo(index + 1)} />
         )}
       </View>
     </View>

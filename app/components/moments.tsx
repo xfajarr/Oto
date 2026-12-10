@@ -9,15 +9,13 @@ export const ONBOARDING = [
   {
     title: 'Own a slice of Nvidia, Apple and gold.',
     body: 'From $5. Tokenized stocks on Solana, bought with USDC.',
-    otter: 'happy' as const,
   },
   {
     title: 'Otto reads you the news every morning.',
     body: 'About a minute. You just listen.',
-    otter: 'talk' as const,
     phones: true,
   },
-  { title: 'Calm by design.', body: 'No charts to stare at all day.', otter: 'happy' as const },
+  { title: 'Calm by design.', body: 'No charts to stare at all day.' },
 ]
 
 export function OnboardingMoment({
@@ -36,7 +34,6 @@ export function OnboardingMoment({
   return (
     <Moment
       key={step}
-      otter={s.otter}
       phones={s.phones}
       title={s.title}
       body={s.body}
@@ -45,7 +42,7 @@ export function OnboardingMoment({
         last ? (
           <>
             <Button label="Connect wallet" onPress={onConnect} />
-            <Button label="Maybe later" variant="ghost" color={C.darkAccent} onPress={onLater} />
+            <Button label="Maybe later" variant="ghost" onPress={onLater} />
           </>
         ) : (
           <Button label="Continue" onPress={onNext} />
@@ -128,16 +125,17 @@ export function RadioDoneMoment({
   return (
     <Moment
       night
+      phones
       title="You're all caught up"
       body="That was your Morning Radio. See you tomorrow."
       stats={
         <>
           <StatCard label="Assets" value={String(assets)} icon={Layers} color={C.darkAccent} />
           <StatCard label="Minutes" value={String(minutes)} icon={Clock} color={C.softAccent} />
-          <StatCard label="Calm days" value={calm === null ? '0' : String(calm)} icon={Leaf} color="#5FD3A5" />
+          <StatCard label="Calm days" value={calm === null ? '0' : String(calm)} icon={Leaf} color={C.darkAccent} />
         </>
       }
-      actions={<Button label="Done" onPress={onDone} />}
+      actions={<Button label="Done" variant="white" onPress={onDone} />}
     />
   )
 }

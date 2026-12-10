@@ -4,25 +4,97 @@ import * as Speech from 'expo-speech'
 import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useMemo, useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
-import { Otter } from '@/components/Otter'
+import { ScrollView, useWindowDimensions, View } from 'react-native'
+import Animated, {
+  cancelAnimation,
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ListeningOtto } from '@/components/ListeningOtto'
+import { PressFeedback } from '@/components/PressFeedback'
+import { Button } from '@/components/Button'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { AudioLines, AlignLeft, ChevronDown, Pause, Play, SkipBack, SkipForward, Phone } from 'lucide-react-native'
+import { AlignLeft, ChevronDown, Pause, Play, SkipBack, SkipForward, Phone } from 'lucide-react-native'
 import { RadioDoneMoment } from '@/components/moments'
-import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
-import { OttoLoader } from '@/components/OttoLoader'
 import { TranscriptSkeleton } from '@/components/skeletons'
-import { ErrorRow, I, IconButton, Screen, T } from '@/components/ui'
+import { Attribution, Enter, ErrorRow, I, IconButton, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
 import { DEVICE_VOICE, useRadioVoice } from '@/lib/voices'
 import { calmDays, useActivity } from '@/lib/activity'
 import { briefAudioUrl, heldIds, useBrief } from '@/lib/api'
 
-const BARS = Array.from({ length: 28 }, (_, i) => 10 + Math.abs(Math.sin(i * 1.7) * 22) + (i % 3) * 3)
+const BARS = [
+  8, 16, 28, 20, 12, 32, 22, 10, 18, 36, 22, 14, 26, 16, 30, 12, 22, 34, 18, 10, 26, 16, 28, 20, 12, 34, 24, 12, 20, 32,
+  14, 24, 10, 28, 16, 24, 14, 8,
+]
+
+function WaveBar({
+  height,
+  index,
+  phase,
+  lit,
+}: {
+  height: number
+  index: number
+  phase: SharedValue<number>
+  lit: boolean
+}) {
+  const wave = useAnimatedStyle(() => {
+    const angle = phase.get()
+    const scale = 1 + Math.sin(angle) * Math.cos(angle + index * 0.85) * 0.37
+    return { transform: [{ scaleY: scale }] }
+  })
+  return (
+    <Animated.View
+      style={[{ width: 4, height, borderRadius: 2, backgroundColor: lit ? C.darkText : C.darkLine }, wave]}
+    />
+  )
+}
+
+function Waveform({ playing, progress }: { playing: boolean; progress: number }) {
+  const reduced = useReducedMotion()
+  const phase = useSharedValue(0)
+  useEffect(() => {
+    if (playing && !reduced) {
+      phase.set(
+        withRepeat(
+          withTiming(Math.PI * 2, { duration: 1800, easing: Easing.linear }),
+          -1,
+          false,
+          undefined,
+          ReduceMotion.System,
+        ),
+      )
+      return () => cancelAnimation(phase)
+    }
+    phase.set(withTiming(0, { duration: 160, reduceMotion: ReduceMotion.System }))
+  }, [phase, playing, reduced])
+
+  return (
+    <View
+      accessible={false}
+      style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 40 }}
+    >
+      {BARS.map((height, i) => (
+        <WaveBar key={i} height={height} index={i} phase={phase} lit={i / BARS.length < progress} />
+      ))}
+    </View>
+  )
+}
 
 export default function Radio() {
   const router = useRouter()
+  const { height } = useWindowDimensions()
+  const insets = useSafeAreaInsets()
+  const compact = height - insets.top - insets.bottom < 700
   const wallet = useSeekerWallet()
   const { data: portfolio } = usePortfolio(wallet.account?.address)
   const ids = heldIds(portfolio)
@@ -163,203 +235,176 @@ export default function Radio() {
   return (
     <Screen bg={C.darkBg} scroll={false}>
       <StatusBar style="light" />
-      <View style={{ flex: 1, padding: 20, paddingTop: 12, gap: 16 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingBottom: Math.max(insets.bottom, 16) }}
+      >
+        <View style={{ flexDirection: 'row', minHeight: 44, justifyContent: 'space-between', alignItems: 'center' }}>
           <IconButton
             icon={ChevronDown}
             label="Close Morning Radio"
             bg={C.darkSurface}
-            color="#FFFFFF"
-            border={false}
+            color={C.darkText}
             onPress={() => router.back()}
           />
-          {/* The dot marks a real state: it shows only while Otto is actually reading. */}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: playing ? C.softAccent : C.darkSurface,
-              borderRadius: 18,
-              height: 36,
-              paddingHorizontal: 14,
-            }}
-          >
-            {playing && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.darkBg }} />}
-            <T v="label" color={playing ? C.darkBg : C.darkMuted}>
-              {playing ? 'On air' : 'Paused'}
+          <View style={{ alignItems: 'center', flex: 1 }}>
+            <T v="bodyB" color={C.darkText} style={{ fontSize: 16 }}>
+              Morning Radio
+            </T>
+            <T v="caption" color={C.darkMuted} style={{ textAlign: 'center' }}>
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · Read by
+              Otto
             </T>
           </View>
-          <IconButton
-            icon={AlignLeft}
-            label="Read full transcript"
-            bg={C.darkSurface}
-            color="#FFFFFF"
-            border={false}
-            onPress={() => setTranscript((v) => !v)}
-          />
+          <View style={{ width: 44 }} />
         </View>
 
-        <View style={{ alignItems: 'center' }}>
-          {isLoading || deciding ? (
-            <OttoLoader dark phones size={112} caption="Otto is tuning in…" />
-          ) : (
-            <Otter size={140} mood={playing ? 'talk' : 'default'} phones />
-          )}
-          <T v="h1" color="#FFFFFF">
-            Morning Radio
-          </T>
-          <T v="caption" color={C.darkMuted}>
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
-          </T>
-          <T v="caption" color={C.darkMuted}>
-            Read by Otto
-          </T>
-          <Pressable
-            onPress={() => {
-              if (useMp3) player.pause()
-              setSpeechPlaying(false)
-              Speech.stop()
-              router.push('/call')
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Call Otto and ask a question"
-            style={({ pressed }) => ({
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              marginTop: 8,
-              height: 36,
-              paddingHorizontal: 14,
-              borderRadius: 18,
-              backgroundColor: pressed ? C.darkLine : C.darkSurface,
-            })}
-          >
-            <Phone size={16} color={C.softAccent} />
-            <T v="captionB" color="#FFFFFF">
-              Call Otto
+        <View style={{ alignItems: 'center', marginTop: compact ? 16 : 28 }}>
+          <ListeningOtto size={compact ? 136 : 176} />
+          {(isLoading || deciding) && (
+            <T v="caption" color={C.darkMuted} style={{ marginTop: 8 }}>
+              Otto is tuning in…
             </T>
-          </Pressable>
-          {useMp3 && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <I icon={AudioLines} size={12} color={C.darkAccent} />
-              <T v="caption" color={C.darkAccent}>
-                AI voice
-              </T>
-            </View>
           )}
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
-          style={{ flexGrow: 0 }}
-        >
-          {(brief?.segments ?? []).map((s, i) => {
-            const on = current?.seg === i
-            return (
-              <Pressable
-                key={`${s.label}-${i}`}
-                onPress={() => jump(firstOfSegment(i))}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={{
-                  height: 36,
-                  justifyContent: 'center',
-                  borderRadius: 18,
-                  paddingHorizontal: 16,
-                  backgroundColor: on ? C.darkAccent : C.darkSurface,
-                }}
-              >
-                <T v="captionB" color={on ? C.darkBg : '#FFFFFF'}>
-                  {s.label}
-                </T>
-              </Pressable>
-            )
-          })}
-        </ScrollView>
-
-        <View style={{ flex: 1, backgroundColor: C.darkSurface, borderRadius: 20, padding: 16, gap: 12 }}>
-          <T v="label" color={C.darkMuted}>
-            {transcript ? 'Full transcript' : 'Now reading'}
+        <View style={{ marginTop: compact ? 16 : 28, gap: 8 }}>
+          <T v="captionB" color={C.darkAccent} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
+            {transcript ? 'Full transcript' : current ? `Now reading · ${idx + 1} of ${lines.length}` : 'Now reading'}
           </T>
           {isLoading && <TranscriptSkeleton />}
           {isError && <ErrorRow dark message="We couldn't load today's brief." onRetry={() => refetch()} />}
-          <ScrollView contentContainerStyle={{ gap: 12 }}>
-            {(transcript ? lines : lines.slice(idx, idx + 3)).map((l, i) => {
-              const isCurrent = transcript ? lines.indexOf(l) === idx : i === 0
-              return (
-                <T
-                  key={`${l.seg}-${l.text}`}
-                  v={isCurrent ? 'h2' : 'body'}
-                  color={isCurrent ? '#FFFFFF' : C.darkMuted}
-                  style={isCurrent ? { lineHeight: 26 } : undefined}
-                >
-                  {l.text}
+          {transcript ? (
+            <View style={{ backgroundColor: C.darkSurface, borderRadius: 24, padding: 16, gap: 12 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {(brief?.segments ?? []).map((s, i) => {
+                  const on = current?.seg === i
+                  return (
+                    <PressFeedback
+                      key={`${s.label}-${i}`}
+                      onPress={() => jump(firstOfSegment(i))}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      style={{
+                        minHeight: 44,
+                        justifyContent: 'center',
+                        borderRadius: 22,
+                        paddingHorizontal: 16,
+                        backgroundColor: on ? C.darkAccent : C.darkBg,
+                      }}
+                    >
+                      <T v="captionB" color={on ? C.darkBg : C.darkText}>
+                        {s.label}
+                      </T>
+                    </PressFeedback>
+                  )
+                })}
+              </ScrollView>
+              <ScrollView nestedScrollEnabled style={{ maxHeight: 196 }} contentContainerStyle={{ gap: 12 }}>
+                {lines.map((l, i) => (
+                  <T
+                    key={`${l.seg}-${i}`}
+                    v={i === idx ? 'bodyB' : 'body'}
+                    color={i === idx ? C.darkText : C.darkMuted}
+                  >
+                    {l.text}
+                  </T>
+                ))}
+              </ScrollView>
+            </View>
+          ) : (
+            current && (
+              <Enter key={idx}>
+                <T v="h2" color={C.darkText} style={{ textAlign: 'center', fontSize: 24, lineHeight: 34 }}>
+                  {current.text}
                 </T>
-              )
-            })}
-          </ScrollView>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-            <CoinGeckoBadge variant="dark" />
-            <T v="caption" color={C.darkMuted}>
-              Not investment advice
+              </Enter>
+            )
+          )}
+          {useMp3 && (
+            <T v="caption" color={C.darkAccent} style={{ textAlign: 'center' }}>
+              AI voice
             </T>
-          </View>
+          )}
         </View>
 
+        <View style={{ flex: 1, minHeight: 16 }} />
+        <Waveform playing={playing} progress={lines.length ? (idx + 1) / lines.length : 0} />
         <View
-          style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 32, justifyContent: 'center' }}
-          accessible={false}
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: 36,
+            marginTop: compact ? 12 : 24,
+          }}
         >
-          {BARS.map((h, i) => (
-            <View
-              key={i}
-              style={{
-                width: 4,
-                height: h,
-                borderRadius: 2,
-                backgroundColor:
-                  lines.length > 0 && i / BARS.length <= (idx + 1) / lines.length ? C.darkAccent : C.darkSurface,
-              }}
-            />
-          ))}
-        </View>
-
-        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24 }}>
           <IconButton
             icon={SkipBack}
-            fill="#FFFFFF"
+            fill={C.darkText}
             label="Previous line"
-            size={48}
+            size={56}
             bg={C.darkSurface}
-            color="#FFFFFF"
-            border={false}
+            color={C.darkText}
             onPress={() => jump(idx - 1)}
           />
           <IconButton
             icon={playing ? Pause : Play}
-            fill={C.darkBg}
+            fill={C.darkText}
             label={playing ? 'Pause' : 'Play'}
-            size={64}
-            bg={C.darkAccent}
-            color={C.darkBg}
-            border={false}
+            size={72}
+            radius={24}
+            bg={C.accent}
+            color={C.darkText}
             onPress={toggle}
           />
           <IconButton
             icon={SkipForward}
-            fill="#FFFFFF"
+            fill={C.darkText}
             label="Next line"
-            size={48}
+            size={56}
             bg={C.darkSurface}
-            color="#FFFFFF"
-            border={false}
+            color={C.darkText}
             onPress={() => jump(idx + 1)}
           />
         </View>
-      </View>
+
+        <Button
+          label={transcript ? 'Hide full transcript' : 'Read full transcript'}
+          icon={AlignLeft}
+          variant="dark"
+          small
+          style={{ marginTop: compact ? 16 : 28 }}
+          onPress={() => setTranscript((v) => !v)}
+        />
+        <PressFeedback
+          onPress={() => {
+            if (useMp3) player.pause()
+            setSpeechPlaying(false)
+            Speech.stop()
+            router.push('/call')
+          }}
+          accessibilityRole="button"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            minHeight: 44,
+            marginTop: 8,
+          }}
+        >
+          <I icon={Phone} size={18} color={C.darkAccent} />
+          <T v="bodyB" color={C.darkMuted}>
+            Call Otto and ask a question
+          </T>
+        </PressFeedback>
+        <Attribution pill />
+        {transcript && (
+          <T v="caption" color={C.darkMuted} style={{ textAlign: 'center' }}>
+            Not investment advice
+          </T>
+        )}
+      </ScrollView>
     </Screen>
   )
 }

@@ -111,58 +111,22 @@ export function ProgressBar({ value, color = C.primary }: { value: number; color
   )
 }
 
-/** Celebration stat: coloured border + filled label strip, big value with icon. */
 export function StatCard({
   label,
   value,
   icon: Ic,
   color,
-  dark = true,
 }: {
   label: string
   value: string
   icon: LucideIcon
   color: string
-  dark?: boolean
 }) {
   return (
-    <View
-      style={{
-        flex: 1,
-        borderRadius: 16,
-        borderWidth: 2,
-        borderColor: color,
-        overflow: 'hidden',
-        backgroundColor: dark ? C.darkSurface : C.card,
-      }}
-    >
-      <View style={{ backgroundColor: color, paddingVertical: 4, alignItems: 'center' }}>
-        <Text
-          numberOfLines={1}
-          style={{ fontFamily: F.bold, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, color: C.text }}
-        >
-          {label.toUpperCase()}
-        </Text>
-      </View>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 4,
-          height: 56,
-          paddingHorizontal: 4,
-        }}
-      >
-        <Ic size={18} color={color} strokeWidth={2} />
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={{ fontFamily: F.head, fontSize: 22, color: dark ? '#FFFFFF' : C.text }}
-        >
-          {value}
-        </Text>
-      </View>
+    <View style={{ flex: 1, borderRadius: 24, padding: 12, gap: 4, backgroundColor: C.darkSurface }}>
+      <Ic size={16} color={color} strokeWidth={2} />
+      <Text style={{ fontFamily: F.bold, fontSize: 22, color: C.darkText }}>{value}</Text>
+      <Text style={{ fontFamily: F.body, fontSize: 13, color: C.darkMuted }}>{label}</Text>
     </View>
   )
 }

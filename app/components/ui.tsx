@@ -1,26 +1,15 @@
 import { Image } from 'expo-image'
 import type { LucideIcon } from 'lucide-react-native'
-import { Children, Fragment, ReactNode } from 'react'
-import Animated, { Easing, FadeInDown, ReduceMotion } from 'react-native-reanimated'
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleProp,
-  Text,
-  TextProps,
-  TextStyle,
-  View,
-  ViewStyle,
-} from 'react-native'
+import { Children, Fragment, ReactNode, useState } from 'react'
+import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, withSpring } from 'react-native-reanimated'
+import { RefreshControl, ScrollView, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
-import { Otter } from '@/components/Otter'
+import { PressFeedback } from '@/components/PressFeedback'
 import { C, F, KIND_TILE } from '@/constants/theme'
 import type { Asset } from '@/lib/api'
 
-// Type scale from docs/DESIGN.md. No other sizes.
 const V = {
   display: { fontFamily: F.head, fontSize: 34, lineHeight: 40 },
   h1: { fontFamily: F.head, fontSize: 26, lineHeight: 32 },
@@ -86,72 +75,93 @@ export function Section({ title, children }: { title?: string; children: ReactNo
 
 export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <PressFeedback
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole="tab"
       accessibilityState={{ selected: on }}
-      hitSlop={4}
       style={{
-        height: 36,
+        minHeight: 44,
         justifyContent: 'center',
-        paddingHorizontal: 16,
-        borderRadius: 18,
-        borderWidth: 2,
-        borderColor: on ? C.primary : C.border,
-        backgroundColor: on ? C.primary : C.card,
+        paddingHorizontal: 20,
+        borderRadius: 22,
+        backgroundColor: on ? C.primary : C.surface,
       }}
     >
-      <T v="captionB" color={on ? C.onPrimary : C.text}>
+      <T v="bodyB" color={on ? C.onPrimary : C.muted}>
         {label}
       </T>
-    </Pressable>
+    </PressFeedback>
   )
 }
 
-/** Segmented control in one pill track. */
 export function Segmented<K extends string>({
   options,
   value,
   onChange,
+  compact = false,
 }: {
-  options: { key: K; label: string }[]
+  options: readonly { key: K; label: string }[]
   value: K
   onChange: (k: K) => void
+  compact?: boolean
 }) {
+  const [width, setWidth] = useState(0)
+  const cell = (width - 8) / options.length
+  const selected = options.findIndex((o) => o.key === value)
+  const thumb = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: withSpring(selected * cell, {
+          damping: 22,
+          stiffness: 280,
+          reduceMotion: ReduceMotion.System,
+        }),
+      },
+    ],
+  }))
+
   return (
     <View
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      accessibilityRole="tablist"
       style={{
         flexDirection: 'row',
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: C.card,
-        borderColor: C.border,
-        borderWidth: 2,
-        padding: 2,
+        height: compact ? 44 : 48,
+        borderRadius: 24,
+        backgroundColor: C.surface,
+        paddingHorizontal: 4,
       }}
     >
-      {options.map((o) => {
-        const on = o.key === value
-        return (
-          <Pressable
-            key={o.key}
-            onPress={() => onChange(o.key)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={{
-              flex: 1,
-              borderRadius: 16,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: on ? C.primary : 'transparent',
-            }}
-          >
-            <T v="captionB" color={on ? C.onPrimary : C.muted}>
-              {o.label}
-            </T>
-          </Pressable>
-        )
-      })}
+      {width > 8 && selected >= 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 4,
+              top: 4,
+              bottom: 4,
+              width: cell,
+              borderRadius: 20,
+              backgroundColor: C.card,
+            },
+            thumb,
+          ]}
+        />
+      )}
+      {options.map((o) => (
+        <PressFeedback
+          key={o.key}
+          onPress={() => onChange(o.key)}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: o.key === value }}
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <T v={compact ? 'captionB' : 'bodyB'} color={o.key === value ? C.text : C.muted}>
+            {o.label}
+          </T>
+        </PressFeedback>
+      ))}
     </View>
   )
 }
@@ -160,11 +170,12 @@ export function IconButton({
   icon,
   label,
   onPress,
-  bg = C.card,
+  bg = C.surface,
   color = C.text,
   size = 44,
-  border = true,
+  border = false,
   fill,
+  radius,
 }: {
   icon: LucideIcon
   label: string
@@ -174,16 +185,17 @@ export function IconButton({
   size?: number
   border?: boolean
   fill?: string
+  radius?: number
 }) {
   return (
-    <Pressable
+    <PressFeedback
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={{
         width: size,
         height: size,
-        borderRadius: size / 2,
+        borderRadius: radius ?? size / 2,
         backgroundColor: bg,
         borderWidth: border ? 1 : 0,
         borderColor: C.border,
@@ -191,8 +203,8 @@ export function IconButton({
         justifyContent: 'center',
       }}
     >
-      <I icon={icon} size={size >= 64 ? 28 : 20} color={color} fill={fill} />
-    </Pressable>
+      <I icon={icon} size={size >= 64 ? 28 : size >= 56 ? 22 : 20} color={color} fill={fill} />
+    </PressFeedback>
   )
 }
 
@@ -230,7 +242,8 @@ export function Logo({
   asset: Pick<Asset, 'kind' | 'symbol'> & { logoUrl?: string | null }
   size?: number
 }) {
-  if (asset.logoUrl) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  if (asset.logoUrl && failedUrl !== asset.logoUrl) {
     return (
       <Image
         source={{ uri: asset.logoUrl }}
@@ -238,7 +251,7 @@ export function Logo({
         contentFit="cover"
         cachePolicy="memory-disk"
         recyclingKey={asset.logoUrl}
-        transition={120}
+        onError={() => setFailedUrl(asset.logoUrl ?? null)}
         accessibilityLabel={`${asset.symbol} logo`}
       />
     )
@@ -262,8 +275,8 @@ export function Logo({
   )
 }
 
-export function Attribution({ dark }: { dark?: boolean }) {
-  return <CoinGeckoBadge variant={dark ? 'dark' : 'light'} />
+export function Attribution({ pill = false }: { pill?: boolean }) {
+  return <CoinGeckoBadge caption="Prices by" pill={pill} />
 }
 
 export function Screen({
@@ -291,7 +304,7 @@ export function Screen({
       {scroll ? (
         <ScrollView
           contentContainerStyle={[
-            { padding: 20, paddingTop: 12, paddingBottom: 24 + bottomSpace, gap: 24 },
+            { padding: 24, paddingTop: 12, paddingBottom: 24 + bottomSpace, gap: 24 },
             contentContainerStyle,
           ]}
           refreshControl={
@@ -320,8 +333,7 @@ export function Screen({
   )
 }
 
-/** Floating action card above the gesture area, same pill language as the tab bar. No full-width backdrop. */
-export const STICKY_SPACE = 110
+export const STICKY_SPACE = 96
 export function StickyBar({ children }: { children: ReactNode }) {
   const { bottom } = useSafeAreaInsets()
   return (
@@ -330,15 +342,11 @@ export function StickyBar({ children }: { children: ReactNode }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 16,
-        marginHorizontal: 16,
-        marginBottom: Math.max(bottom, 12),
-        paddingVertical: 8,
-        paddingLeft: 20,
-        paddingRight: 8,
-        backgroundColor: C.card,
-        borderRadius: 28,
-        borderWidth: 2,
-        borderBottomWidth: 5,
+        paddingTop: 12,
+        paddingBottom: Math.max(bottom, 12),
+        paddingHorizontal: 24,
+        backgroundColor: C.bg,
+        borderTopWidth: 1,
         borderColor: C.border,
       }}
     >
@@ -387,16 +395,16 @@ export function ErrorRow({ message, onRetry, dark }: { message: string; onRetry:
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        backgroundColor: dark ? C.darkSurface : C.card,
-        borderRadius: 20,
+        backgroundColor: dark ? C.darkSurface : C.surface,
+        borderRadius: 24,
         padding: 12,
       }}
     >
-      <Otter size={40} />
+      <Image source={require('@/assets/brand/otto_head.svg')} style={{ width: 40, height: 40 }} accessible={false} />
       <T v="caption" color={dark ? C.darkText : C.text} style={{ flex: 1 }}>
         {message}
       </T>
-      <Button label="Try again" small variant={dark ? 'primary' : 'secondary'} onPress={onRetry} />
+      <Button label="Try again" small variant="white" onPress={onRetry} />
     </View>
   )
 }

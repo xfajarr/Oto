@@ -170,8 +170,7 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   header: {
-    height: 44,
-    marginBottom: 20,
+    height: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
