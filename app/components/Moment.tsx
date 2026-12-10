@@ -7,8 +7,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -27,16 +25,11 @@ function scallop(w: number, h: number, y: number, r: number, offset: number) {
 
 function Twinkle({ x, y, delay = 0, color = C.accent }: { x: number; y: number; delay?: number; color?: string }) {
   const reduced = useReducedMotion()
-  const o = useSharedValue(0.3)
+  // ponytail: static sparkle (fades in once); endless twinkling was decoration with no purpose
+  const o = useSharedValue(reduced ? 0.8 : 0)
   useEffect(() => {
-    if (reduced) return
-    o.set(
-      withDelay(
-        delay,
-        withRepeat(withSequence(withTiming(1, { duration: 700 }), withTiming(0.2, { duration: 700 })), -1, false),
-      ),
-    )
-  }, [delay, reduced, o])
+    o.set(withDelay(delay, withTiming(0.8, { duration: 400 })))
+  }, [delay, o])
   const style = useAnimatedStyle(() => ({ opacity: o.get() }))
   return (
     <Animated.View style={[{ position: 'absolute', left: `${x}%`, top: `${y}%` }, style]}>

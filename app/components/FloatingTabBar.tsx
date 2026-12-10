@@ -6,10 +6,7 @@ import { Pressable, Text, View } from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
-  withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -129,18 +126,11 @@ const LIP = 4
 /** Raised 3D orb with Otto in headphones; shares the pill's border so it reads as part of the bar. */
 function RadioOrb() {
   const router = useRouter()
-  const reduce = useReducedMotion()
   const press = useSharedValue(0)
-  const bob = useSharedValue(0)
-  useEffect(() => {
-    if (reduce) return
-    bob.set(withRepeat(withSequence(withTiming(-2, { duration: 1400 }), withTiming(0, { duration: 1400 })), -1))
-  }, [bob, reduce])
   const face = useAnimatedStyle(() => ({
     borderBottomWidth: LIP - press.get(),
     transform: [{ translateY: press.get() }],
   }))
-  const otto = useAnimatedStyle(() => ({ transform: [{ translateY: bob.get() }] }))
   return (
     <Pressable
       onPress={() => router.push('/radio')}
@@ -180,9 +170,9 @@ function RadioOrb() {
             face,
           ]}
         >
-          <Animated.View style={[{ marginBottom: -6 }, otto]}>
+          <View style={{ marginBottom: -6 }}>
             <Otter size={56} phones />
-          </Animated.View>
+          </View>
         </Animated.View>
         <View
           style={{
