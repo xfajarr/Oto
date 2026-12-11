@@ -106,7 +106,7 @@ export default function VoiceLab() {
         ))}
         {voices.length === 0 && <T color={C.muted}>No English voices found on this device.</T>}
       </View>
-      {!!script && <Attribution />}
+      {!!script && <Attribution caption="Data provided by" />}
     </Screen>
   )
 }

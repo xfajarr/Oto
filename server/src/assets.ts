@@ -38,22 +38,25 @@ const KIND_BY_TICKER: Record<string, AssetKind> = {
 export const xSymbol = (s: string) => (/x$/i.test(s) ? s.slice(0, -1).toUpperCase() + 'x' : s.toUpperCase())
 
 /**
- * Every xStock CoinGecko knows (category xstocks-ecosystem) that has a Solana mint, merged with the curated list.
+ * Every xStock CoinGecko knows (category xstocks-ecosystem) with a Backed Solana mint, merged with the curated list.
  * Curated entries win (hand-written blurbs/kinds); USDY and other non-xStocks curated assets are kept.
+ * Backed mints all start with "Xs"; anything else in the category is not a Backed xStock. `decimals` is read onchain
+ * per mint, and a coin without it is skipped rather than guessed.
  */
 export function mergeUniverse(
   curated: Curated[],
   category: { id: string; symbol: string; name: string }[],
   list: { id: string; platforms?: Record<string, string | null> }[],
+  decimals: Record<string, number>,
 ): Curated[] {
   const mints = new Map(list.map(c => [c.id, c.platforms?.solana]))
   const byId = new Map(curated.map(a => [a.id, a]))
   for (const c of category) {
     const mint = mints.get(c.id)
-    if (byId.has(c.id) || !mint) continue
+    if (byId.has(c.id) || !mint?.startsWith('Xs') || decimals[mint] === undefined) continue
     const ticker = c.symbol.replace(/x$/i, '').toUpperCase()
     const kind: AssetKind = KIND_BY_TICKER[ticker] ?? (/\b(gold|silver)\b/i.test(c.name) ? 'gold' : ETF.test(c.name) ? 'etf' : 'stock')
-    byId.set(c.id, { id: c.id, symbol: xSymbol(c.symbol), name: c.name, kind, blurb: '', mint, decimals: 8, issuer: 'xstocks' })
+    byId.set(c.id, { id: c.id, symbol: xSymbol(c.symbol), name: c.name, kind, blurb: '', mint, decimals: decimals[mint], issuer: 'xstocks' })
   }
   return [...byId.values()]
 }

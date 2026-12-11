@@ -23,13 +23,14 @@ export default function Voices() {
   const status = useAudioPlayerStatus(player)
 
   useEffect(() => {
-    if (src && status.isLoaded) {
-      console.log('[voices] preview loaded, duration', status.duration)
-      player.play()
-    }
-  }, [src, status.isLoaded, status.duration, player])
-  const finished = status.didJustFinish
-  if (finished && playingId) setPlayingId(null)
+    if (src && status.isLoaded) player.play()
+  }, [src, status.isLoaded, player])
+  useEffect(() => {
+    const sub = player.addListener('playbackStatusUpdate', (s) => {
+      if (s.didJustFinish) setPlayingId(null)
+    })
+    return () => sub.remove()
+  }, [player])
   useEffect(
     () => () => {
       Speech.stop()

@@ -433,7 +433,7 @@ export function StickyBar({ children }: { children: ReactNode }) {
   )
 }
 
-// ponytail: an exact 0 is CoinGecko's "no trades in 24h", so it reads as unknown like null does.
+// Treat an exact 0 like null: a real 24h move is never exactly zero.
 export function Change({ pct }: { pct: number | null | undefined }) {
   const known = pct != null && pct !== 0
   const up = !known || pct >= 0

@@ -1,26 +1,10 @@
-import {
-  DappIdentity,
-  SeekerConnect,
-  SeekerSignInPayload,
-  SeekerSignInResult,
-  StoredAuthorization,
-} from '@solana-mobile/seeker-connect-react-native'
-import {
-  Address,
-  appendTransactionMessageInstructions,
-  compileTransaction,
-  createTransactionMessage,
-  getBase58Decoder,
-  getTransactionEncoder,
-  Instruction,
-  pipe,
-  setTransactionMessageFeePayer,
-  setTransactionMessageLifetimeUsingBlockhash,
-} from '@solana/kit'
+import { DappIdentity, SeekerConnect, StoredAuthorization } from '@solana-mobile/seeker-connect-react-native'
+import { Address, getBase58Decoder, signature as toSignature } from '@solana/kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Client, createDefaultClient, SolanaCluster } from '@wallet-ui/react-native-kit'
 import { toUint8Array } from 'js-base64'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
+import { confirmSignature, type TxOutcome } from '@/lib/confirm'
 
 export interface SeekerWalletAccount {
   address: Address
@@ -32,12 +16,12 @@ export interface SeekerWalletContextValue {
   chain: string
   client: Client
   connect: () => Promise<SeekerWalletAccount>
+  /** Waits for a sent transaction to confirm or fail onchain; 'pending' after the timeout. */
+  confirmTransaction: (signature: string) => Promise<TxOutcome>
   disconnect: () => Promise<void>
   identity: DappIdentity
-  sendTransactions: (instructions: Instruction[]) => Promise<string>
   /** Signs and sends a prebuilt serialized transaction (base64), e.g. from Jupiter. Returns the base58 signature. */
   sendSerializedTransaction: (base64Transaction: string) => Promise<string>
-  signIn: (payload?: SeekerSignInPayload) => Promise<SeekerSignInResult>
   signMessages: (message: Uint8Array) => Promise<Uint8Array>
 }
 
@@ -92,35 +76,17 @@ export function SeekerWalletProvider({
         await setAuthorization(next)
         return toAccount(next)!
       },
+      confirmTransaction: (sig) =>
+        confirmSignature(async () => (await client.rpc.getSignatureStatuses([toSignature(sig)]).send()).value[0]),
       async disconnect() {
         await (await seeker()).disconnect()
         await setAuthorization(null)
       },
       identity,
-      async sendTransactions(instructions) {
-        const { address } = connected()
-        const { value: latestBlockhash } = await client.rpc.getLatestBlockhash().send()
-        const transaction = pipe(
-          createTransactionMessage({ version: 0 }),
-          (message) => setTransactionMessageFeePayer(address, message),
-          (message) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, message),
-          (message) => appendTransactionMessageInstructions(instructions, message),
-          compileTransaction,
-        )
-        const payload = new Uint8Array(getTransactionEncoder().encode(transaction))
-        const [signature] = await (await seeker()).signAndSendTransactions([payload])
-        return getBase58Decoder().decode(signature)
-      },
       async sendSerializedTransaction(base64Transaction) {
         connected()
         const [signature] = await (await seeker()).signAndSendTransactions([toUint8Array(base64Transaction)])
         return getBase58Decoder().decode(signature)
-      },
-      async signIn(payload) {
-        const client = await seeker()
-        const result = await client.signIn(payload)
-        await setAuthorization(await client.restore())
-        return result
       },
       async signMessages(message) {
         const { address } = connected()

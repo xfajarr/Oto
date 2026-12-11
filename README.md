@@ -4,7 +4,7 @@
 
 **Calm news and simple buying for tokenized stocks on Solana.**
 
-Own a slice of Nvidia, Apple or gold from $5. Otto the otter reads you the news,
+Own a slice of Nvidia, Apple or gold from $1. Otto the otter reads you the news,
 and you can call him to ask what happened. No charts to stare at all day, no buy or sell signals.
 
 Built for the **Solana Seeker** · Data by **CoinGecko** · Swaps by **Jupiter**
@@ -50,7 +50,7 @@ to buy or sell.
 | **Call Otto** | A hands-free voice call. Ask "what happened with Nvidia?" and Otto answers from today's prices and news, in two short sentences. |
 | **TL;DR + Breaking** | An AI summary of the last 24 hours, checked against the source headlines, plus rule-based breaking alerts (3% in 1h or 7% in 24h). |
 | **Plain-English asset pages** | Price with a live badge, chart from 1D to all time, "Otto's take", tap-to-explain facts, the real stock price and whether the US market is open. |
-| **Buy from $5** | USDC to xStock through Jupiter, signed in your Seeker wallet. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
+| **Buy from $1** | USDC to xStock through Jupiter, signed in your Seeker wallet. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
 | **Portfolio** | Balance and holdings read from your wallet, valued with live prices. |
 
 > Oto shares news and data. It is not financial advice and never suggests buying, selling or holding.
@@ -125,7 +125,8 @@ flowchart LR
 
 - **Cloudflare services:** Workers AI (Aura-2 voices, Whisper speech-to-text), Cache API, KV, Cron Triggers and the
   Rate Limiting binding.
-- **Rate limits:** 120 requests per minute per IP on all routes, and 30 per minute on AI routes.
+- **Rate limits:** 120 requests per minute per IP on all routes, and 30 per minute for requests that pay for AI (Call, or
+  an LLM or speech cache miss).
 
 ### API
 
@@ -137,9 +138,8 @@ Live at **https://oto-api.pangotrade.xyz** (try [`/health`](https://oto-api.pang
 | `GET /v1/assets/:id/chart?tf=1D\|1W\|1M\|3M\|1Y\|ALL` | Chart points and range change |
 | `GET /v1/prices?ids=` | Live prices with `updatedAt` and `source` |
 | `GET /v1/news?ids=` · `/v1/digest?ids=` | Headlines, AI TL;DR and breaking moves |
-| `GET /v1/weekend-tape?ids=` | Moves since Friday's US market close |
-| `GET /v1/brief?ids=` · `/v1/brief/audio?voice=` | Morning Radio script and cached MP3 |
-| `GET /v1/voices` · `/v1/voices/:id/preview` · `/v1/tts` | Voice list, previews and short spoken replies |
+| `GET /v1/brief?ids=` · `/v1/brief/line?ids=&slot=&i=&voice=` | Morning Radio script and one voiced line of it |
+| `GET /v1/voices` · `/v1/voices/:id/preview` · `/v1/audio/:hash` | Voice list, previews and Call reply audio |
 | `POST /v1/call` | Call Otto: audio or text in, transcript, reply and audio URL out |
 | `GET /v1/portfolio/:wallet` | Holdings (UI-scaled), USDC and SOL, valued with live prices |
 

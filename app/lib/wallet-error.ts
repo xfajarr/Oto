@@ -11,5 +11,9 @@ const CANCEL_CODES = new Set<unknown>([
 /** True when the user backed out in the wallet (declined, closed or cancelled) rather than something failing. */
 export function isWalletCancel(e: unknown): boolean {
   const err = e as { code?: unknown; message?: unknown } | null | undefined
-  return CANCEL_CODES.has(err?.code) || /declin|cancel|reject|denied/i.test(String(err?.message ?? ''))
+  // A coded error is classified by its code alone: a failure whose message merely says "rejected" is not a cancel.
+  if (err?.code !== undefined && err.code !== null) return CANCEL_CODES.has(err.code)
+  return /\b(user (declined|rejected|cancell?ed)|request (declined|rejected)|cancell?ed by( the)? user)\b/i.test(
+    String(err?.message ?? ''),
+  )
 }

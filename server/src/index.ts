@@ -1,52 +1,57 @@
 import { Hono } from 'hono'
-import { cors } from 'hono/cors'
+import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, sha256Hex, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints,  lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
 const CG = 'https://pro-api.coingecko.com/api/v3'
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
-// Seeker's own token (Solana Mobile). CoinGecko id 'seeker'; priced in the same snapshot as the assets.
 const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
 const SKR_ID = 'seeker'
 const TOKEN_PROGRAMS = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb']
-const app = new Hono<{ Bindings: Env }>()
-app.use('*', cors())
-app.onError((e, c) => c.json({ error: e.message }, 502))
-
-// Per-IP rate limits on everything; a much tighter one on routes that spend AI credits.
-const AI_ROUTE = /^\/v1\/(call|tts|brief\/audio|voices\/[^/]+\/preview)$/
-app.use('*', async (c, next) => {
-  const ip = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for') ?? 'local'
-  const ai = AI_ROUTE.test(c.req.path)
-  for (const rl of ai ? [c.env.RL_API, c.env.RL_AI] : [c.env.RL_API]) {
-    if (rl && !(await rl.limit({ key: ip })).success) {
-      c.header('retry-after', '60')
-      return c.json({ error: 'rate_limited', message: 'Too many requests. Try again in a minute.' }, 429)
-    }
-  }
-  await next()
+const app = new Hono<{ Bindings: Env; Variables: { aiCounted: boolean } }>()
+app.onError((e, c) => {
+  if (e instanceof HTTPException) return e.getResponse()
+  console.error(`${c.req.path}:`, e.message)
+  return c.json({ error: 'upstream_unavailable' }, 502)
 })
 
+const clientIp = (c: any): string => c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for') ?? 'local'
+const tooMany = () => new HTTPException(429, { res: Response.json({ error: 'rate_limited', message: 'Too many requests. Try again in a minute.' },
+  { status: 429, headers: { 'retry-after': '60' } }) })
+app.use('*', async (c, next) => {
+  if (c.env.RL_API && !(await c.env.RL_API.limit({ key: clientIp(c) })).success) throw tooMany()
+  await next()
+})
+// Spends one RL_AI token per request, only when it is about to pay for AI (LLM, speech) on a cache miss.
+async function aiLimit(c: any) {
+  if (c.cron || c.get('aiCounted')) return
+  c.set('aiCounted', true)
+  if (c.env.RL_AI && !(await c.env.RL_AI.limit({ key: clientIp(c) })).success) throw tooMany()
+}
+
 // Workers Cache API wrapper: cache the JSON result of `fn` for `ttl` seconds.
-// lkg = also keep a last-known-good copy in KV: refreshed on every success, served if `fn` throws.
-type Kv = { get(k: string, t: 'json' | 'arrayBuffer'): Promise<any>; put(k: string, v: string | ArrayBuffer, o?: { expirationTtl?: number }): Promise<void> }
-async function cached<T>(c: { env?: any; executionCtx: { waitUntil(p: Promise<unknown>): void } }, key: string, ttl: number, fn: () => Promise<T>, lkg = false): Promise<T> {
+// lkg = serve the KV last-known-good copy if `fn` throws. Only the cron writes that copy (c.lkgWrite), to stay under the KV write quota.
+type Kv = { get(k: string, t: 'json' | 'arrayBuffer'): Promise<any>; put(k: string, v: string | ArrayBuffer, o?: { expirationTtl?: number }): Promise<void>; delete(k: string): Promise<void> }
+type Ctx = { env?: any; lkgWrite?: boolean; executionCtx: { waitUntil(p: Promise<unknown>): void } }
+async function cached<T>(c: Ctx, key: string, ttl: number, fn: () => Promise<T>, lkg = false): Promise<T> {
   const req = new Request('https://cache.oto.local/' + encodeURIComponent(key))
-  const hit = await (caches as any).default.match(req)
-  if (hit) return hit.json()
   const kv: Kv | undefined = lkg ? c.env?.OTO_KV : undefined
+  const hit = await (caches as any).default.match(req)
   let v: T
-  try { v = await fn() }
-  catch (e) {
-    const old = await kv?.get('lkg:' + key, 'json').catch(() => null)
-    if (old == null) throw e
-    console.error(`serving last-known-good ${key}:`, (e as Error).message)
-    return old as T
+  if (hit) v = await hit.json()
+  else {
+    try { v = await fn() }
+    catch (e) {
+      const old = await kv?.get('lkg:' + key, 'json').catch(() => null)
+      if (old == null) throw e
+      console.error(`serving last-known-good ${key}:`, (e as Error).message)
+      return old as T
+    }
+    c.executionCtx.waitUntil((caches as any).default.put(req, new Response(JSON.stringify(v), { headers: { 'cache-control': `max-age=${ttl}` } })))
   }
-  c.executionCtx.waitUntil((caches as any).default.put(req, new Response(JSON.stringify(v), { headers: { 'cache-control': `max-age=${ttl}` } })))
-  if (kv) c.executionCtx.waitUntil(kv.put('lkg:' + key, JSON.stringify(v), { expirationTtl: 7 * 86400 }).catch(() => {}))
+  if (kv && c.lkgWrite) c.executionCtx.waitUntil(kv.put('lkg:' + key, JSON.stringify(v), { expirationTtl: 7 * 86400 }).catch(() => {}))
   return v
 }
 
@@ -57,15 +62,35 @@ async function cg(env: Env, path: string, q: Record<string, string | number> = {
   return r.json()
 }
 
-// Every Solana xStock on CoinGecko (category xstocks-ecosystem) + curated extras. Refreshed every 6h; curated list if CoinGecko is down.
+// Every Solana xStock on CoinGecko (category xstocks-ecosystem) + curated extras, with decimals read onchain.
+async function fetchUniverse(env: Env): Promise<Curated[]> {
+  const [cat, list] = await Promise.all([
+    cg(env, '/coins/markets', { vs_currency: 'usd', category: 'xstocks-ecosystem', per_page: 250 }),
+    cg(env, '/coins/list', { include_platform: 'true' })])
+  const known = new Set(CURATED.map(a => a.id))
+  const sol = new Map<string, string | null | undefined>(list.map((x: any) => [x.id, x.platforms?.solana]))
+  const mints = cat.filter((x: any) => !known.has(x.id)).map((x: any) => sol.get(x.id)).filter((m: any): m is string => !!m && m.startsWith('Xs'))
+  const decimals: Record<string, number> = {}
+  for (let i = 0; i < mints.length; i += 30) {
+    const r = await cg(env, `/onchain/networks/solana/tokens/multi/${mints.slice(i, i + 30).join(',')}`)
+    for (const t of r?.data ?? []) if (Number.isInteger(t?.attributes?.decimals)) decimals[t.attributes.address] = t.attributes.decimals
+  }
+  return mergeUniverse(CURATED, cat, list, decimals)
+}
+// KV holds the universe globally with its fetch time, so a cold data center reads it instead of refetching CoinGecko.
+const UNIVERSE_TTL = 21600
 const universe = async (c: any): Promise<Curated[]> => {
   try {
-    return await cached<Curated[]>(c, 'universe:v3', 21600, async () => {
-      const [cat, list] = await Promise.all([
-        cg(c.env, '/coins/markets', { vs_currency: 'usd', category: 'xstocks-ecosystem', per_page: 250 }),
-        cg(c.env, '/coins/list', { include_platform: 'true' })])
-      return mergeUniverse(CURATED, cat, list)
-    }, true)
+    return await cached<Curated[]>(c, 'universe:v4', UNIVERSE_TTL, async () => {
+      const kv: Kv | undefined = c.env?.OTO_KV
+      const stored: { at: number; assets: Curated[] } | null = await kv?.get('universe:v4', 'json').catch(() => null) ?? null
+      if (stored && Date.now() - stored.at < UNIVERSE_TTL * 1000) return stored.assets
+      try {
+        const assets = await fetchUniverse(c.env)
+        await kv?.put('universe:v4', JSON.stringify({ at: Date.now(), assets })).catch(() => {})
+        return assets
+      } catch (e) { if (stored) return stored.assets; throw e }
+    })
   } catch (e) { console.error('universe:', (e as Error).message); return CURATED }
 }
 const findAsset = async (c: any, id: string) => (await universe(c)).find(a => a.id === id)
@@ -103,18 +128,18 @@ const toAsset = (a: Curated, m: Market, multiplier = 1) => ({
   id: a.id, symbol: a.symbol, name: a.name, kind: a.kind, blurb: a.blurb, mint: a.mint, decimals: a.decimals,
   issuer: ISSUERS[a.issuer].label, tradingHours: ISSUERS[a.issuer].tradingHours, logoUrl: m.logoUrl, priceUsd: m.priceUsd, change24hPct: m.change24hPct, multiplier })
 
-// ?ids=a,b -> those assets from the full universe (unknown ids ignored). Missing -> first `fallback` curated (featured) assets,
-// so feeds that cost one CoinGecko call per asset (weekend tape, breaking) stay bounded.
-const pick = async (c: any, ids: string | undefined, fallback = CURATED.length) => {
-  const want = ids?.split(',').map(s => s.trim()).filter(Boolean)
-  return want?.length ? (await universe(c)).filter(a => want.includes(a.id)).slice(0, 25) : CURATED.slice(0, fallback)
+// ?ids= -> known universe assets only, sorted, deduped and capped, so callers can't mint unbounded cache keys.
+const pick = async (c: any, raw: string | undefined): Promise<Curated[]> => {
+  const u = await universe(c)
+  return normalizeIds(raw, u.map(a => a.id)).map(id => u.find(a => a.id === id)!)
 }
 
 app.get('/health', c => c.json({ ok: true }))
 
 app.get('/v1/assets', async c => {
   const [m, j] = await Promise.all([markets(c), jup(c)])
-  return c.json({ assets: (await universe(c)).filter(a => m[a.id]).map(a => toAsset(a, m[a.id], multiplierOf(j, a))), attribution: ATTRIBUTION })
+  return c.json({ assets: (await universe(c)).filter(a => m[a.id]).map(a => ({ ...toAsset(a, m[a.id], multiplierOf(j, a)), spark24h: m[a.id].sparkline.slice(-24) })),
+    attribution: ATTRIBUTION })
 })
 
 // Holder count from onchain token info (CoinGecko marks it Beta); null if unavailable.
@@ -161,43 +186,59 @@ app.get('/v1/assets/:id/chart', async c => {
 // Live prices. Per asset: CoinGecko onchain token price (10s) divided by the Token-2022 multiplier, used only when the
 // pools are deep (>= $250k reserve) and it agrees with CoinGecko's aggregated price within 2%; otherwise the aggregated
 // /simple/price snapshot (20s). Each price carries its upstream time so the app can show "Live" honestly.
-app.get('/v1/prices', async c => {
-  const assets = await pick(c, c.req.query('ids'))
-  const [snap, j] = await Promise.all([snapshot(c), jup(c)])
-  const out: Record<string, { price: number; updatedAt: string; source: 'onchain' | 'coingecko' }> = {}
-  for (let i = 0; i < assets.length; i += 30) {
-    const chunk = assets.slice(i, i + 30)
-    const onchain = await cached<{ at: string; prices: Record<string, string>; reserves: Record<string, string> }>(c, 'px2:' + chunk.map(a => a.mint).join(','), 10, async () => {
-      const r = await cg(c.env, `/onchain/simple/networks/solana/token_price/${chunk.map(a => a.mint).join(',')}`, { include_total_reserve_in_usd: 'true' })
-      const at = r?.data?.attributes ?? {}
-      return { at: new Date().toISOString(), prices: at.token_prices ?? {}, reserves: at.total_reserve_in_usd ?? {} }
-    }).catch(() => null)
-    for (const a of chunk) {
-      const agg = snap[a.id]
-      const raw = Number(onchain?.prices[a.mint])
-      const ui = raw > 0 ? raw / multiplierOf(j, a) : 0
-      const deep = Number(onchain?.reserves[a.mint]) >= 250_000
-      if (ui > 0 && deep && agg && Math.abs(ui / agg.usd - 1) <= 0.02) out[a.id] = { price: ui, updatedAt: onchain!.at, source: 'onchain' }
-      else if (agg) out[a.id] = { price: agg.usd, updatedAt: agg.updatedAt, source: 'coingecko' }
+// Onchain price per mint, cached per mint (not per request's id set) so CoinGecko calls stay bounded by the universe.
+type Onchain = { at: string; price: number; reserve: number }
+const PX_TTL = 10
+async function onchainPrices(c: any, assets: Curated[]): Promise<Record<string, Onchain>> {
+  const key = (mint: string) => new Request('https://cache.oto.local/px1/' + mint)
+  const out: Record<string, Onchain> = {}
+  const missing: Curated[] = []
+  for (const a of assets) {
+    const hit = await (caches as any).default.match(key(a.mint))
+    if (hit) out[a.mint] = await hit.json()
+    else missing.push(a)
+  }
+  if (!missing.length) return out
+  try {
+    const r = await cg(c.env, `/onchain/simple/networks/solana/token_price/${missing.map(a => a.mint).join(',')}`, { include_total_reserve_in_usd: 'true' })
+    const attrs = r?.data?.attributes ?? {}
+    const at = new Date().toISOString()
+    for (const a of missing) {
+      const v: Onchain = { at, price: Number(attrs.token_prices?.[a.mint]) || 0, reserve: Number(attrs.total_reserve_in_usd?.[a.mint]) || 0 }
+      out[a.mint] = v
+      c.executionCtx.waitUntil((caches as any).default.put(key(a.mint), new Response(JSON.stringify(v), { headers: { 'cache-control': `max-age=${PX_TTL}` } })))
     }
+  } catch (e) { console.error('onchain prices:', (e as Error).message) }
+  return out
+}
+
+app.get('/v1/prices', async c => {
+  const picked = await pick(c, c.req.query('ids'))
+  const assets = picked.length ? picked : CURATED
+  const [snap, j, onchain] = await Promise.all([snapshot(c), jup(c), onchainPrices(c, assets)])
+  const out: Record<string, { price: number; updatedAt: string; source: 'onchain' | 'coingecko' }> = {}
+  for (const a of assets) {
+    const agg = snap[a.id]
+    const o = onchain[a.mint]
+    const ui = o?.price > 0 ? o.price / multiplierOf(j, a) : 0
+    if (ui > 0 && o.reserve >= 250_000 && agg && Math.abs(ui / agg.usd - 1) <= 0.02) out[a.id] = { price: ui, updatedAt: o.at, source: 'onchain' }
+    else if (agg) out[a.id] = { price: agg.usd, updatedAt: agg.updatedAt, source: 'coingecko' }
   }
   return c.json({ prices: out, at: new Date().toISOString(), attribution: ATTRIBUTION })
 })
 
-async function news(c: any, ids: Curated[]) {
-  const key = ids.map(a => a.id).join(',')
-  return cached(c, 'news2:' + key, 600, async () => {
-    // CoinGecko /news can repeat a story: dedupe by URL on every path, newest first
-    const uniq = (xs: NewsItem[]) => [...new Map(xs.map(n => [n.url, n])).values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-    const general = async () => relevantFirst(uniq(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null)))
-    if (!ids.length) return general()
-    const per = await Promise.all(ids.map(async a => parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id)))
-    const own = withinHours(per.flat(), new Date(), 14 * 24) // a year-old headline under a live price reads as today's news
-    const out = own.length ? uniq(own) : await general() // no fresh coverage for these assets -> general news, assetId null
-    return out.slice(0, 20)
-  })
+// News is cached per asset and composed per request, so a new id set never costs more CoinGecko calls.
+const generalNews = (c: any) => cached<NewsItem[]>(c, 'news1:*', 600, async () =>
+  relevantFirst(dedupeNews(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))))
+const assetNews = (c: any, a: Curated) => cached<NewsItem[]>(c, 'news1:' + a.id, 600, async () =>
+  parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id))
+async function news(c: any, assets: Curated[]): Promise<NewsItem[]> {
+  if (!assets.length) return (await generalNews(c)).slice(0, 20)
+  const per = await Promise.all(assets.map(a => assetNews(c, a)))
+  const own = withinHours(per.flat(), new Date(), 14 * 24) // a year-old headline under a live price reads as today's news
+  return (own.length ? dedupeNews(own) : await generalNews(c)).slice(0, 20) // no fresh coverage -> general news, assetId null
 }
-app.get('/v1/news', async c => c.json({ items: await news(c, await pick(c, c.req.query('ids'), 0)), attribution: ATTRIBUTION }))
+app.get('/v1/news', async c => c.json({ items: await news(c, await pick(c, c.req.query('ids'))), attribution: ATTRIBUTION }))
 
 async function weekend(c: any, assets: Curated[]): Promise<WeekendMove[]> {
   const m = await markets(c)
@@ -215,45 +256,53 @@ async function weekend(c: any, assets: Curated[]): Promise<WeekendMove[]> {
   }))
   return res.filter((x): x is WeekendMove => !!x)
 }
-app.get('/v1/weekend-tape', async c => c.json({ items: await weekend(c, await pick(c, c.req.query('ids'))), attribution: ATTRIBUTION }))
 
-// One brief per hour shared through KV, so every data center asks for the same lines the cron already voiced.
+// One brief per id set per hour. Only the default brief goes to KV: it is the one the cron voices for every data center.
 const hourSlot = () => Math.floor(Date.now() / 3600_000)
-const brief = (c: any) => {
-  const key = `brief:${c.req.query('ids') ?? ''}:${hourSlot()}`
-  return cached(c, key, 3600, async () => {
-    const kv: Kv | undefined = c.env?.OTO_KV
+type Brief = { date: string; slot: number; segments: Segment[] }
+const brief = (c: any, picked: Curated[], slot = hourSlot()) => {
+  const key = briefKey(picked.map(a => a.id), slot)
+  return cached<Brief>(c, key, 7200, async () => {
+    const kv: Kv | undefined = picked.length ? undefined : c.env?.OTO_KV
     const shared = await kv?.get(key, 'json').catch(() => null)
-    if (shared) return shared as Awaited<ReturnType<typeof buildBriefNow>>
-    const b = await buildBriefNow(c)
+    if (shared) return shared
+    if (slot !== hourSlot()) throw new HTTPException(404, { res: Response.json({ error: 'brief_expired' }, { status: 404 }) })
+    await aiLimit(c)
+    const b = { ...(await buildBriefNow(c, picked)), slot }
     await kv?.put(key, JSON.stringify(b), { expirationTtl: 7200 }).catch(() => {})
     return b
   })
 }
-async function buildBriefNow(c: any) {
-  const ids = c.req.query('ids')
-  const assets = await pick(c, ids, 3)
+async function buildBriefNow(c: any, picked: Curated[]) {
+  const assets = picked.length ? picked : CURATED.slice(0, 3)
   const all = await universe(c)
-  const [m, n, w, d] = await Promise.all([markets(c), news(c, assets), weekend(c, assets), digest(c, ids)])
+  const [m, n, w, d] = await Promise.all([markets(c), news(c, assets), weekend(c, assets), digest(c, picked)])
   const held = assets.filter(a => m[a.id]).map(a => ({ id: a.id, symbol: a.symbol, name: a.name, m: m[a.id] }))
   // breaking/headlines are exactly what /v1/digest returns for the same ids; breaking names must be speakable even if not held
   const extra = d.breaking.filter(b => !held.some(h => h.id === b.assetId)).flatMap(b => { const a = all.find(x => x.id === b.assetId); return a ? [{ id: a.id, symbol: a.symbol, name: a.name, m: m[a.id] }] : [] })
   return buildBrief(new Date(), held.concat(extra).filter((h, i, all) => all.findIndex(x => x.id === h.id) === i), n, w,
-    { picks: !ids, breaking: d.breaking, bullets: d.bullets, news: n })
+    { picks: !picked.length, breaking: d.breaking, bullets: d.bullets, news: n })
 }
-app.get('/v1/brief', async c => c.json({ ...(await brief(c)), attribution: ATTRIBUTION }))
+app.get('/v1/brief', async c => c.json({ ...(await brief(c, await pick(c, c.req.query('ids')))), attribution: ATTRIBUTION }))
 
-// Cached MP3 (voice + text hash). Synthesis (paid/neuron-metered) happens only on a cache miss.
+// Cached MP3 per (voice, text). Synthesis (paid/neuron-metered) happens only on a miss, under the AI limit.
 const inflight = new Map<string, Promise<ArrayBuffer | null>>()
-/** Cached MP3 for (voice, text). Synthesizes once per text even if requests race; null when TTS fails.
- * keep = also store it in KV (global), for audio the cron pre-voices. */
+const audioCache = (hash: string) => new Request('https://cache.oto.local/tts/' + hash)
+const ttsHash = async (voiceId: string, text: string) => (await ttsCacheUrl(voiceId, text)).split('/').pop()!
+/** Synthesizes once per text even if requests race; null when TTS fails. keep = also store it in KV (global), for audio the cron pre-voices. */
 async function getAudio(c: any, v: NonNullable<ReturnType<typeof parseVoice>>, t: string, ttl: number, keep = false) {
-  const key = new Request(await ttsCacheUrl(v.id, t))
-  const hit = await (caches as any).default.match(key)
-  if (hit) return { audio: await hit.arrayBuffer() as ArrayBuffer, hit: true }
+  const hash = await ttsHash(v.id, t)
+  const key = audioCache(hash)
   const kv: Kv | undefined = c.env?.OTO_KV
-  const kvKey = 'tts:' + key.url.split('/').pop()
+  const kvKey = 'tts:' + hash
+  const hit = await (caches as any).default.match(key)
+  const local: ArrayBuffer | null = hit ? await hit.arrayBuffer() : null
+  if (local && !keep) return { audio: local, hit: true }
   const stored: ArrayBuffer | null = await kv?.get(kvKey, 'arrayBuffer').catch(() => null) ?? null
+  if (local) { // another data center may not have it: make sure KV does
+    if (!stored?.byteLength) await kv?.put(kvKey, local, { expirationTtl: ttl }).catch(() => {})
+    return { audio: local, hit: true }
+  }
   if (stored?.byteLength) {
     c.executionCtx.waitUntil((caches as any).default.put(key, new Response(stored, { headers: { 'content-type': 'audio/mpeg', 'cache-control': `max-age=${ttl}` } })))
     return { audio: stored, hit: true }
@@ -261,6 +310,7 @@ async function getAudio(c: any, v: NonNullable<ReturnType<typeof parseVoice>>, t
   // waitUntil keeps synthesis running (and caching) if the app gives up waiting.
   let job = inflight.get(key.url)
   if (!job) {
+    await aiLimit(c)
     job = synthesize(v, t, c.env).then(async a => {
       if (a?.byteLength) await (caches as any).default.put(key, new Response(a, { headers: { 'content-type': 'audio/mpeg', 'cache-control': `max-age=${ttl}` } }))
       if (a?.byteLength && keep) await kv?.put(kvKey, a, { expirationTtl: ttl }).catch(() => {})
@@ -273,28 +323,43 @@ async function getAudio(c: any, v: NonNullable<ReturnType<typeof parseVoice>>, t
   return audio?.byteLength ? { audio, hit: false } : null
 }
 
-async function audioResponse(c: any, voiceId: string | undefined, text: (() => Promise<string>) | string, ttl: number) {
+const mp3 = (audio: ArrayBuffer, hit: boolean) =>
+  new Response(audio, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=3600', 'x-tts-cache': hit ? 'HIT' : 'MISS' } })
+async function audioResponse(c: any, voiceId: string | undefined, text: string, ttl: number) {
   const v = parseVoice(voiceId)
   if (!v || v.provider === 'device' || !isAvailable(v, c.env)) return c.json({ error: 'voice_unavailable' }, 404)
-  const t = typeof text === 'string' ? text : await text()
-  const r = await getAudio(c, v, t, ttl)
+  const r = await getAudio(c, v, text, ttl)
   if (!r) return c.json({ error: 'tts_failed' }, 503)
-  console.log(`tts ${r.hit ? 'cache HIT' : 'synthesized'} voice=${v.id} chars=${t.length} bytes=${r.audio.byteLength}`)
-  return new Response(r.audio, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=3600', 'access-control-allow-origin': '*', 'x-tts-cache': r.hit ? 'HIT' : 'MISS' } })
+  console.log(`tts ${r.hit ? 'cache HIT' : 'synthesized'} voice=${v.id} chars=${text.length} bytes=${r.audio.byteLength}`)
+  return mp3(r.audio, r.hit)
 }
-// Short spoken replies (Call mode). Text is capped so this can't be used as a free bulk TTS.
-app.get('/v1/tts', c => {
-  const text = (c.req.query('text') ?? '').trim()
-  if (!text || text.length > 500) return c.json({ error: 'text must be 1-500 characters' }, 400)
-  return audioResponse(c, c.req.query('voice'), text, 86400)
-})
 app.get('/v1/voices', c => c.json(listVoices(c.env)))
-app.get('/v1/brief/audio', c => audioResponse(c, c.req.query('voice'), async () => briefText((await brief(c)).segments), 86400))
 app.get('/v1/voices/:id/preview', c => audioResponse(c, c.req.param('id'), PREVIEW_TEXT, 30 * 86400))
+
+// Radio: voices only lines the server wrote. Line i of the cached brief for these ids and hour (current or previous).
+app.get('/v1/brief/line', async c => {
+  const slot = Number(c.req.query('slot')), i = Number(c.req.query('i'))
+  if (!liveSlot(slot, hourSlot())) return c.json({ error: 'brief_expired' }, 404)
+  const b = await brief(c, await pick(c, c.req.query('ids')), slot)
+  const line = lineAt(b.segments, i)
+  if (!line) return c.json({ error: 'no_such_line' }, 404)
+  return audioResponse(c, c.req.query('voice'), line, 86400)
+})
+
+// Call replies are synthesized by POST /v1/call; this only replays cached clips and never synthesizes.
+app.get('/v1/audio/:hash', async c => {
+  const hash = c.req.param('hash')
+  if (!/^[0-9a-f]{64}$/.test(hash)) return c.json({ error: 'not_found' }, 404)
+  const hit = await (caches as any).default.match(audioCache(hash))
+  if (hit) return mp3(await hit.arrayBuffer(), true)
+  const stored: ArrayBuffer | null = await c.env.OTO_KV?.get('tts:' + hash, 'arrayBuffer').catch(() => null) ?? null
+  return stored?.byteLength ? mp3(stored, true) : c.json({ error: 'not_found' }, 404)
+})
 
 // Call mode: multipart { audio (m4a) | text, history (JSON Turn[]) } + ?ids=&voice= -> { transcript, reply, audioUrl }.
 // Whisper (Workers AI) for speech-to-text, then the same LLM chain as the digest, grounded in today's brief.
 app.post('/v1/call', async c => {
+  await aiLimit(c)
   const form = await c.req.formData().catch(() => null)
   if (!form) return c.json({ error: 'form_required' }, 400)
   let history: Turn[] = []
@@ -310,8 +375,9 @@ app.post('/v1/call', async c => {
     transcript = String(stt?.text ?? '').trim()
     if (!transcript) return c.json({ transcript: '', reply: "Sorry, I couldn't hear that. Could you say it again?" })
   }
-  const b = await brief(c)
-  const d = await digest(c, c.req.query('ids'))
+  const picked = await pick(c, c.req.query('ids'))
+  const b = await brief(c, picked)
+  const d = await digest(c, picked)
   const context = [briefText(b.segments), ...d.bullets.map(x => '- ' + x.text)].join('\n').slice(0, 6000)
   // CALL_MODEL: optional faster model just for Call ("workers-ai" = Cloudflare's Llama 4 Scout); default = same as the digest.
   const base = pickProvider(c.env as any)
@@ -322,16 +388,15 @@ app.post('/v1/call', async c => {
   const v = parseVoice(c.req.query('voice'))
   let audioUrl: string | null = null
   if (v && v.provider !== 'device' && isAvailable(v, c.env) && (await getAudio(c, v, said, 86400)))
-    audioUrl = `/v1/tts?voice=${encodeURIComponent(v.id)}&text=${encodeURIComponent(said)}`
+    audioUrl = '/v1/audio/' + await ttsHash(v.id, said)
   console.log(`call turn chars=${transcript.length} reply=${reply ? reply.length : 'none'} audio=${!!audioUrl}`)
   return c.json({ transcript, reply: said, audioUrl })
 })
 
-async function digest(c: any, ids: string | undefined) {
-  const assets = await pick(c, ids, 0) // none -> general market news
+async function digest(c: any, assets: Curated[]) {
   const now = new Date()
   const m = await markets(c)
-  const scope = ids ? assets : CURATED
+  const scope = assets.length ? assets : CURATED // none -> general market news, breaking over the featured assets
   // bullets: cached 30 min per ids set; breaking is recomputed (cheap, 60s-cached inputs)
   const d = await cached<{ generatedAt: string; source: string; bullets: Bullet[] }>(c, 'digest:' + assets.map(a => a.id).join(','), 1800, async () => {
     let items = withinHours(await news(c, assets), now)
@@ -339,7 +404,8 @@ async function digest(c: any, ids: string | undefined) {
     const ctx = assets.filter(a => m[a.id]).map(a => { const p = m[a.id].change24hPct
       return `${a.symbol}: $${m[a.id].priceUsd.toFixed(2)}${p == null ? '' : `, ${p.toFixed(1)}% in 24h`}` })
     items = rankRelevant(items).slice(0, 15) // relevance first; only top up with generic news if <3 relevant
-    const p = pickProvider(c.env) // DeepInfra > OpenAI > Workers AI (free tier) > rules
+    const p = pickProvider(c.env) // router > DeepInfra > OpenAI > Workers AI (free tier) > rules
+    if (items.length && (p || c.env.AI)) await aiLimit(c)
     const llm = !items.length ? null : p ? await llmDigest(items, ctx, p) : c.env.AI ? await aiDigest(items, ctx, c.env.AI) : null
     return { generatedAt: now.toISOString(), source: llm ? 'llm' : 'rules', bullets: llm ?? rulesDigest(items) }
   })
@@ -349,11 +415,11 @@ async function digest(c: any, ids: string | undefined) {
   for (const b of breaking) b.headline = newestFor(bnews, b.assetId)
   return { ...d, windowHours: 24, breaking }
 }
-app.get('/v1/digest', async c => c.json({ ...(await digest(c, c.req.query('ids'))), attribution: ATTRIBUTION }))
+app.get('/v1/digest', async c => c.json({ ...(await digest(c, await pick(c, c.req.query('ids')))), attribution: ATTRIBUTION }))
 
 // Wallet holdings, read server-side so the phone makes no RPC calls. One batched JSON-RPC request to the configured
 // RPC (Helius): token accounts for both token programs + SOL balance. Fallback: Jupiter Ultra holdings. 15s cache per
-// wallet; ?fresh=1 bypasses it (used right after a buy). Values use the same 20s price snapshot as the lists.
+// wallet; ?fresh=1 (right after a buy) reads at most every 5s per wallet. Values use the same 20s price snapshot as the lists.
 type Balances = { tokens: Record<string, number>; sol: number; slot: number | null }
 async function rpcBalances(rpc: string, wallet: string): Promise<Balances> {
   const r = await fetch(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify([
@@ -384,7 +450,7 @@ app.get('/v1/portfolio/:wallet', async c => {
     try { return await rpcBalances(c.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com', wallet) }
     catch (e) { console.error('portfolio rpc:', (e as Error).message); return jupBalances(c.env.JUPITER_API_KEY, wallet) }
   }
-  const b = c.req.query('fresh') === '1' ? await load() : await cached<Balances>(c, 'bal:' + wallet, 15, load)
+  const b = c.req.query('fresh') === '1' ? await cached<Balances>(c, 'balf:' + wallet, 5, load) : await cached<Balances>(c, 'bal:' + wallet, 15, load)
   const [snap, m] = await Promise.all([snapshot(c).catch(() => ({} as Snap)), markets(c)])
   const price = (id: string) => snap[id]?.usd ?? m[id]?.priceUsd ?? 0
   const holdings = (await universe(c)).filter(a => b.tokens[a.mint] > 0 && price(a.id) > 0)
@@ -393,10 +459,12 @@ app.get('/v1/portfolio/:wallet', async c => {
     skr: { amount: b.tokens[SKR] ?? 0, priceUsd: snap[SKR_ID]?.usd ?? null }, attribution: ATTRIBUTION })
 })
 
-// Cron (every minute): refresh the shared datasets so KV always holds a recent last-known-good copy.
-// (Cache API is per data center, so the cron can't warm it for users elsewhere; KV is global.)
-async function scheduled(_: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
-  const c = { env, executionCtx: ctx, req: { query: () => undefined } }
+// Cron (every minute): refresh the shared datasets. KV (global, 1,000 writes/day on the free plan) gets a last-known-good
+// copy only every LKG_EVERY_MIN minutes; the Cache API is per data center, so the cron can't warm it for users elsewhere.
+const LKG_EVERY_MIN = 15
+async function scheduled(event: { scheduledTime: number }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+  const lkgWrite = new Date(event.scheduledTime).getUTCMinutes() % LKG_EVERY_MIN === 0
+  const c = { env, executionCtx: ctx, cron: true, lkgWrite }
   await Promise.allSettled([markets(c), snapshot(c), jup(c), voiceBrief(c)])
 }
 
@@ -408,8 +476,13 @@ async function voiceBrief(c: any) {
   const mark = 'voiced:' + hourSlot()
   if (await kv.get(mark, 'json').catch(() => null)) return
   await kv.put(mark, '1', { expirationTtl: 7200 }) // claim the slot first so the next minute's run doesn't redo it
-  const b = await brief(c)
-  for (const line of b.segments.flatMap((s: { lines: string[] }) => s.lines)) await getAudio(c, v, line, 86400, true)
+  try {
+    const b = await brief(c, [])
+    for (const line of b.segments.flatMap(s => s.lines)) await getAudio(c, v, line, 86400, true)
+  } catch (e) {
+    console.error('voice brief:', (e as Error).message)
+    await kv.delete(mark).catch(() => {}) // let the next minute retry this hour
+  }
 }
 
 export default { fetch: app.fetch, scheduled }

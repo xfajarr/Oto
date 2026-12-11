@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { ArrowDownToLine, Play, Plus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { AssetCard } from '@/components/AssetCard'
 import { AssetRow } from '@/components/AssetRow'
 import { BalanceCard } from '@/components/BalanceCard'
@@ -167,16 +167,12 @@ export default function Home() {
       )}
 
       {!loading && wallet.account && (
-        <Pressable
-          onPress={() => router.push('/receive')}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.addFunds, pressed && styles.pressed]}
-        >
+        <PressFeedback onPress={() => router.push('/receive')} accessibilityRole="button" style={styles.addFunds}>
           <ArrowDownToLine size={16} color={C.primary} />
           <T v="bodyB" color={C.primary}>
             Add funds
           </T>
-        </Pressable>
+        </PressFeedback>
       )}
     </Screen>
   )
@@ -232,9 +228,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     flexShrink: 1,
   },
-  pressed: {
-    opacity: 0.65,
-  },
   holdings: {
     marginTop: 24,
   },
@@ -261,7 +254,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    // The badge's 44pt touch area already adds 13pt above the 18pt lockup.
+    // badge touch area already pads the top
     marginTop: 3,
   },
   attributionLabel: {

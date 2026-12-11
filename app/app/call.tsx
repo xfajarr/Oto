@@ -509,7 +509,7 @@ export default function Call() {
         <T v="caption" color={C.darkMuted} style={{ textAlign: 'center', marginTop: 20 }}>
           Otto shares the news, never advice.
         </T>
-        <Attribution pill />
+        <Attribution pill caption="Data provided by" />
       </ScrollView>
     </View>
   )

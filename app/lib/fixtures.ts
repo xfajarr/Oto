@@ -1,15 +1,6 @@
 // SAMPLE DATA ONLY. Used when EXPO_PUBLIC_API_URL is unset so the app is clickable offline.
 // Ids, symbols and mints mirror the curated list in server/src/assets.ts; prices and news are made up.
-import type {
-  Asset,
-  ChartResponse,
-  DigestResponse,
-  Timeframe,
-  AssetDetail,
-  BriefResponse,
-  NewsItem,
-  WeekendMove,
-} from './api'
+import type { Asset, ChartResponse, DigestResponse, Timeframe, AssetDetail, BriefResponse, NewsItem } from './api'
 
 // Image paths from the same CoinGecko asset data used by the live catalog.
 const LOGOS: Partial<Record<string, string>> = {
@@ -234,14 +225,6 @@ export const SAMPLE_NEWS: NewsItem[] = [
   },
 ]
 
-export const SAMPLE_WEEKEND: WeekendMove[] = SAMPLE_ASSETS.slice(0, 4).map((a, i) => ({
-  assetId: a.id,
-  symbol: a.symbol,
-  fridayCloseUsd: +(a.priceUsd / (1 + [0.021, 0.004, 0.006, -0.012][i])).toFixed(2),
-  nowUsd: a.priceUsd,
-  changePct: [2.1, 0.4, 0.6, -1.2][i],
-}))
-
 export function sampleBrief(ids: string[]): BriefResponse {
   const picked = (ids.length ? ids : SAMPLE_ASSETS.slice(0, 3).map((a) => a.id))
     .map((id) => SAMPLE_ASSETS.find((a) => a.id === id))
@@ -253,7 +236,7 @@ export function sampleBrief(ids: string[]): BriefResponse {
         label: 'Intro',
         assetId: null,
         lines: [
-          `Good morning. This is a sample brief on ${picked.length} assets.`,
+          `Hi, it's Otto. This is a sample brief on ${picked.length} assets.`,
           'Nothing here is advice. Otto just reads the numbers.',
         ],
       },

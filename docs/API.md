@@ -39,12 +39,14 @@ interface Holding { assetId: string; amount: number; valueUsd: number }
 | GET | `/v1/assets` | `{ assets: Asset[], attribution }` curated list (8-12 assets) |
 | GET | `/v1/assets/:id` | `{ asset: AssetDetail, attribution }` |
 | GET | `/v1/news?ids=a,b` | `{ items: NewsItem[], attribution }` ids omitted = all markets |
-| GET | `/v1/weekend-tape?ids=a,b` | `{ items: WeekendMove[], attribution }` onchain move since last Friday 20:00 UTC |
-| GET | `/v1/brief?ids=a,b` | `{ date, segments: { label, assetId: string \| null, lines: string[] }[], attribution }` |
+| GET | `/v1/brief?ids=a,b` | `{ date, slot, segments: { label, assetId: string \| null, lines: string[] }[], attribution }` (`slot` = UTC hour, `floor(epoch ms / 3600000)`) |
+| GET | `/v1/brief/line?ids=a,b&slot=<slot>&i=<n>&voice=<id>` | `audio/mpeg` of line `n` (0-based, across segments) of that brief. 404 if `slot` is not the current or previous hour, or `n` is out of range |
+| GET | `/v1/audio/:hash` | `audio/mpeg` of a clip the server already synthesized (Call replies); never synthesizes, 404 when not cached |
 | GET | `/v1/portfolio/:wallet` | `{ totalUsd, holdings: Holding[], usdc, sol, slot, skr: { amount, priceUsd }, attribution }` (SKR = Seeker token, not in `totalUsd`) |
 
 `/v1/brief` text is built from the data with templates, no LLM: every number in it must come from
-the same responses above. Keep each line under ~20 words; the app reads it aloud with on-device TTS.
+the same responses above. Keep each line under ~20 words; the app plays each line from `/v1/brief/line`
+(server TTS) and falls back to on-device speech.
 
 Errors: `{ error: string }` with a 4xx/5xx status. Cache: prices 60 s, news 10 min, brief 10 min.
 
@@ -87,17 +89,16 @@ Optional server env (in server/.env, never committed): `OPENAI_API_KEY`. Everyth
   - Cache 30 min per ids set.
 - `Breaking = { assetId: string, symbol: string, kind: 'move', changePct: number, windowHours: 1 | 24, headline: NewsItem | null }`
   - Objective rule, no keyword guessing: an asset is breaking if |change over the last 1 h| ≥ 3% (from the 1D chart points) or |change24hPct| ≥ 7%. Attach that asset's newest headline from the last 24 h if any. Sorted by |changePct| desc, max 3.
-- `GET /v1/brief/audio?ids=a,b` → `audio/mpeg` of the same text `/v1/brief` returns (lines joined), via OpenAI TTS (`gpt-4o-mini-tts`, voice from env `OPENAI_TTS_VOICE` default `coral`, instructions "Calm, warm, friendly morning radio host. Unhurried pace."). Cache the MP3 per brief text hash for 24 h (Cache API). Without the key: `404 { error: 'tts_unavailable' }` so the app falls back to on-device speech.
 
 ## Server notes (v3)
 - Digest: bullets cached 30 min per ids set (`source` 'llm' only if `OPENAI_API_KEY` is set and output validates, else 'rules'); `breaking` is recomputed on every request from the cached 1D chart (60 s) and markets data. If the requested assets have no headline in the last 24 h, the digest falls back to general market news (those bullets are not asset-specific). CoinGecko has little fresh news for xStocks (e.g. tesla-xstock newest item was Nov 2025), so `breaking[].headline` is usually null.
 - LLM path uses OpenAI Responses API (`POST /v1/responses`, `text.format` json_schema strict, `store:false`) with `OPENAI_SUMMARY_MODEL` (default `gpt-4o-mini`). Output is rejected (-> rules) on bad shape, unknown newsId, >20 words, or a number not present in the supplied headlines/market lines.
-- Audio: `POST /v1/audio/speech` with `gpt-4o-mini-tts`, mp3, input capped at 4096 chars (trailing segments dropped). Upstream failure -> 502 `tts_failed`. WARNING from OpenAI docs: `gpt-4o-mini-tts` and `gpt-4o-mini` (the default summary model) are deprecated and shut down 2027-01-06 / 2027-01-14; the migration target for TTS is the Realtime API (`gpt-realtime-2.1-mini`), not this endpoint. OpenAI usage policy also requires telling users the voice is AI-generated.
+- OpenAI TTS (`gpt-4o-mini-tts`) is no longer reachable: speech is Workers AI Aura-2 (default) or DeepInfra Kokoro. WARNING from OpenAI docs: `gpt-4o-mini-tts` and `gpt-4o-mini` (the default summary model) are deprecated and shut down 2027-01-06 / 2027-01-14; the migration target for TTS is the Realtime API (`gpt-realtime-2.1-mini`), not this endpoint. OpenAI usage policy also requires telling users the voice is AI-generated.
 
 ## Server notes (v3, provider update; supersedes the OpenAI-only notes above)
-- Provider switch (`pickProvider` in `server/src/lib.ts`): `DEEPINFRA_API_KEY` first, else `OPENAI_API_KEY`, else rules digest + 404 `tts_unavailable`. Both use the OpenAI-style API (`{base}/chat/completions` in JSON mode, `{base}/audio/speech` mp3).
+- Provider switch (`pickProvider` in `server/src/lib.ts`): an OpenAI-compatible router (`LLM_BASE_URL` + `LLM_API_KEY`) first, then `DEEPINFRA_API_KEY`, then `OPENAI_API_KEY`, then Workers AI, then the rules digest. All use the OpenAI-style `{base}/chat/completions` in JSON mode.
 - DeepInfra (default): base `https://api.deepinfra.com/v1/openai`; summary model `meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo` (present in DeepInfra's public `/v1/openai/models` list, $0.02 in / $0.04 out per 1M tokens), override `SUMMARY_MODEL`; TTS `hexgrad/Kokoro-82M` (about $0.99 per 1M characters), voice `af_heart` (listed in the model's voice presets), override `KOKORO_VOICE`. Docs: https://deepinfra.com/hexgrad/Kokoro-82M/api (OpenAI tab: `POST /v1/openai/audio/speech`), https://deepinfra.com/docs/openai_api, https://docs.deepinfra.com/chat/structured-outputs.md.
-- OpenAI (secondary): `gpt-4o-mini` + `gpt-4o-mini-tts` voice `coral` (`OPENAI_TTS_VOICE`); `instructions` is sent only to OpenAI. Docs: https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create and the chat completions reference. Both OpenAI models are deprecated (2027-01-06 / 2027-01-14).
+- OpenAI (secondary, digest only): `gpt-4o-mini`. Its TTS (`gpt-4o-mini-tts`) is not used. Docs: https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create and the chat completions reference. Both OpenAI models are deprecated (2027-01-06 / 2027-01-14).
 - JSON mode (`response_format: {type: 'json_object'}`) is used instead of `json_schema` because it is supported by more models; the schema is described in the prompt and the output is validated strictly in code.
 - The TTS cache key includes model, voice and text. Not verified live: no DeepInfra/OpenAI key was available to the server at test time (digest = rules, audio = 404); both provider paths are tested with mocked fetch only.
 
@@ -123,7 +124,7 @@ User-approved voice list (order = display order):
 | `device` | On-device (offline) | the phone | expo-speech, best installed voice |
 
 - `GET /v1/voices` → `{ voices: { id, label, provider, description, available: boolean }[], defaultId }`. `available` = the provider is configured (Workers AI binding present; DeepInfra key present). `device` is always available and is not synthesized by the server.
-- `GET /v1/brief/audio?ids=a,b&voice=<id>` → `audio/mpeg`. Unknown/unavailable voice → 404 `voice_unavailable`; provider error or quota exhausted → 503 `tts_failed` (the app then falls back to on-device speech). Cache per (voice, text hash) 24 h.
+- `GET /v1/brief/line?…&voice=<id>` → `audio/mpeg`. Unknown/unavailable voice → 404 `voice_unavailable`; provider error or quota exhausted → 503 `tts_failed` (the app then falls back to on-device speech). Cache per (voice, text hash) 24 h.
 - `GET /v1/voices/:id/preview` → `audio/mpeg` of a fixed short line ("Hi, I'm Otto! Good morning. Here's a quick look at your markets today."), cached 30 days.
 - Workers AI is reached through the `AI` binding (wrangler.toml `[ai] binding = "AI"`); free plan = 10,000 neurons/day shared, so caching matters.
 
@@ -134,3 +135,11 @@ User-approved voice list (order = display order):
 - Neuron-saving: MP3 cached per (voice, text hash) for 24 h (previews 30 days); synthesis only on a cache miss; no calls for unavailable voices; sequential chunks stop on the first failure; responses carry `x-tts-cache: HIT|MISS`. Brief text includes rounded prices/percentages, so a price move that changes a spoken number creates a new cache entry.
 - Digest summary order: DeepInfra, OpenAI, then Workers AI `@cf/meta/llama-3.1-8b-instruct` (listed as JSON-mode capable in the Workers AI docs; `response_format: json_schema`), then the rules fallback. Same strict validation. When the free neuron quota is exhausted the digest silently falls back to rules.
 - Free plan = 10,000 neurons/day shared by TTS and the digest summary; once exhausted, audio returns 503 `tts_failed` until 00:00 UTC.
+
+## Cost limits (2026-12-11)
+- No route speaks caller text: Radio lines come from `/v1/brief/line` (server-written lines only), previews speak a fixed line, Call replies are synthesized by `POST /v1/call` and replayed by hash. `/v1/tts`, `/v1/brief/audio` and `/v1/weekend-tape` are removed.
+- `ids` is normalized everywhere: known universe ids only, deduped, sorted, at most 10. Every cache key is built from that list.
+- News is cached per asset (`news1:<id>`, 10 min) and composed per request; onchain prices are cached per mint (10 s). CoinGecko calls are bounded by the universe size, not by how many id sets callers send.
+- `RL_AI` (30/min per IP) is spent once per request, only when the request pays for AI: every `POST /v1/call`, and a digest/brief build or a TTS synthesis on a cache miss. Cache hits only count against `RL_API` (120/min).
+- `/v1/portfolio/:wallet?fresh=1` reads the chain at most every 5 s per wallet.
+- KV writes (free plan 1,000/day): the cron writes last-known-good markets/prices/multipliers every 15 min (288/day), the universe is written when it is refetched (every 6 h), the default brief and the hour mark once an hour (48/day), and pre-voiced lines only when KV lacks that clip (about 150-480/day). About 500 typical, under 850 worst case.

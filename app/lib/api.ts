@@ -1,14 +1,6 @@
 import { keepPreviousData, type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import {
-  SAMPLE_ASSETS,
-  sampleChart,
-  sampleDigest,
-  SAMPLE_NEWS,
-  SAMPLE_WEEKEND,
-  sampleBrief,
-  sampleDetail,
-} from './fixtures'
+import { SAMPLE_ASSETS, sampleChart, sampleDigest, SAMPLE_NEWS, sampleBrief, sampleDetail } from './fixtures'
 
 export type AssetKind = 'stock' | 'etf' | 'gold' | 'bond'
 export interface Asset {
@@ -27,6 +19,8 @@ export interface Asset {
   change24hPct: number | null
   /** Token-2022 scaled-UI multiplier (1 if none). Optional: fixtures omit it. */
   multiplier?: number
+  /** Last 24 hourly prices, list endpoint only. */
+  spark24h?: number[]
 }
 export interface AssetDetail extends Asset {
   sparkline7d: number[]
@@ -51,13 +45,6 @@ export interface NewsItem {
   url: string
   publishedAt: string
 }
-export interface WeekendMove {
-  assetId: string
-  symbol: string
-  fridayCloseUsd: number
-  nowUsd: number
-  changePct: number
-}
 export interface Holding {
   assetId: string
   amount: number
@@ -69,6 +56,8 @@ export interface PortfolioResponse {
   usdc: number
   sol: number
   slot: number | null
+  /** Seeker's own token; not counted in totalUsd. */
+  skr?: { amount: number; priceUsd: number | null }
 }
 export interface PriceTick {
   price: number
@@ -92,6 +81,8 @@ export interface DigestResponse {
 }
 export interface BriefResponse {
   date: string
+  /** UTC hour the brief was written for; needed to voice its lines. Absent in samples. */
+  slot?: number
   segments: { label: string; assetId: string | null; lines: string[] }[]
   attribution?: string
 }
@@ -115,8 +106,6 @@ function fixtureFor(path: string): unknown {
       items: ids.length ? SAMPLE_NEWS.filter((n) => n.assetId && ids.includes(n.assetId)) : SAMPLE_NEWS,
       attribution,
     }
-  if (route === '/v1/weekend-tape')
-    return { items: ids.length ? SAMPLE_WEEKEND.filter((w) => ids.includes(w.assetId)) : SAMPLE_WEEKEND, attribution }
   if (route === '/v1/voices')
     return {
       voices: [
@@ -187,28 +176,34 @@ export const useNews = (ids: string[]) =>
     queryFn: () => api<{ items: NewsItem[] }>(`/v1/news${q(ids)}`).then((r) => r.items),
   })
 
-export const useWeekendTape = (ids: string[]) =>
-  useQuery({
-    queryKey: ['weekend', ids],
-    queryFn: () => api<{ items: WeekendMove[] }>(`/v1/weekend-tape${q(ids)}`).then((r) => r.items),
-  })
-
 export const useDigest = (ids: string[]) =>
   useQuery({ queryKey: ['digest', ids], queryFn: () => api<DigestResponse>(`/v1/digest${q(ids)}`) })
 
-/** Absolute URL of one spoken line (server TTS, cached per voice + text), or null on bundled samples. */
-export const lineAudioUrl = (text: string, voice: string) => {
+/** Absolute URL of line `i` of a brief, voiced by the server; null on bundled samples. */
+export const lineAudioUrl = (ids: string[], slot: number | undefined, i: number, voice: string) => {
   const base = process.env.EXPO_PUBLIC_API_URL
-  if (!base) return null
-  return `${base.replace(/\/$/, '')}/v1/tts?voice=${encodeURIComponent(voice)}&text=${encodeURIComponent(text)}`
+  if (!base || slot === undefined) return null
+  const params = [
+    ids.length ? `ids=${ids.join(',')}` : '',
+    `slot=${slot}`,
+    `i=${i}`,
+    `voice=${encodeURIComponent(voice)}`,
+  ]
+  return `${base.replace(/\/$/, '')}/v1/brief/line?${params.filter(Boolean).join('&')}`
 }
 
-export const useBrief = (ids: string[]) =>
-  useQuery({ queryKey: ['brief', ids], queryFn: () => api<BriefResponse>(`/v1/brief${q(ids)}`) })
+export const useBrief = (ids: string[], enabled = true) =>
+  useQuery({ queryKey: ['brief', ids], queryFn: () => api<BriefResponse>(`/v1/brief${q(ids)}`), enabled })
 
-/** Asset ids the wallet holds (value > 0); empty when not connected. */
+// The server keeps at most 10 ids, so send the 10 biggest holdings.
+export const MAX_IDS = 10
+/** Asset ids the wallet holds (value > 0), largest first; empty when not connected. */
 export const heldIds = (p?: PortfolioResponse) =>
-  (p?.holdings ?? []).filter((h) => h.valueUsd > 0).map((h) => h.assetId)
+  (p?.holdings ?? [])
+    .filter((h) => h.valueUsd > 0)
+    .sort((a, b) => b.valueUsd - a.valueUsd)
+    .slice(0, MAX_IDS)
+    .map((h) => h.assetId)
 
 /** Fetch the wallet's portfolio bypassing the server cache and write it into the query cache. */
 export async function refreshPortfolioSoon(qc: QueryClient, wallet: string) {
@@ -258,7 +253,7 @@ export async function callTurn(
   if ('text' in input) form.append('text', input.text)
   else form.append('audio', { uri: input.uri, name: 'question.m4a', type: 'audio/m4a' } as unknown as Blob)
   form.append('history', JSON.stringify(history))
-  // ponytail: XHR, not fetch. SDK 58's fetch (expo/fetch) rejects { uri } file parts; RN's XHR networking streams them.
+  // XHR, not fetch: SDK 58's fetch (expo/fetch) rejects { uri } file parts; RN's XHR networking streams them.
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${root}/v1/call${params ? `?${params}` : ''}`)

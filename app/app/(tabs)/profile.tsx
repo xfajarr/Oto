@@ -20,6 +20,7 @@ import {
   History,
   Wallet,
   Plus,
+  Smartphone,
 } from 'lucide-react-native'
 import { type ReactNode, useState } from 'react'
 import { View } from 'react-native'
@@ -36,10 +37,11 @@ import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
 import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { useRadioVoice } from '@/lib/voices'
+import { isWalletCancel } from '@/lib/wallet-error'
 
 const HOW = [
   'Otto reads you a one-minute Morning Radio about what you own.',
-  'Prices, charts and news come from CoinGecko.',
+  'Prices, charts and news come from CoinGecko. Stock reference prices come from Jupiter.',
   'Buys swap USDC through Jupiter. You sign each one in your Seeker wallet.',
   'Otto shares facts, never advice to buy or sell.',
 ]
@@ -137,7 +139,7 @@ export default function Profile() {
   const [dev, setDev] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
   const [showHow, setShowHow] = useState(false)
-  const [verify, setVerify] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle')
+  const [verify, setVerify] = useState<'idle' | 'busy' | 'done' | 'cancelled' | 'failed'>('idle')
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const sol = portfolio?.sol
@@ -159,9 +161,12 @@ export default function Profile() {
       await wallet.signMessages(new TextEncoder().encode(`Verify my wallet for Oto\n${address}`))
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
       setVerify('done')
-    } catch {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
-      setVerify('failed')
+    } catch (e) {
+      const cancel = isWalletCancel(e)
+      Haptics.notificationAsync(
+        cancel ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Error,
+      ).catch(() => {})
+      setVerify(cancel ? 'cancelled' : 'failed')
     }
   }
 
@@ -222,9 +227,11 @@ export default function Profile() {
             sub={
               verify === 'done'
                 ? 'Signed. Your wallet works with Oto.'
-                : verify === 'failed'
+                : verify === 'cancelled'
                   ? 'Cancelled. Tap to try again.'
-                  : 'Sign a free message. No funds needed.'
+                  : verify === 'failed'
+                    ? "Couldn't reach your wallet. Tap to try again."
+                    : 'Sign a free message. No funds needed.'
             }
             pill={
               verify === 'busy'
@@ -235,6 +242,21 @@ export default function Profile() {
             }
             onPress={verifyWallet}
           />
+          {!!portfolio?.skr?.amount && (
+            <>
+              <Divider />
+              <Row
+                icon={Smartphone}
+                label="SKR holder"
+                sub={`${portfolio.skr.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} SKR, Seeker's token`}
+                pill={
+                  portfolio.skr.priceUsd != null
+                    ? { text: usd(portfolio.skr.amount * portfolio.skr.priceUsd), tone: 'info' }
+                    : undefined
+                }
+              />
+            </>
+          )}
         </Rows>
       )}
 

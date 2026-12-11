@@ -20,7 +20,7 @@ export const rangeDelta = (price: number, pct: number) => price - price / (1 + p
 /**
  * Otto's two-sentence, plain-English summary. Facts only (move, hours); never advice.
  * The latest headline is shown separately as a tappable row, so this stays short.
- * ponytail: rule-based, no LLM, so it is instant, free and can't drift into buy/sell talk.
+ * Rule-based, no LLM, so it is instant, free and can't drift into buy/sell talk.
  */
 export function ottoTake(o: { name: string; pct: number | undefined; tf: Range; hours: '24/7' | '24/5' }): string {
   const move =

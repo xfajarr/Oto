@@ -8,7 +8,7 @@ export const C = {
   surfaceSkySoft: '#D4EEF8',
   borderSky: '#CDE8F4',
   skyLine: '#E6F5FB',
-  // App muted is 3.3:1 on sora; this is 5.5:1.
+  // muted is too faint on sky tints
   onSky: '#3A4D6B',
   text: '#13233D',
   muted: '#5F6E85',

@@ -85,7 +85,7 @@ describe('brief', () => {
   it('segment order and exact wording (Tuesday, picks)', () => {
     const b = buildBrief(TUE, [nv, ts], own, [], { picks: true, breaking, bullets })
     expect(b.segments.map(s => s.label)).toEqual(['Intro', 'Breaking', 'Headlines', 'NVDAx', 'TSLAx', 'Outro'])
-    expect(b.segments[0].lines).toEqual(["Good morning, it's Tuesday, December 8th.", "Here's your Oto brief with today's 2 top picks."])
+    expect(b.segments[0].lines).toEqual(["Hi, it's Otto.", "Here's your Oto brief with today's 2 top picks."])
     expect(b.segments[1].lines).toEqual(['Breaking first.', "Tesla's token, TSLAx, is down 10.2 percent in the last 24 hours."])
     expect(b.segments[2].lines).toEqual(['Now the top headlines.', 'One: Asian stocks drop on AI trade woes; Bitcoin slide.', 'Two: Fed holds rates at 4.5 percent.', 'Three: Gold hits 2 billion dollars volume.'])
     // first mention in Breaking -> afterwards just "Tesla"; recency for the old headline
@@ -399,19 +399,27 @@ describe('xStocks universe', () => {
         { id: 'vanguard-xstock', symbol: 'vtix', name: 'Vanguard Total Market ETF xStock' },
         { id: 'eth-only-xstock', symbol: 'ethx', name: 'Eth only xStock' },
         { id: 'gs-xstock', symbol: 'gsx', name: 'Goldman Sachs xStock' },
+        { id: 'fake-xstock', symbol: 'fakex', name: 'Not Backed xStock' },
+        { id: 'nodec-xstock', symbol: 'nodecx', name: 'No Decimals xStock' },
       ],
       [
         { id: 'coinbase-xstock', platforms: { solana: 'XsCoin' } },
         { id: 'vanguard-xstock', platforms: { solana: 'XsVti' } },
         { id: 'eth-only-xstock', platforms: { ethereum: '0xabc' } },
         { id: 'gs-xstock', platforms: { solana: 'XsGs' } },
+        { id: 'fake-xstock', platforms: { solana: 'FakeMint' } },
+        { id: 'nodec-xstock', platforms: { solana: 'XsNoDecimals' } },
       ],
+      { XsCoin: 8, XsVti: 8, XsGs: 6, FakeMint: 8 },
     )
     expect(u).toHaveLength(CURATED.length + 3)
+    expect(u.find(a => a.id === 'gs-xstock')?.decimals).toBe(6)
     expect(u.find(a => a.id === 'gs-xstock')?.kind).toBe('stock')
     expect(u.find(a => a.id === 'nvidia-xstock')?.blurb).toBe('AI chips')
     expect(u.find(a => a.id === 'coinbase-xstock')).toMatchObject({ symbol: 'COINx', mint: 'XsCoin', kind: 'stock', decimals: 8 })
     expect(u.find(a => a.id === 'vanguard-xstock')?.kind).toBe('etf')
     expect(u.some(a => a.id === 'eth-only-xstock')).toBe(false)
+    expect(u.some(a => a.id === 'fake-xstock')).toBe(false) // not a Backed (Xs) mint
+    expect(u.some(a => a.id === 'nodec-xstock')).toBe(false) // decimals unknown
   })
 })

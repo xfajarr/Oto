@@ -167,7 +167,7 @@ export default function AssetScreen() {
                 {usd(owned)}
               </T>
             </View>
-            <PrimaryButton label="Buy from $5" onPress={() => router.push(`/buy/${id}`)} style={{ flex: 1.4 }} />
+            <PrimaryButton label="Buy from $1" onPress={() => router.push(`/buy/${id}`)} style={{ flex: 1.4 }} />
           </StickyBar>
         )
       }
