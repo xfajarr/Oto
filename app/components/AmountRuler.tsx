@@ -22,7 +22,7 @@ const Segment = memo(function Segment({ start }: { start: number }) {
             width={2}
             height={h}
             rx={1}
-            fill={v % 10 === 0 ? C.tertiary : C.border}
+            fill={v % 10 === 0 ? C.tertiary : C.borderSky}
           />
         )
       })}
@@ -133,7 +133,7 @@ export function AmountRuler({
 /** "$1,250" where each digit slides in when it changes, so scrubbing feels like an odometer. */
 export function RollingAmount({ value, muted }: { value: number; muted?: boolean }) {
   const chars = ('$' + value.toLocaleString('en-US')).split('')
-  const color = muted ? C.muted : C.text
+  const color = muted ? C.muted : C.primary
   return (
     <View
       style={{ flexDirection: 'row', height: 64, overflow: 'hidden' }}

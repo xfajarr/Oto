@@ -5,7 +5,7 @@ import { FlatList, RefreshControl, ScrollView, TextInput, View } from 'react-nat
 import { AssetRow } from '@/components/AssetRow'
 import { AssetListSkeleton } from '@/components/skeletons'
 import { Attribution, Chip, Enter, ErrorRow, I, Screen, T } from '@/components/ui'
-import { C, F } from '@/constants/theme'
+import { C, F, SKY_SHADOW } from '@/constants/theme'
 import { AssetKind, useAssets, useRefresh } from '@/lib/api'
 
 const KINDS: { label: string; kind?: AssetKind }[] = [
@@ -15,6 +15,8 @@ const KINDS: { label: string; kind?: AssetKind }[] = [
   { label: 'Gold', kind: 'gold' },
   { label: 'Bonds', kind: 'bond' },
 ]
+
+const Hairline = () => <View style={{ height: 1, backgroundColor: C.borderSky }} />
 
 export default function Discover() {
   const { data: assets = [], isLoading, isError, refetch } = useAssets()
@@ -38,7 +40,10 @@ export default function Discover() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 8,
-          backgroundColor: C.surface,
+          backgroundColor: C.card,
+          borderWidth: 1,
+          borderColor: C.borderSky,
+          boxShadow: SKY_SHADOW,
           borderRadius: 24,
           paddingHorizontal: 20,
           height: 48,
@@ -72,7 +77,7 @@ export default function Discover() {
 
   // Virtualized: only rows near the viewport are mounted, so 100+ assets scroll smoothly.
   return (
-    <Screen scroll={false}>
+    <Screen wash scroll={false}>
       <FlatList
         data={shown}
         keyExtractor={(a) => a.id}
@@ -82,6 +87,7 @@ export default function Discover() {
           </Enter>
         )}
         ListHeaderComponent={header}
+        ItemSeparatorComponent={Hairline}
         ListEmptyComponent={!isLoading && !isError ? <T color={C.muted}>Nothing matches that search.</T> : undefined}
         ListFooterComponent={shown.length > 0 ? <Attribution /> : undefined}
         initialNumToRender={10}

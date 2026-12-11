@@ -3,11 +3,12 @@ import type { LucideIcon } from 'lucide-react-native'
 import { Children, Fragment, ReactNode, useState } from 'react'
 import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, withSpring } from 'react-native-reanimated'
 import { RefreshControl, ScrollView, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
 import { PressFeedback } from '@/components/PressFeedback'
-import { C, F, KIND_TILE } from '@/constants/theme'
+import { C, F, KIND_TILE, SORA_CARD } from '@/constants/theme'
 import { usingSamples, type Asset } from '@/lib/api'
 
 const V = {
@@ -53,10 +54,10 @@ export { Card } from '@/components/ds'
 export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const rows = Children.toArray(children).filter(Boolean)
   return (
-    <View style={[{ backgroundColor: C.card, borderRadius: 20, paddingHorizontal: 16 }, style]}>
+    <View style={[SORA_CARD, { borderRadius: 22, paddingHorizontal: 16 }, style]}>
       {rows.map((r, i) => (
         <Fragment key={i}>
-          {i > 0 && <View style={{ height: 1, backgroundColor: C.border }} />}
+          {i > 0 && <View style={{ height: 1, backgroundColor: C.borderSky }} />}
           {r}
         </Fragment>
       ))}
@@ -84,10 +85,10 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
         justifyContent: 'center',
         paddingHorizontal: 20,
         borderRadius: 22,
-        backgroundColor: on ? C.primary : C.surface,
+        backgroundColor: on ? C.primary : C.surfaceSkySoft,
       }}
     >
-      <T v="bodyB" color={on ? C.onPrimary : C.muted}>
+      <T v="bodyB" color={on ? C.onPrimary : C.onSky}>
         {label}
       </T>
     </PressFeedback>
@@ -128,7 +129,7 @@ export function Segmented<K extends string>({
         flexDirection: 'row',
         height: compact ? 44 : 48,
         borderRadius: 24,
-        backgroundColor: C.surface,
+        backgroundColor: C.surfaceSkySoft,
         paddingHorizontal: 4,
       }}
     >
@@ -157,7 +158,7 @@ export function Segmented<K extends string>({
           accessibilityState={{ selected: o.key === value }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
         >
-          <T v={compact ? 'captionB' : 'bodyB'} color={o.key === value ? C.text : C.muted}>
+          <T v={compact ? 'captionB' : 'bodyB'} color={o.key === value ? C.primary : C.onSky}>
             {o.label}
           </T>
         </PressFeedback>
@@ -198,7 +199,7 @@ export function IconButton({
         borderRadius: radius ?? size / 2,
         backgroundColor: bg,
         borderWidth: border ? 1 : 0,
-        borderColor: C.border,
+        borderColor: C.borderSky,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -325,10 +326,31 @@ export function SampleBanner() {
   )
 }
 
+const WASH_HEIGHT = 220
+
+/** Sky fading to white behind the header; the screen background every Sora screen shares. */
+export function SkyWash() {
+  return (
+    <View pointerEvents="none" accessible={false} style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+      <Svg width="100%" height={WASH_HEIGHT}>
+        <Defs>
+          <LinearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={C.surfaceSkyWash} />
+            <Stop offset="1" stopColor={C.bg} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={WASH_HEIGHT} fill="url(#wash)" />
+      </Svg>
+    </View>
+  )
+}
+
 export function Screen({
   children,
   scroll = true,
   bg = C.bg,
+  wash = false,
+  backdrop,
   footer,
   bottomSpace = 0,
   contentContainerStyle,
@@ -338,6 +360,9 @@ export function Screen({
   children: ReactNode
   scroll?: boolean
   bg?: string
+  wash?: boolean
+  /** Sits behind the content and under the status bar; does not scroll. */
+  backdrop?: ReactNode
   /** Floats over the content (no backdrop); pair with bottomSpace so the last item can scroll clear of it. */
   footer?: ReactNode
   bottomSpace?: number
@@ -347,6 +372,8 @@ export function Screen({
 }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={['top']}>
+      {wash && <SkyWash />}
+      {backdrop}
       {scroll ? (
         <ScrollView
           contentContainerStyle={[
@@ -393,7 +420,7 @@ export function StickyBar({ children }: { children: ReactNode }) {
         paddingHorizontal: 24,
         backgroundColor: C.bg,
         borderTopWidth: 1,
-        borderColor: C.border,
+        borderColor: C.borderSky,
       }}
     >
       {children}
@@ -401,12 +428,30 @@ export function StickyBar({ children }: { children: ReactNode }) {
   )
 }
 
-export function Change({ pct, suffix = '' }: { pct: number; suffix?: string }) {
+export function Change({ pct }: { pct: number }) {
+  const up = pct >= 0
   return (
-    <T v="captionB" color={pct >= 0 ? C.up : C.down}>
-      {pct >= 0 ? '+' : ''}
-      {pct.toFixed(1)}%{suffix}
-    </T>
+    <View
+      style={{
+        height: 22,
+        paddingHorizontal: 7,
+        borderRadius: 11,
+        justifyContent: 'center',
+        backgroundColor: up ? C.upBg : C.downBg,
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: F.bold,
+          fontSize: 11,
+          lineHeight: 14,
+          fontVariant: ['tabular-nums'],
+          color: up ? C.onUpBg : C.onDownBg,
+        }}
+      >
+        {`${up ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`}
+      </Text>
+    </View>
   )
 }
 
@@ -442,7 +487,9 @@ export function ErrorRow({ message, onRetry, dark }: { message: string; onRetry:
         alignItems: 'center',
         gap: 12,
         backgroundColor: dark ? C.darkSurface : C.surface,
-        borderRadius: 24,
+        borderWidth: dark ? 0 : 1,
+        borderColor: C.borderSky,
+        borderRadius: 22,
         padding: 12,
       }}
     >

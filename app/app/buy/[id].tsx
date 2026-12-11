@@ -16,7 +16,7 @@ import { AmountRuler, RollingAmount } from '@/components/AmountRuler'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/Button'
 import { Attribution, IconButton, Logo, PrimaryButton, T, usd } from '@/components/ui'
-import { C } from '@/constants/theme'
+import { C, SORA_CARD } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
 import { simulateBuy, useDemoBuy } from '@/lib/demo'
 import { refreshPortfolioSoon, useAsset } from '@/lib/api'
@@ -150,7 +150,7 @@ export default function Buy() {
     [
       'You get',
       quoteError ? (
-        <T v="captionB" color={C.down}>
+        <T v="captionB" color={C.onDownBg}>
           Price unavailable
         </T>
       ) : quote ? (
@@ -168,7 +168,7 @@ export default function Buy() {
       borderRadius: 24,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: on ? C.primary : C.surface,
+      backgroundColor: on ? C.primary : C.surfaceSkySoft,
     }) as const
 
   return (
@@ -193,7 +193,9 @@ export default function Buy() {
               gap: 16,
             }}
           >
-            <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border }} />
+            <View
+              style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.borderSky }}
+            />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               {a && <Logo asset={a} size={40} />}
               <View style={{ flex: 1 }}>
@@ -219,7 +221,7 @@ export default function Buy() {
                   <T v="captionB" color={C.text}>{`DEMO · ${demo}`}</T>
                 </View>
               )}
-              <IconButton icon={X} label="Close" bg={C.surface} border={false} onPress={close} />
+              <IconButton icon={X} label="Close" border onPress={close} />
             </View>
 
             <View
@@ -228,6 +230,8 @@ export default function Buy() {
                 alignItems: 'center',
                 minHeight: 48,
                 backgroundColor: C.surface,
+                borderWidth: 1,
+                borderColor: C.borderSky,
                 paddingLeft: 16,
                 paddingRight: 8,
                 borderRadius: 24,
@@ -243,6 +247,8 @@ export default function Buy() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: C.card,
+                  borderWidth: 1,
+                  borderColor: C.borderSky,
                   borderRadius: 18,
                   padding: 6,
                   paddingRight: 12,
@@ -298,7 +304,7 @@ export default function Buy() {
                     accessibilityState={{ selected: on }}
                     style={[chip(on), { flex: 1 }]}
                   >
-                    <T v="captionB" color={on ? '#FFFFFF' : C.text}>{`$${v}`}</T>
+                    <T v="captionB" color={on ? C.onPrimary : C.text}>{`$${v}`}</T>
                   </PressFeedback>
                 )
               })}
@@ -313,23 +319,14 @@ export default function Buy() {
                 accessibilityState={{ selected: custom }}
                 style={[chip(custom), { flex: 2.1, paddingHorizontal: 4 }]}
               >
-                <T v="captionB" color={custom ? '#FFFFFF' : C.text}>
+                <T v="captionB" color={custom ? C.onPrimary : C.text}>
                   Other amount
                 </T>
               </PressFeedback>
             </View>
 
             {/* Receipt-style preview */}
-            <View
-              style={{
-                backgroundColor: C.card,
-                borderWidth: 1,
-                borderColor: C.border,
-                borderRadius: 24,
-                paddingHorizontal: 16,
-                paddingVertical: 4,
-              }}
-            >
+            <View style={[SORA_CARD, { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 4 }]}>
               {details.map(([k, v], i) => (
                 <View
                   key={k}
@@ -339,7 +336,7 @@ export default function Buy() {
                     justifyContent: 'space-between',
                     minHeight: 44,
                     borderTopWidth: i ? 1 : 0,
-                    borderTopColor: C.border,
+                    borderTopColor: C.borderSky,
                   }}
                 >
                   <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0, marginRight: 12 }}>
@@ -360,13 +357,13 @@ export default function Buy() {
               You need a little SOL (about $1) in your wallet to pay the network fee.
             </T>
             {!!quoteError && (
-              <T v="caption" color={C.down}>
+              <T v="caption" color={C.onDownBg}>
                 {quoteError}
               </T>
             )}
             {!!error && (
               <View style={{ backgroundColor: C.downBg, borderRadius: 16, padding: 12, gap: 8 }}>
-                <T v="caption" color={C.down}>
+                <T v="caption" color={C.onDownBg}>
                   {error}
                 </T>
                 {/^You (have|need)/.test(error) && (

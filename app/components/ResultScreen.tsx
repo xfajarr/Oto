@@ -139,7 +139,7 @@ export function ResultScreen({
                   justifyContent: 'space-between',
                   paddingVertical: 14,
                   borderTopWidth: i ? 1 : 0,
-                  borderTopColor: C.border,
+                  borderTopColor: C.borderSky,
                 }}
               >
                 <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0, marginRight: 12 }}>

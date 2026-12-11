@@ -1,4 +1,5 @@
 import { View } from 'react-native'
+import { BALANCE_CARD_HEIGHT } from '@/components/BalanceCard'
 import { Bone, Shimmer } from '@/components/Skeleton'
 import { Card, Group } from '@/components/ui'
 import { C } from '@/constants/theme'
@@ -168,10 +169,10 @@ export function QuoteBone() {
   )
 }
 
-/** Transcript lines (dark). */
+/** Transcript lines. */
 export function TranscriptSkeleton() {
   return (
-    <Shimmer dark>
+    <Shimmer>
       <View style={{ gap: 12 }}>
         <Bone w="85%" h={24} r={6} />
         <Bone w="60%" h={15} r={6} />
@@ -182,33 +183,31 @@ export function TranscriptSkeleton() {
   )
 }
 
-/** Home balance, action pills and holdings. */
+/** Home balance, action pills and asset cards. */
 export function HomeSkeleton() {
   return (
     <Shimmer>
-      <Shimmer dark>
-        <View
-          style={{
-            height: 232,
-            backgroundColor: C.primary,
-            borderRadius: 32,
-            alignItems: 'center',
-            paddingTop: 40,
-            gap: 12,
-          }}
-        >
-          <Bone w={72} h={16} r={8} />
-          <Bone w={152} h={44} r={12} />
-          <Bone w={80} h={16} r={8} />
-        </View>
-      </Shimmer>
+      <View
+        style={{
+          height: BALANCE_CARD_HEIGHT,
+          backgroundColor: C.surfaceSky,
+          borderRadius: 32,
+          paddingTop: 28,
+          paddingHorizontal: 24,
+          gap: 12,
+        }}
+      >
+        <Bone w={72} h={16} r={8} base={C.surfaceSkyLight} />
+        <Bone w={152} h={44} r={12} base={C.surfaceSkyLight} />
+        <Bone w={180} h={16} r={8} base={C.surfaceSkyLight} />
+      </View>
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
         <Bone h={48} r={24} style={{ flex: 1 }} />
         <Bone h={48} r={24} style={{ flex: 1 }} />
       </View>
-      <View style={{ marginTop: 24 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 54 }}>
         {[0, 1, 2].map((i) => (
-          <AssetRowBones key={i} compact />
+          <Bone key={i} h={170} r={22} style={{ flex: 1 }} />
         ))}
       </View>
     </Shimmer>

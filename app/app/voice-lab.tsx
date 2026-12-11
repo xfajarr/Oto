@@ -67,7 +67,7 @@ export default function VoiceLab() {
                 gap: 8,
                 backgroundColor: C.surface,
                 borderWidth: 1,
-                borderColor: sel === v.identifier ? C.primary : C.border,
+                borderColor: sel === v.identifier ? C.primary : C.borderSky,
               }}
             >
               <PressFeedback

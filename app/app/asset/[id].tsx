@@ -34,7 +34,7 @@ import {
   compact,
   usd,
 } from '@/components/ui'
-import { C, F } from '@/constants/theme'
+import { C, F, SORA_CARD } from '@/constants/theme'
 import { useAsset, useChart, useNews, usePrices } from '@/lib/api'
 import { LIVE_WINDOW, ottoTake, type Range, TF_PHRASE } from '@/lib/take'
 
@@ -146,6 +146,7 @@ export default function AssetScreen() {
 
   return (
     <Screen
+      wash
       bottomSpace={STICKY_SPACE}
       contentContainerStyle={{ paddingTop: 0, gap: 20 }}
       footer={
@@ -168,6 +169,8 @@ export default function AssetScreen() {
         <IconButton
           icon={ChevronLeft}
           label="Back"
+          bg={C.card}
+          border
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         />
         {isLoading && <AssetHeaderSkeleton />}
@@ -204,6 +207,7 @@ export default function AssetScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <T
                   v="display"
+                  color={C.primary}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   style={{
@@ -229,7 +233,7 @@ export default function AssetScreen() {
                     }}
                   >
                     <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.up }} />
-                    <T v="captionB" color={C.up}>
+                    <T v="captionB" color={C.onUpBg}>
                       Live
                     </T>
                   </View>
@@ -241,9 +245,20 @@ export default function AssetScreen() {
                 )}
               </View>
               {range !== undefined && (
-                <T v="bodyB" color={range >= 0 ? C.up : C.down} style={{ fontVariant: ['tabular-nums'] }}>
-                  {`${range >= 0 ? '+' : '−'}$${Math.abs(rangeUsd).toFixed(2)} (${range >= 0 ? '+' : '−'}${Math.abs(range).toFixed(1)}%) ${TF_PHRASE[tf]}`}
-                </T>
+                <View
+                  style={{
+                    alignSelf: 'flex-start',
+                    height: 26,
+                    paddingHorizontal: 10,
+                    borderRadius: 13,
+                    justifyContent: 'center',
+                    backgroundColor: range >= 0 ? C.upBg : C.downBg,
+                  }}
+                >
+                  <T v="captionB" color={range >= 0 ? C.onUpBg : C.onDownBg} style={{ fontVariant: ['tabular-nums'] }}>
+                    {`${range >= 0 ? '+' : '−'}$${Math.abs(rangeUsd).toFixed(2)} (${range >= 0 ? '+' : '−'}${Math.abs(range).toFixed(1)}%) ${TF_PHRASE[tf]}`}
+                  </T>
+                </View>
               )}
             </View>
             {points.length > 1 ? (
@@ -267,7 +282,7 @@ export default function AssetScreen() {
             onPress={() => setOpen((v) => !v)}
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
-            style={{ backgroundColor: C.surface, borderRadius: 24, padding: 16, flexDirection: 'row', gap: 12 }}
+            style={[SORA_CARD, { borderRadius: 22, padding: 16, flexDirection: 'row', gap: 12 }]}
           >
             <Image
               source={require('@/assets/brand/otto_head.svg')}
@@ -290,7 +305,7 @@ export default function AssetScreen() {
           </PressFeedback>
           <Attribution note="Live price and holders: GeckoTerminal. Stock price: Jupiter." />
 
-          <View style={{ borderRadius: 24, padding: 16, gap: 4, backgroundColor: C.surface }}>
+          <View style={[SORA_CARD, { borderRadius: 22, padding: 16, gap: 4 }]}>
             <T v="label" color={C.muted}>
               Otto&apos;s take
             </T>
@@ -347,7 +362,7 @@ function Fact({ label, value, help, first, mark }: FactProps) {
       style={{
         paddingVertical: 14,
         borderTopWidth: first ? 0 : 1,
-        borderTopColor: C.border,
+        borderTopColor: C.borderSky,
         gap: 4,
       }}
     >

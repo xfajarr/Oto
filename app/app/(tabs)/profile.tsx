@@ -28,9 +28,10 @@ import { View } from 'react-native'
 import { TAB_SPACE } from '@/components/FloatingTabBar'
 import { Button } from '@/components/Button'
 import { PressFeedback } from '@/components/PressFeedback'
+import { SkyCard } from '@/components/SkyCard'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Attribution, Enter, I, IconButton, Label, Logo, Screen, T, usd } from '@/components/ui'
-import { C } from '@/constants/theme'
+import { C, SORA_CARD } from '@/constants/theme'
 import { useActivity } from '@/lib/activity'
 import { useAssets } from '@/lib/api'
 import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
@@ -42,7 +43,7 @@ const REPO = 'https://github.com/xfajarr/Oto'
 const LOW_SOL = 0.005
 
 type Pill = { text: string; tone?: 'muted' | 'good' | 'warn' | 'info' }
-const PILL_COLOR = { muted: C.muted, good: C.up, warn: C.down, info: C.primary }
+const PILL_COLOR = { muted: C.muted, good: C.onUpBg, warn: C.onDownBg, info: C.primary }
 
 function Row({
   icon,
@@ -112,12 +113,12 @@ function Rows({ title, children }: { title: string; children: ReactNode }) {
       <View style={{ paddingHorizontal: 16 }}>
         <Label>{title}</Label>
       </View>
-      <View style={{ backgroundColor: C.surface, borderRadius: 24, overflow: 'hidden' }}>{children}</View>
+      <View style={[SORA_CARD, { borderRadius: 22, overflow: 'hidden' }]}>{children}</View>
     </View>
   )
 }
 
-const Divider = () => <View style={{ height: 1, backgroundColor: C.bg, marginLeft: 48 }} />
+const Divider = () => <View style={{ height: 1, backgroundColor: C.borderSky, marginLeft: 48 }} />
 
 export default function Profile() {
   const qc = useQueryClient()
@@ -161,34 +162,34 @@ export default function Profile() {
   }
 
   return (
-    <Screen bottomSpace={TAB_SPACE} contentContainerStyle={{ paddingTop: 0, gap: 16 }}>
+    <Screen wash bottomSpace={TAB_SPACE} contentContainerStyle={{ paddingTop: 0, gap: 16 }}>
       <View style={{ height: 44, justifyContent: 'center' }}>
         <T v="h1" style={{ fontSize: 28 }}>
           You
         </T>
       </View>
-      <View style={{ borderRadius: 28, backgroundColor: C.primary, padding: 16, gap: 16 }}>
+      <SkyCard radius={28} style={{ padding: 16, gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View
             style={{
               width: 44,
               height: 44,
               borderRadius: 22,
-              backgroundColor: C.darkSurface,
+              backgroundColor: C.card,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <I icon={Wallet} color={C.darkText} />
+            <I icon={Wallet} color={C.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {!!address && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.darkAccent }} />}
-              <T v="bodyB" color={C.darkText} style={{ fontSize: 16 }}>
+              {!!address && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.primary }} />}
+              <T v="bodyB" style={{ fontSize: 16 }}>
                 {address ? 'Wallet connected' : 'Not connected'}
               </T>
             </View>
-            <T v="caption" color={C.darkMuted} style={{ fontVariant: ['tabular-nums'] }}>
+            <T v="caption" color={C.onSky} style={{ fontVariant: ['tabular-nums'] }}>
               {address ? short : 'Connect your Seeker wallet to buy and to see what you own.'}
             </T>
           </View>
@@ -196,18 +197,18 @@ export default function Profile() {
             <IconButton
               icon={copied ? Check : Copy}
               label="Copy wallet address"
-              bg={C.darkSurface}
-              color={C.darkText}
+              bg={C.card}
+              color={C.primary}
               onPress={copy}
             />
           )}
         </View>
         {address ? (
-          <Button label="Add funds" variant="white" small icon={Plus} onPress={() => router.push('/receive')} />
+          <Button label="Add funds" small icon={Plus} onPress={() => router.push('/receive')} />
         ) : (
-          <Button label="Connect wallet" variant="white" onPress={() => wallet.connect().catch(() => {})} />
+          <Button label="Connect wallet" onPress={() => wallet.connect().catch(() => {})} />
         )}
-      </View>
+      </SkyCard>
 
       {!!address && (
         <Rows title="Wallet">

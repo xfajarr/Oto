@@ -19,7 +19,7 @@ export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
             width: 40,
             height: 40,
             borderRadius: 20,
-            backgroundColor: C.surface,
+            backgroundColor: C.surfaceSkySoft,
             alignItems: 'center',
             justifyContent: 'center',
           }}
