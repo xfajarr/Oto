@@ -94,7 +94,7 @@ export function BalanceCard({
 const styles = StyleSheet.create({
   shadow: {
     borderRadius: 32,
-    boxShadow: '0 6px 18px rgba(60, 140, 180, 0.1)',
+    boxShadow: '0 6px 18px rgba(19, 35, 61, 0.08)',
   },
   card: {
     height: BALANCE_CARD_HEIGHT,
@@ -105,13 +105,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   label: {
-    color: C.onSky,
+    color: C.darkMuted,
     fontFamily: F.body,
     fontSize: 14,
     lineHeight: 20,
   },
   balance: {
-    color: C.primary,
+    color: C.onPrimary,
     fontFamily: F.black,
     fontSize: 46,
     lineHeight: 53,
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   hint: {
-    color: C.onSky,
+    color: C.darkMuted,
     fontFamily: F.body,
     fontSize: 14,
     lineHeight: 20,

@@ -1,14 +1,16 @@
 export const C = {
   bg: '#FFFFFF',
   card: '#FFFFFF',
-  surface: '#EFF8FC',
-  surfaceSky: '#A0D8EF',
-  surfaceSkyLight: '#C9E9F6',
-  surfaceSkyWash: '#DDF1FA',
-  surfaceSkySoft: '#D4EEF8',
+  surface: '#EEF3FA',
+  // The sky tokens hold the brand/jp palette again (blue balance card, white page); the names stay so the
+  // sora-home layout works unchanged. Sky values were: #A0D8EF #C9E9F6 #DDF1FA #D4EEF8 #CDE8F4 #E6F5FB.
+  surfaceSky: '#1F4FA0',
+  surfaceSkyLight: '#1F4FA0',
+  surfaceSkyWash: '#FFFFFF',
+  surfaceSkySoft: '#EEF3FA',
   border: '#E3EAF4',
-  borderSky: '#CDE8F4',
-  skyLine: '#E6F5FB',
+  borderSky: '#E3EAF4',
+  skyLine: '#4F7CC6',
   // App muted is 3.3:1 on sora; this is 5.5:1.
   onSky: '#3A4D6B',
   text: '#13233D',
@@ -25,7 +27,7 @@ export const C = {
   down: '#D23B2A',
   downBg: '#FDEDE3',
   onDownBg: '#A82A1C',
-  chip: '#EFF8FC',
+  chip: '#EEF3FA',
   darkBg: '#1F4FA0',
   darkSurface: '#3462B4',
   darkLine: '#4F7CC6',

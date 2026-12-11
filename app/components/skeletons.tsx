@@ -197,9 +197,9 @@ export function HomeSkeleton() {
           gap: 12,
         }}
       >
-        <Bone w={72} h={16} r={8} base={C.surfaceSkyLight} />
-        <Bone w={152} h={44} r={12} base={C.surfaceSkyLight} />
-        <Bone w={180} h={16} r={8} base={C.surfaceSkyLight} />
+        <Bone w={72} h={16} r={8} base={C.darkSurface} />
+        <Bone w={152} h={44} r={12} base={C.darkSurface} />
+        <Bone w={180} h={16} r={8} base={C.darkSurface} />
       </View>
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
         <Bone h={48} r={24} style={{ flex: 1 }} />

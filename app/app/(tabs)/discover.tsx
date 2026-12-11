@@ -4,7 +4,7 @@ import { useDeferredValue, useState } from 'react'
 import { FlatList, RefreshControl, ScrollView, TextInput, View } from 'react-native'
 import { AssetRow } from '@/components/AssetRow'
 import { AssetListSkeleton } from '@/components/skeletons'
-import { Attribution, Chip, Enter, ErrorRow, I, Screen, T } from '@/components/ui'
+import { Attribution, ChipGroup, Enter, ErrorRow, I, Screen, T } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import { AssetKind, useAssets, useRefresh } from '@/lib/api'
 
@@ -61,9 +61,7 @@ export default function Discover() {
         contentContainerStyle={{ gap: 8, paddingHorizontal: 24 }}
         style={{ flexGrow: 0, marginHorizontal: -24 }}
       >
-        {KINDS.map((k) => (
-          <Chip key={k.label} label={k.label} on={kind === k.kind} onPress={() => setKind(k.kind)} />
-        ))}
+        <ChipGroup options={KINDS.map((k) => ({ key: k.kind, label: k.label }))} value={kind} onChange={setKind} />
       </ScrollView>
       {isLoading && <AssetListSkeleton />}
       {isError && <ErrorRow message="We couldn't load the assets." onRetry={() => refetch()} />}

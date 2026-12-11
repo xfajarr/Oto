@@ -5,7 +5,6 @@ import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
-  Easing,
   type SharedValue,
   ReduceMotion,
   useAnimatedStyle,
@@ -14,9 +13,10 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
+import { GLIDE } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 
-// Floating sky pill: sits on the page with a margin on every side, the active tab gets a white bubble.
+// Floating pill: sits on the page with a margin on every side, the active tab gets a tinted bubble.
 const PILL_HEIGHT = 64
 const PILL_PAD = 6 // space between the pill edge and the active bubble
 const BAR_TOP = 6
@@ -63,10 +63,7 @@ function TabIcon({ name, color }: { name: string; color: string }) {
   )
 }
 
-// One glide for the bubble and the colour fade: ease-out, no bounce. Reduced motion jumps straight there.
-const GLIDE = { duration: 360, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }
-
-/** White bubble behind the active tab. `pos` is the active tab index as a float, so it slides between tabs. */
+/** Tinted bubble behind the active tab. `pos` is the active tab index as a float, so it slides between tabs. */
 function ActiveBubble({ pos, tabWidth }: { pos: SharedValue<number>; tabWidth: number }) {
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: pos.get() * tabWidth }] }))
   return <Animated.View pointerEvents="none" style={[styles.bubble, { width: tabWidth }, style]} />
@@ -98,7 +95,7 @@ function TabContent({
   const active = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(pos.get() - index)) }))
   return (
     <>
-      <TabFace name={name} label={label} color={C.onSky} />
+      <TabFace name={name} label={label} color={C.tertiary} />
       <Animated.View pointerEvents="none" style={[styles.tabFace, active]}>
         <TabFace name={name} label={label} color={C.primary} />
       </Animated.View>
@@ -198,10 +195,12 @@ const styles = StyleSheet.create({
   pill: {
     height: PILL_HEIGHT,
     borderRadius: PILL_HEIGHT / 2,
-    backgroundColor: C.surfaceSkyLight,
-    padding: PILL_PAD,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: PILL_PAD - 1,
     // The one floating surface on the page, so it is the one that gets elevation.
-    boxShadow: '0 6px 18px rgba(31, 79, 160, 0.14)',
+    boxShadow: '0 6px 18px rgba(19, 35, 61, 0.08)',
   },
   tabs: {
     flex: 1,
@@ -213,7 +212,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRadius: (PILL_HEIGHT - PILL_PAD * 2) / 2,
-    backgroundColor: C.card,
+    backgroundColor: C.surface,
   },
   tab: {
     flex: 1,

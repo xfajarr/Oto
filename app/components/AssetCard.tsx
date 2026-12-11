@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
     borderWidth: 1,
     borderColor: C.borderSky,
-    boxShadow: '0 6px 18px rgba(60, 140, 180, 0.1)',
+    boxShadow: '0 6px 18px rgba(19, 35, 61, 0.06)',
     paddingTop: 12,
     paddingHorizontal: 12,
     paddingBottom: 14,
