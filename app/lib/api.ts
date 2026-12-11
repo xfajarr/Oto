@@ -68,6 +68,8 @@ export interface PortfolioResponse {
   usdc: number
   sol: number
   slot: number | null
+  /** Seeker token (SKR); not part of totalUsd. Missing on older servers. */
+  skr?: { amount: number; priceUsd: number | null }
 }
 export interface PriceTick {
   price: number

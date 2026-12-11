@@ -32,6 +32,9 @@ importers:
       '@solana-mobile/seeker-connect-react-native':
         specifier: ^0.2.0
         version: 0.2.0(react-native@0.88.0(@babel/core@7.29.17)(@react-native/metro-config@0.88.0(@babel/core@7.29.17))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      '@solana-mobile/skr-domain':
+        specifier: ^1.1.1
+        version: 1.1.1(@solana/kit@8.6.0(typescript@6.0.3))
       '@solana/kit':
         specifier: ^8.4.0
         version: 8.6.0(typescript@6.0.3)
@@ -1658,6 +1661,12 @@ packages:
     peerDependencies:
       react: '*'
       react-native: '>=0.81'
+
+  '@solana-mobile/skr-domain@1.1.1':
+    resolution: {integrity: sha512-siJzYMKcnRiUWynrp+xjWfdKiK3nd2P63ilErS7BDOYeRGCrVwpYXn8TEdZY91VmuxjgLzkJBq1EGr+wPeWuhw==}
+    engines: {node: '>=20.18.0'}
+    peerDependencies:
+      '@solana/kit': '>=5.0.0'
 
   '@solana/accounts@8.6.0':
     resolution: {integrity: sha512-yIcrKjbUXzs1K6KkcRJfAHFOsn8Jpp9AeczcHOHQoBv11AxHM5KmdCTv8rnv7OObq696sd3gpbamVxtqnL0meQ==}
@@ -7232,6 +7241,10 @@ snapshots:
     dependencies:
       react: 19.3.0
       react-native: 0.88.0(@babel/core@7.29.17)(@react-native/metro-config@0.88.0(@babel/core@7.29.17))(@types/react@19.3.3)(react@19.3.0)
+
+  '@solana-mobile/skr-domain@1.1.1(@solana/kit@8.6.0(typescript@6.0.3))':
+    dependencies:
+      '@solana/kit': 8.6.0(typescript@6.0.3)
 
   '@solana/accounts@8.6.0(typescript@6.0.3)':
     dependencies:

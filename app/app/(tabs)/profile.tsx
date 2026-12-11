@@ -7,6 +7,7 @@ import * as WebBrowser from 'expo-web-browser'
 import {
   Bell,
   Check,
+  Coins,
   ChevronRight,
   Clock,
   Code,
@@ -35,6 +36,7 @@ import { useActivity } from '@/lib/activity'
 import { useAssets } from '@/lib/api'
 import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
 import { resetOnboarding } from '@/lib/onboarding'
+import { useSkrName } from '@/lib/skr'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { useRadioVoice } from '@/lib/voices'
 
@@ -125,6 +127,7 @@ export default function Profile() {
   const wallet = useSeekerWallet()
   const address = wallet.account?.address
   const { data: portfolio } = usePortfolio(address)
+  const { data: skrName } = useSkrName(address)
   const { data: activity = [] } = useActivity()
   const { data: assets = [] } = useAssets()
   const { data: demoBuy = 'off' } = useDemoBuy()
@@ -185,7 +188,7 @@ export default function Profile() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               {!!address && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.darkAccent }} />}
               <T v="bodyB" color={C.darkText} style={{ fontSize: 16 }}>
-                {address ? 'Wallet connected' : 'Not connected'}
+                {address ? (skrName ?? 'Wallet connected') : 'Not connected'}
               </T>
             </View>
             <T v="caption" color={C.darkMuted} style={{ fontVariant: ['tabular-nums'] }}>
@@ -307,6 +310,21 @@ export default function Profile() {
               sub="USDC in your wallet"
               pill={{ text: portfolio ? usd(portfolio.usdc) : '…', tone: 'info' }}
             />
+            {!!portfolio?.skr?.amount && (
+              <>
+                <Divider />
+                <Row
+                  icon={Coins}
+                  label="Seeker token"
+                  sub={
+                    portfolio.skr.priceUsd
+                      ? `About ${usd(portfolio.skr.amount * portfolio.skr.priceUsd)}`
+                      : 'SKR in your wallet'
+                  }
+                  pill={{ text: `${Math.floor(portfolio.skr.amount).toLocaleString('en-US')} SKR`, tone: 'info' }}
+                />
+              </>
+            )}
           </>
         )}
         {__DEV__ && (
