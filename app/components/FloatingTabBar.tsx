@@ -15,11 +15,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 import { C, F } from '@/constants/theme'
 
-const TAB_HEIGHT = 60
-const TAB_INSET = 8
-const MARK_WIDTH = 28
+// Floating sky pill: sits on the page with a margin on every side, the active tab gets a white bubble.
+const PILL_HEIGHT = 64
+const PILL_PAD = 6 // space between the pill edge and the active bubble
+const BAR_TOP = 6
+const BAR_BOTTOM = 8 // added to the safe-area inset
+const BAR_HEIGHT = BAR_TOP + PILL_HEIGHT + BAR_BOTTOM
 const OTTO_HEIGHT = 52
-const OTTO_GAP = 16
+const OTTO_GAP = 12
 
 // The bar takes up layout space. Scroll content only needs to clear the pill above it.
 export const TAB_SPACE = OTTO_HEIGHT + OTTO_GAP
@@ -59,52 +62,60 @@ function TabIcon({ name, color }: { name: string; color: string }) {
   )
 }
 
-function ActiveMark({ x }: { x: number }) {
+/** White bubble behind the active tab; slides to the next tab on change (spring, respects reduced motion). */
+function ActiveBubble({ x, width }: { x: number; width: number }) {
   const position = useSharedValue(x)
   useEffect(() => {
     position.set(withSpring(x, { damping: 22, stiffness: 280, reduceMotion: ReduceMotion.System }))
   }, [position, x])
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() }] }))
 
-  return <Animated.View pointerEvents="none" style={[styles.mark, style]} />
+  return <Animated.View pointerEvents="none" style={[styles.bubble, { width }, style]} />
 }
 
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const [width, setWidth] = useState(0)
+  const tabWidth = width / state.routes.length
 
   return (
     <View
       style={[
         styles.bar,
-        { paddingBottom: insets.bottom, paddingLeft: TAB_INSET + insets.left, paddingRight: TAB_INSET + insets.right },
+        {
+          paddingBottom: insets.bottom + BAR_BOTTOM,
+          paddingLeft: 16 + insets.left,
+          paddingRight: 16 + insets.right,
+        },
       ]}
     >
-      <View style={styles.tabs} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-        {state.routes.map((route, index) => {
-          const focused = state.index === index
-          const color = focused ? C.primary : C.tertiary
-          const label = descriptors[route.key].options.title ?? route.name
-          return (
-            <Pressable
-              key={route.key}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
-                const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-                if (!focused && !event.defaultPrevented) navigateToTab(route.key)
-              }}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: focused }}
-              style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
-            >
-              <TabIcon name={route.name} color={color} />
-              <Text numberOfLines={1} style={[styles.label, { color }]}>
-                {label}
-              </Text>
-            </Pressable>
-          )
-        })}
-        {width > 0 && <ActiveMark x={((state.index + 0.5) * width) / state.routes.length - MARK_WIDTH / 2} />}
+      <View style={styles.pill}>
+        <View style={styles.tabs} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+          {width > 0 && <ActiveBubble x={state.index * tabWidth} width={tabWidth} />}
+          {state.routes.map((route, index) => {
+            const focused = state.index === index
+            const color = focused ? C.primary : C.onSky
+            const label = descriptors[route.key].options.title ?? route.name
+            return (
+              <Pressable
+                key={route.key}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+                  const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
+                  if (!focused && !event.defaultPrevented) navigateToTab(route.key)
+                }}
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: focused }}
+                style={({ pressed }) => [styles.tab, pressed && !focused && styles.tabPressed]}
+              >
+                <TabIcon name={route.name} color={color} />
+                <Text numberOfLines={1} style={[styles.label, { color }]}>
+                  {label}
+                </Text>
+              </Pressable>
+            )
+          })}
+        </View>
       </View>
     </View>
   )
@@ -126,7 +137,7 @@ export function AskOtto() {
       onPressOut={() => scale.set(withTiming(1, { duration: 120, reduceMotion: ReduceMotion.System }))}
       accessibilityRole="button"
       accessibilityLabel="Ask Otto"
-      style={{ position: 'absolute', right: 24 + insets.right, bottom: TAB_HEIGHT + insets.bottom + OTTO_GAP }}
+      style={{ position: 'absolute', right: 24 + insets.right, bottom: BAR_HEIGHT + insets.bottom + OTTO_GAP }}
     >
       <Animated.View style={[styles.otto, pressStyle]}>
         <Image
@@ -144,18 +155,33 @@ export function AskOtto() {
 const styles = StyleSheet.create({
   bar: {
     backgroundColor: C.bg,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
+    paddingTop: BAR_TOP,
+  },
+  pill: {
+    height: PILL_HEIGHT,
+    borderRadius: PILL_HEIGHT / 2,
+    backgroundColor: C.surfaceSkyLight,
+    padding: PILL_PAD,
+    // The one floating surface on the page, so it is the one that gets elevation.
+    boxShadow: '0 6px 18px rgba(31, 79, 160, 0.14)',
   },
   tabs: {
+    flex: 1,
     flexDirection: 'row',
-    height: TAB_HEIGHT - 1,
+  },
+  bubble: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: (PILL_HEIGHT - PILL_PAD * 2) / 2,
+    backgroundColor: C.card,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
-    paddingTop: 12,
-    gap: 4,
+    justifyContent: 'center',
+    gap: 2,
   },
   tabPressed: {
     opacity: 0.6,
@@ -163,17 +189,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: F.bold,
     fontSize: 11,
-    lineHeight: 16,
-  },
-  mark: {
-    position: 'absolute',
-    top: -1,
-    left: 0,
-    width: MARK_WIDTH,
-    height: 4,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
-    backgroundColor: C.accent,
+    lineHeight: 15,
   },
   otto: {
     height: OTTO_HEIGHT,
