@@ -12,6 +12,7 @@ import { PressFeedback } from '@/components/PressFeedback'
 import { Sheet } from '@/components/Sheet'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { IconButton, T } from '@/components/ui'
+import { useSkrName } from '@/lib/skr'
 import { C, F } from '@/constants/theme'
 
 const QR = 216
@@ -116,6 +117,7 @@ export default function Receive() {
   const { height } = useWindowDimensions()
   const wallet = useSeekerWallet()
   const address = wallet.account?.address ?? ''
+  const { data: skrName } = useSkrName(address || undefined)
   const [copied, setCopied] = useState(false)
 
   const copy = () => {
@@ -189,9 +191,14 @@ export default function Receive() {
               <PressFeedback
                 onPress={copy}
                 accessibilityRole="button"
-                accessibilityLabel={`Wallet address ${address}. Tap to copy`}
+                accessibilityLabel={`${skrName ? skrName + ', ' : ''}wallet address ${address}. Tap to copy`}
                 style={{ backgroundColor: C.surface, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16 }}
               >
+                {!!skrName && (
+                  <T v="bodyB" style={{ textAlign: 'center', marginBottom: 2 }}>
+                    {skrName}
+                  </T>
+                )}
                 <GroupedAddress address={address} />
               </PressFeedback>
 
