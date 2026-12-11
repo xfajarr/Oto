@@ -7,10 +7,11 @@ import { View } from 'react-native'
 import { TAB_SPACE } from '@/components/FloatingTabBar'
 import { NewsRow } from '@/components/NewsRow'
 import { PressFeedback } from '@/components/PressFeedback'
+import { SkyCard } from '@/components/SkyCard'
 import { Bone, Shimmer } from '@/components/Skeleton'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { NewsListSkeleton } from '@/components/skeletons'
-import { Attribution, Change, Enter, ErrorRow, I, Label, Logo, Screen, Segmented, T } from '@/components/ui'
+import { Attribution, Change, Enter, ErrorRow, Group, I, Label, Logo, Screen, Segmented, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { type Breaking, heldIds, useAssets, useDigest, useNews, useRefresh } from '@/lib/api'
 import { type Bucket, bucketOf } from '@/lib/time'
@@ -79,26 +80,25 @@ export default function News() {
   const leadAction = lead && openStory(lead)
   const leadCopy = lead ? (
     <>
-      <T v="captionB" color={C.darkMuted}>
+      <T v="captionB" color={C.onSky}>
         Top story
       </T>
-      <T v="h2" color={C.darkText} style={{ fontSize: 21, lineHeight: 28, marginTop: 8 }}>
+      <T v="h2" style={{ fontSize: 21, lineHeight: 28, marginTop: 8 }}>
         {lead.text}
       </T>
       {lead.breaking && (
-        <T color={C.darkMuted} style={{ fontSize: 14, marginTop: 8 }}>
+        <T color={C.onSky} style={{ fontSize: 14, marginTop: 8 }}>
           {lead.breaking.headline?.title ?? 'Tap to see the chart'}
         </T>
       )}
     </>
   ) : (
-    <T v="h2" color={C.darkText}>
-      Morning Radio
-    </T>
+    <T v="h2">Morning Radio</T>
   )
 
   return (
     <Screen
+      wash
       bottomSpace={TAB_SPACE}
       onRefresh={refresh.onRefresh}
       refreshing={refresh.refreshing}
@@ -116,7 +116,7 @@ export default function News() {
         </T>
       )}
 
-      <View style={{ borderRadius: 32, padding: 24, backgroundColor: C.primary, overflow: 'hidden' }}>
+      <SkyCard style={{ padding: 24 }}>
         <Image
           source={require('@/assets/brand/otto_listen.svg')}
           contentFit="contain"
@@ -124,11 +124,11 @@ export default function News() {
           style={{ width: 104, height: 104, position: 'absolute', right: -6, top: 14 }}
         />
         {dq.isLoading ? (
-          <Shimmer dark>
+          <Shimmer>
             <View style={{ gap: 8, paddingRight: 84 }}>
-              <Bone w={60} h={16} r={8} />
-              <Bone w="100%" h={24} r={8} />
-              <Bone w="76%" h={24} r={8} />
+              <Bone w={60} h={16} r={8} base={C.surfaceSkyLight} />
+              <Bone w="100%" h={24} r={8} base={C.surfaceSkyLight} />
+              <Bone w="76%" h={24} r={8} base={C.surfaceSkyLight} />
             </View>
           </Shimmer>
         ) : leadAction ? (
@@ -156,7 +156,7 @@ export default function News() {
             paddingRight: 20,
             borderRadius: 24,
             alignSelf: 'flex-start',
-            backgroundColor: C.card,
+            backgroundColor: C.primary,
           }}
         >
           <View
@@ -166,16 +166,16 @@ export default function News() {
               borderRadius: 18,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: C.accent,
+              backgroundColor: C.card,
             }}
           >
-            <I icon={Play} size={16} color={C.onPrimary} fill={C.onPrimary} />
+            <I icon={Play} size={16} color={C.primary} fill={C.primary} />
           </View>
-          <T v="bodyB" style={{ fontSize: 16 }}>
+          <T v="bodyB" color={C.onPrimary} style={{ fontSize: 16 }}>
             Play today’s radio
           </T>
         </PressFeedback>
-      </View>
+      </SkyCard>
 
       <View style={{ gap: 4, marginTop: 8 }}>
         <T v="bodyB" style={{ fontSize: 16 }}>
@@ -187,58 +187,62 @@ export default function News() {
           </T>
         )}
         {!dq.isLoading && !lead && <T color={C.muted}>No big stories in the last 24 hours.</T>}
-        {more.map((s, i) => {
-          const action = openStory(s)
-          const item = s.url && items.find((n) => n.id === s.url || n.url === s.url)
-          const assetId = s.breaking?.assetId ?? (item ? item.assetId : null)
-          const asset = assets.find((a) => a.id === assetId)
-          const content = (
-            <View style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              {asset ? (
-                <Logo asset={asset} />
-              ) : (
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: C.surface,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <I icon={Newspaper} color={C.muted} />
-                </View>
-              )}
-              <View style={{ flex: 1 }}>
-                <T v="bodyB" numberOfLines={2}>
-                  {s.breaking?.headline?.title ?? s.text}
-                </T>
-                {s.breaking && (
-                  <View style={{ flexDirection: 'row', gap: 4 }}>
-                    <T v="caption" color={C.muted}>
-                      {s.breaking.symbol} ·
-                    </T>
-                    <Change pct={s.breaking.changePct} />
-                    <T v="caption" color={C.muted}>{`· last ${s.breaking.windowHours}h`}</T>
+      </View>
+      {more.length > 0 && (
+        <Group style={{ marginTop: -4 }}>
+          {more.map((s, i) => {
+            const action = openStory(s)
+            const item = s.url && items.find((n) => n.id === s.url || n.url === s.url)
+            const assetId = s.breaking?.assetId ?? (item ? item.assetId : null)
+            const asset = assets.find((a) => a.id === assetId)
+            const content = (
+              <View style={{ minHeight: 64, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                {asset ? (
+                  <Logo asset={asset} />
+                ) : (
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      backgroundColor: C.surfaceSkySoft,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <I icon={Newspaper} color={C.muted} />
                   </View>
                 )}
+                <View style={{ flex: 1 }}>
+                  <T v="bodyB" numberOfLines={2}>
+                    {s.breaking?.headline?.title ?? s.text}
+                  </T>
+                  {s.breaking && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                      <T v="caption" color={C.muted}>
+                        {s.breaking.symbol} ·
+                      </T>
+                      <Change pct={s.breaking.changePct} />
+                      <T v="caption" color={C.muted}>{`· last ${s.breaking.windowHours}h`}</T>
+                    </View>
+                  )}
+                </View>
               </View>
-            </View>
-          )
-          return (
-            <Enter key={s.key} i={i}>
-              {action ? (
-                <PressFeedback onPress={action} accessibilityRole={s.breaking ? 'button' : 'link'}>
-                  {content}
-                </PressFeedback>
-              ) : (
-                content
-              )}
-            </Enter>
-          )
-        })}
-      </View>
+            )
+            return (
+              <Enter key={s.key} i={i}>
+                {action ? (
+                  <PressFeedback onPress={action} accessibilityRole={s.breaking ? 'button' : 'link'}>
+                    {content}
+                  </PressFeedback>
+                ) : (
+                  content
+                )}
+              </Enter>
+            )
+          })}
+        </Group>
+      )}
 
       <Attribution caption="News by" />
       {isLoading && <NewsListSkeleton />}
@@ -248,7 +252,7 @@ export default function News() {
           <Label>{bucket}</Label>
           {list.map((n, i) => (
             <Fragment key={n.id}>
-              {i > 0 && <View style={{ height: 1, marginLeft: 52, backgroundColor: C.border }} />}
+              {i > 0 && <View style={{ height: 1, marginLeft: 52, backgroundColor: C.borderSky }} />}
               <Enter i={i}>
                 <NewsRow item={n} asset={assets.find((a) => a.id === n.assetId)} />
               </Enter>

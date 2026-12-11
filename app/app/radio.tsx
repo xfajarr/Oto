@@ -25,7 +25,7 @@ import { AlignLeft, ChevronDown, Pause, Play, SkipBack, SkipForward, Phone } fro
 import { RadioDoneMoment } from '@/components/moments'
 import { TranscriptSkeleton } from '@/components/skeletons'
 import { Attribution, Enter, ErrorRow, I, IconButton, Screen, T } from '@/components/ui'
-import { C } from '@/constants/theme'
+import { C, SORA_CARD } from '@/constants/theme'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
 import { DEVICE_VOICE, useRadioVoice } from '@/lib/voices'
 import { calmDays, useActivity } from '@/lib/activity'
@@ -54,7 +54,7 @@ function WaveBar({
   })
   return (
     <Animated.View
-      style={[{ width: 4, height, borderRadius: 2, backgroundColor: lit ? C.darkText : C.darkLine }, wave]}
+      style={[{ width: 4, height, borderRadius: 2, backgroundColor: lit ? C.primary : C.surfaceSky }, wave]}
     />
   )
 }
@@ -233,24 +233,17 @@ export default function Radio() {
     )
 
   return (
-    <Screen bg={C.darkBg} scroll={false}>
-      <StatusBar style="light" />
+    <Screen wash scroll={false}>
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingBottom: Math.max(insets.bottom, 16) }}
       >
         <View style={{ flexDirection: 'row', minHeight: 44, justifyContent: 'space-between', alignItems: 'center' }}>
-          <IconButton
-            icon={ChevronDown}
-            label="Close Morning Radio"
-            bg={C.darkSurface}
-            color={C.darkText}
-            onPress={() => router.back()}
-          />
+          <IconButton icon={ChevronDown} label="Close Morning Radio" bg={C.card} border onPress={() => router.back()} />
           <View style={{ alignItems: 'center', flex: 1 }}>
-            <T v="bodyB" color={C.darkText} style={{ fontSize: 16 }}>
+            <T v="bodyB" style={{ fontSize: 16 }}>
               Morning Radio
             </T>
-            <T v="caption" color={C.darkMuted} style={{ textAlign: 'center' }}>
+            <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
               {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · Read by
               Otto
             </T>
@@ -259,22 +252,22 @@ export default function Radio() {
         </View>
 
         <View style={{ alignItems: 'center', marginTop: compact ? 16 : 28 }}>
-          <ListeningOtto size={compact ? 136 : 176} />
+          <ListeningOtto sky size={compact ? 136 : 176} />
           {(isLoading || deciding) && (
-            <T v="caption" color={C.darkMuted} style={{ marginTop: 8 }}>
+            <T v="caption" color={C.muted} style={{ marginTop: 8 }}>
               Otto is tuning in…
             </T>
           )}
         </View>
 
         <View style={{ marginTop: compact ? 16 : 28, gap: 8 }}>
-          <T v="captionB" color={C.darkAccent} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
+          <T v="captionB" color={C.primary} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
             {transcript ? 'Full transcript' : current ? `Now reading · ${idx + 1} of ${lines.length}` : 'Now reading'}
           </T>
           {isLoading && <TranscriptSkeleton />}
-          {isError && <ErrorRow dark message="We couldn't load today's brief." onRetry={() => refetch()} />}
+          {isError && <ErrorRow message="We couldn't load today's brief." onRetry={() => refetch()} />}
           {transcript ? (
-            <View style={{ backgroundColor: C.darkSurface, borderRadius: 24, padding: 16, gap: 12 }}>
+            <View style={[SORA_CARD, { borderRadius: 22, padding: 16, gap: 12 }]}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {(brief?.segments ?? []).map((s, i) => {
                   const on = current?.seg === i
@@ -289,10 +282,10 @@ export default function Radio() {
                         justifyContent: 'center',
                         borderRadius: 22,
                         paddingHorizontal: 16,
-                        backgroundColor: on ? C.darkAccent : C.darkBg,
+                        backgroundColor: on ? C.primary : C.surfaceSkySoft,
                       }}
                     >
-                      <T v="captionB" color={on ? C.darkBg : C.darkText}>
+                      <T v="captionB" color={on ? C.onPrimary : C.onSky}>
                         {s.label}
                       </T>
                     </PressFeedback>
@@ -301,11 +294,7 @@ export default function Radio() {
               </ScrollView>
               <ScrollView nestedScrollEnabled style={{ maxHeight: 196 }} contentContainerStyle={{ gap: 12 }}>
                 {lines.map((l, i) => (
-                  <T
-                    key={`${l.seg}-${i}`}
-                    v={i === idx ? 'bodyB' : 'body'}
-                    color={i === idx ? C.darkText : C.darkMuted}
-                  >
+                  <T key={`${l.seg}-${i}`} v={i === idx ? 'bodyB' : 'body'} color={i === idx ? C.text : C.muted}>
                     {l.text}
                   </T>
                 ))}
@@ -314,14 +303,14 @@ export default function Radio() {
           ) : (
             current && (
               <Enter key={idx}>
-                <T v="h2" color={C.darkText} style={{ textAlign: 'center', fontSize: 24, lineHeight: 34 }}>
+                <T v="h2" style={{ textAlign: 'center', fontSize: 24, lineHeight: 34 }}>
                   {current.text}
                 </T>
               </Enter>
             )
           )}
           {useMp3 && (
-            <T v="caption" color={C.darkAccent} style={{ textAlign: 'center' }}>
+            <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
               AI voice
             </T>
           )}
@@ -340,30 +329,28 @@ export default function Radio() {
         >
           <IconButton
             icon={SkipBack}
-            fill={C.darkText}
+            fill={C.text}
             label="Previous line"
             size={56}
-            bg={C.darkSurface}
-            color={C.darkText}
+            bg={C.surfaceSkySoft}
             onPress={() => jump(idx - 1)}
           />
           <IconButton
             icon={playing ? Pause : Play}
-            fill={C.darkText}
+            fill={C.onPrimary}
             label={playing ? 'Pause' : 'Play'}
             size={72}
             radius={24}
-            bg={C.accent}
-            color={C.darkText}
+            bg={C.primary}
+            color={C.onPrimary}
             onPress={toggle}
           />
           <IconButton
             icon={SkipForward}
-            fill={C.darkText}
+            fill={C.text}
             label="Next line"
             size={56}
-            bg={C.darkSurface}
-            color={C.darkText}
+            bg={C.surfaceSkySoft}
             onPress={() => jump(idx + 1)}
           />
         </View>
@@ -371,7 +358,7 @@ export default function Radio() {
         <Button
           label={transcript ? 'Hide full transcript' : 'Read full transcript'}
           icon={AlignLeft}
-          variant="dark"
+          variant="secondary"
           small
           style={{ marginTop: compact ? 16 : 28 }}
           onPress={() => setTranscript((v) => !v)}
@@ -393,14 +380,14 @@ export default function Radio() {
             marginTop: 8,
           }}
         >
-          <I icon={Phone} size={18} color={C.darkAccent} />
-          <T v="bodyB" color={C.darkMuted}>
+          <I icon={Phone} size={18} color={C.primary} />
+          <T v="bodyB" color={C.primary}>
             Call Otto and ask a question
           </T>
         </PressFeedback>
         <Attribution pill caption="Data by" />
         {transcript && (
-          <T v="caption" color={C.darkMuted} style={{ textAlign: 'center' }}>
+          <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
             Not investment advice
           </T>
         )}

@@ -5,10 +5,10 @@ import { C, F } from '@/constants/theme'
 
 const V = {
   primary: { bg: C.primary, fg: C.onPrimary, border: 'transparent' },
-  secondary: { bg: C.surface, fg: C.primary, border: 'transparent' },
+  secondary: { bg: C.surfaceSkySoft, fg: C.text, border: 'transparent' },
   white: { bg: C.card, fg: C.primary, border: 'transparent' },
   dark: { bg: C.darkSurface, fg: C.darkText, border: 'transparent' },
-  danger: { bg: C.surface, fg: C.down, border: C.border },
+  danger: { bg: C.surface, fg: C.down, border: C.borderSky },
   ghost: { bg: 'transparent', fg: C.primary, border: 'transparent' },
 } as const
 

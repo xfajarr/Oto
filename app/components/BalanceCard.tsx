@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import Svg, { Circle, Defs, G, LinearGradient, Rect, Stop, Use } from 'react-native-svg'
+import Svg, { Circle, Defs, G, Use } from 'react-native-svg'
+import { SkyCard } from '@/components/SkyCard'
 import { Enter } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import { usingSamples } from '@/lib/api'
@@ -15,17 +16,12 @@ function Seigaiha({ width }: { width: number }) {
     <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
       <Svg width={width} height={BALANCE_CARD_HEIGHT}>
         <Defs>
-          <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={C.surfaceSkyLight} />
-            <Stop offset="0.62" stopColor={C.surfaceSky} />
-          </LinearGradient>
           <G id="wave" fill={C.surfaceSky} stroke={C.skyLine} strokeWidth={1.4}>
             <Circle r={18} />
             <Circle r={12} />
             <Circle r={6} />
           </G>
         </Defs>
-        <Rect width={width} height={BALANCE_CARD_HEIGHT} fill="url(#sky)" />
         <Circle cx={width - 62} cy={152} r={24} fill={C.accent} />
         {WAVE_ROWS.map((y, row) =>
           Array.from({ length: columns }, (_, column) => {
@@ -56,51 +52,41 @@ export function BalanceCard({
 
   return (
     <Enter>
-      {/* Shadow sits on an outer view: the card itself clips its waves. */}
-      <View style={styles.shadow}>
-        <View style={styles.card} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-          {width > 0 && <Seigaiha width={width} />}
-          <Text style={styles.label}>Your stocks</Text>
-          <Text
-            accessibilityLabel={`Balance ${total.toFixed(2)} dollars`}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={styles.balance}
-          >
-            {balance}
-          </Text>
-          {showChange && (
-            <View style={styles.pill}>
-              <Text style={[styles.change, { color: up ? C.onUpBg : C.onDownBg }]}>
-                {`${up ? '+' : '−'}$${Math.abs(changeUsd).toFixed(2)} today`}
-              </Text>
-            </View>
-          )}
-          {!hasHoldings && (
-            <Text style={styles.hint}>
-              {usingSamples()
-                ? 'Balances need the live server.'
-                : connected
-                  ? 'Add USDC, then pick your first stock.'
-                  : 'Connect a wallet to see your assets.'}
+      <SkyCard style={styles.card} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+        {width > 0 && <Seigaiha width={width} />}
+        <Text style={styles.label}>Your stocks</Text>
+        <Text
+          accessibilityLabel={`Balance ${total.toFixed(2)} dollars`}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.balance}
+        >
+          {balance}
+        </Text>
+        {showChange && (
+          <View style={styles.pill}>
+            <Text style={[styles.change, { color: up ? C.onUpBg : C.onDownBg }]}>
+              {`${up ? '+' : '−'}$${Math.abs(changeUsd).toFixed(2)} today`}
             </Text>
-          )}
-        </View>
-      </View>
+          </View>
+        )}
+        {!hasHoldings && (
+          <Text style={styles.hint}>
+            {usingSamples()
+              ? 'Balances need the live server.'
+              : connected
+                ? 'Add USDC, then pick your first stock.'
+                : 'Connect a wallet to see your assets.'}
+          </Text>
+        )}
+      </SkyCard>
     </Enter>
   )
 }
 
 const styles = StyleSheet.create({
-  shadow: {
-    borderRadius: 32,
-    boxShadow: '0 6px 18px rgba(60, 140, 180, 0.1)',
-  },
   card: {
     height: BALANCE_CARD_HEIGHT,
-    borderRadius: 32,
-    backgroundColor: C.surfaceSky,
-    overflow: 'hidden',
     paddingTop: 26,
     paddingHorizontal: 24,
   },

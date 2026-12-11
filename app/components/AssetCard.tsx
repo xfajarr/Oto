@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Svg, { Polyline } from 'react-native-svg'
 import { PressFeedback } from '@/components/PressFeedback'
-import { Logo, usd } from '@/components/ui'
-import { C, F } from '@/constants/theme'
+import { Change, Logo, usd } from '@/components/ui'
+import { C, F, SORA_CARD } from '@/constants/theme'
 import { useAsset, usingSamples, type Asset } from '@/lib/api'
 import { sparkPoints } from '@/lib/spark'
 
@@ -32,9 +32,7 @@ export function AssetCard({ asset }: { asset: Asset }) {
     >
       <View style={styles.top}>
         <Logo asset={asset} size={36} />
-        <View style={[styles.pill, { backgroundColor: up ? C.upBg : C.downBg }]}>
-          <Text style={[styles.change, { color: up ? C.onUpBg : C.onDownBg }]}>{change}</Text>
-        </View>
+        <Change pct={asset.change24hPct} />
       </View>
       <Text numberOfLines={1} style={styles.name}>
         {name}
@@ -65,33 +63,17 @@ export function AssetCard({ asset }: { asset: Asset }) {
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
-    minWidth: 0,
+    ...SORA_CARD,
+    // Fixed width: a third of a phone cannot fit the logo, 8dp of air and "−12.4%".
+    width: 144,
     borderRadius: 22,
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.borderSky,
-    boxShadow: '0 6px 18px rgba(60, 140, 180, 0.1)',
-    paddingTop: 12,
-    paddingHorizontal: 12,
-    paddingBottom: 14,
+    padding: 16,
   },
   top: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-  },
-  pill: {
-    height: 20,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    justifyContent: 'center',
-  },
-  change: {
-    fontFamily: F.bold,
-    fontSize: 11,
-    lineHeight: 14,
-    fontVariant: ['tabular-nums'],
+    gap: 8,
   },
   name: {
     color: C.text,

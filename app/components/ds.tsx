@@ -45,7 +45,7 @@ export function Card({
           top: 4,
           bottom: -4,
           borderRadius: 16,
-          backgroundColor: C.border,
+          backgroundColor: C.borderSky,
         }}
       />
       <Animated.View style={[base, style, face]}>{children}</Animated.View>

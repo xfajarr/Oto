@@ -81,7 +81,7 @@ export function Moment({
                   width: i === step.index ? 24 : 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: i === step.index ? C.accent : C.border,
+                  backgroundColor: i === step.index ? C.accent : C.borderSky,
                 }}
               />
             ))}

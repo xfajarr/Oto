@@ -143,7 +143,7 @@ export default function Receive() {
             gap: 16,
           }}
         >
-          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border }} />
+          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.borderSky }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
               <T v="h2">Add funds</T>
@@ -164,7 +164,7 @@ export default function Receive() {
                   backgroundColor: C.card,
                   borderRadius: 28,
                   borderWidth: 1,
-                  borderColor: C.border,
+                  borderColor: C.borderSky,
                   padding: 16,
                 }}
               >

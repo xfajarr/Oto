@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   bar: {
     backgroundColor: C.bg,
     borderTopWidth: 1,
-    borderTopColor: C.border,
+    borderTopColor: C.borderSky,
   },
   tabs: {
     flexDirection: 'row',
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingLeft: 6,
     paddingRight: 20,
-    boxShadow: '0 8px 20px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.06)',
+    boxShadow: '0 8px 20px rgba(19, 35, 61, 0.18)',
   },
   ottoHead: {
     width: 40,

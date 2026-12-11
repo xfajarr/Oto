@@ -6,7 +6,6 @@ export const C = {
   surfaceSkyLight: '#C9E9F6',
   surfaceSkyWash: '#DDF1FA',
   surfaceSkySoft: '#D4EEF8',
-  border: '#E3EAF4',
   borderSky: '#CDE8F4',
   skyLine: '#E6F5FB',
   // App muted is 3.3:1 on sora; this is 5.5:1.
@@ -33,6 +32,15 @@ export const C = {
   darkMuted: '#CADBF3',
   darkAccent: '#A9CDF0',
 }
+
+export const SKY_SHADOW = '0 6px 18px rgba(60, 140, 180, 0.1)'
+
+export const SORA_CARD = {
+  backgroundColor: C.surface,
+  borderWidth: 1,
+  borderColor: C.borderSky,
+  boxShadow: SKY_SHADOW,
+} as const
 
 export const F = {
   head: 'ZenMaruGothic-Bold',

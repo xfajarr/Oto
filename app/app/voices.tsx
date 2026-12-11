@@ -156,7 +156,7 @@ export default function Voices() {
                   paddingHorizontal: 16,
                   paddingVertical: 8,
                   borderWidth: 1,
-                  borderColor: selected ? C.primary : C.border,
+                  borderColor: selected ? C.primary : C.borderSky,
                 }}
               >
                 {off ? (

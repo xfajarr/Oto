@@ -1,8 +1,7 @@
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { ArrowDownToLine, Play, Plus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native'
-import { Pressable, StyleSheet, View } from 'react-native'
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { AssetCard } from '@/components/AssetCard'
 import { AssetRow } from '@/components/AssetRow'
 import { BalanceCard } from '@/components/BalanceCard'
@@ -16,24 +15,6 @@ import { Enter, ErrorRow, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useAssets, useRefresh, usingSamples } from '@/lib/api'
 import { usePortfolio } from '@/lib/use-portfolio'
-
-const WASH_HEIGHT = 220
-
-function SkyWash() {
-  return (
-    <View pointerEvents="none" accessible={false} style={styles.wash}>
-      <Svg width="100%" height={WASH_HEIGHT}>
-        <Defs>
-          <LinearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={C.surfaceSkyWash} />
-            <Stop offset="1" stopColor={C.bg} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height={WASH_HEIGHT} fill="url(#wash)" />
-      </Svg>
-    </View>
-  )
-}
 
 function HomeAction({
   icon: Icon,
@@ -96,7 +77,7 @@ export default function Home() {
 
   return (
     <Screen
-      backdrop={<SkyWash />}
+      wash
       bottomSpace={TAB_SPACE}
       contentContainerStyle={styles.content}
       onRefresh={refresh.onRefresh}
@@ -156,11 +137,16 @@ export default function Home() {
                       Popular to start
                     </T>
                     <Enter i={1}>
-                      <View style={styles.cards}>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.cards}
+                        contentContainerStyle={styles.cardsContent}
+                      >
                         {suggestions.map((a) => (
                           <AssetCard key={a.id} asset={a} />
                         ))}
-                      </View>
+                      </ScrollView>
                     </Enter>
                   </>
                 )}
@@ -198,12 +184,6 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     paddingHorizontal: 24,
     gap: 0,
-  },
-  wash: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
   },
   header: {
     height: 60,
@@ -260,8 +240,17 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 10,
   },
+  // Bleeds to the screen edges; the padding keeps the card shadows unclipped.
   cards: {
-    flexDirection: 'row',
+    flexGrow: 0,
+    marginHorizontal: -24,
+    marginTop: -12,
+    marginBottom: -16,
+  },
+  cardsContent: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 16,
     gap: 10,
   },
   attribution: {

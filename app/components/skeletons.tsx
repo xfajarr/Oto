@@ -169,10 +169,10 @@ export function QuoteBone() {
   )
 }
 
-/** Transcript lines (dark). */
+/** Transcript lines. */
 export function TranscriptSkeleton() {
   return (
-    <Shimmer dark>
+    <Shimmer>
       <View style={{ gap: 12 }}>
         <Bone w="85%" h={24} r={6} />
         <Bone w="60%" h={15} r={6} />

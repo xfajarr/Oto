@@ -47,7 +47,7 @@ export function AssetRow({
           )}
         </View>
       </View>
-      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
         <T v="bodyB" style={symbolOnly && { fontSize: 16, fontVariant: ['tabular-nums'] }}>
           {money}
         </T>
