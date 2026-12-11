@@ -206,10 +206,8 @@ Without `EXPO_PUBLIC_API_URL` the app runs on bundled sample data.
 
 ```bash
 cd server
-for k in COINGECKO_API_KEY SOLANA_RPC_URL JUPITER_API_KEY LLM_BASE_URL LLM_API_KEY LLM_MODEL; do
-  pnpm exec wrangler secret put $k
-done
-pnpm exec wrangler deploy
+pnpm exec wrangler deploy        # serves on the custom domain in wrangler.toml
+pnpm exec wrangler secret bulk .env   # uploads every key from .env without printing them
 ```
 
 ### 4. Release an APK
@@ -238,6 +236,8 @@ app/        Expo app (screens in app/app, UI in app/components, data hooks in ap
 server/     Cloudflare Worker API (src/index.ts routes, src/lib.ts pure helpers, src/assets.ts universe)
 docs/       API contract, design notes, screenshots
 ```
+
+More detail: [mobile development](docs/MOBILE.md) and [AI models](docs/MODELS.md).
 
 ## Credits
 
