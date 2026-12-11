@@ -129,6 +129,8 @@ flowchart LR
 
 ### API
 
+Live at **https://oto-api.xfajarr-web3.workers.dev** (try [`/health`](https://oto-api.xfajarr-web3.workers.dev/health)).
+
 | Route | Description |
 |---|---|
 | `GET /v1/assets` · `/v1/assets/:id` | Asset list and detail (stats, multiplier, stock reference, market open) |
