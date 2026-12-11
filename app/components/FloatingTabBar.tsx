@@ -5,10 +5,11 @@ import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
+  Easing,
+  type SharedValue,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -62,20 +63,58 @@ function TabIcon({ name, color }: { name: string; color: string }) {
   )
 }
 
-/** White bubble behind the active tab; slides to the next tab on change (spring, respects reduced motion). */
-function ActiveBubble({ x, width }: { x: number; width: number }) {
-  const position = useSharedValue(x)
-  useEffect(() => {
-    position.set(withSpring(x, { damping: 22, stiffness: 280, reduceMotion: ReduceMotion.System }))
-  }, [position, x])
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() }] }))
+// One glide for the bubble and the colour fade: ease-out, no bounce. Reduced motion jumps straight there.
+const GLIDE = { duration: 360, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }
 
-  return <Animated.View pointerEvents="none" style={[styles.bubble, { width }, style]} />
+/** White bubble behind the active tab. `pos` is the active tab index as a float, so it slides between tabs. */
+function ActiveBubble({ pos, tabWidth }: { pos: SharedValue<number>; tabWidth: number }) {
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: pos.get() * tabWidth }] }))
+  return <Animated.View pointerEvents="none" style={[styles.bubble, { width: tabWidth }, style]} />
+}
+
+function TabFace({ name, label, color }: { name: string; label: string; color: string }) {
+  return (
+    <>
+      <TabIcon name={name} color={color} />
+      <Text numberOfLines={1} style={[styles.label, { color }]}>
+        {label}
+      </Text>
+    </>
+  )
+}
+
+/** The tab drawn twice: muted below, blue on top, the blue one fading in as the bubble arrives. */
+function TabContent({
+  pos,
+  index,
+  name,
+  label,
+}: {
+  pos: SharedValue<number>
+  index: number
+  name: string
+  label: string
+}) {
+  const active = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(pos.get() - index)) }))
+  return (
+    <>
+      <TabFace name={name} label={label} color={C.onSky} />
+      <Animated.View pointerEvents="none" style={[styles.tabFace, active]}>
+        <TabFace name={name} label={label} color={C.primary} />
+      </Animated.View>
+    </>
+  )
 }
 
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const [width, setWidth] = useState(0)
   const tabWidth = width / state.routes.length
+  const pos = useSharedValue(state.index)
+
+  // Follows navigation that did not start from a tap here (back button, links). Same target = no restart.
+  useEffect(() => {
+    pos.set(withTiming(state.index, GLIDE))
+  }, [pos, state.index])
 
   return (
     <View
@@ -90,10 +129,9 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
     >
       <View style={styles.pill}>
         <View style={styles.tabs} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-          {width > 0 && <ActiveBubble x={state.index * tabWidth} width={tabWidth} />}
+          {width > 0 && <ActiveBubble pos={pos} tabWidth={tabWidth} />}
           {state.routes.map((route, index) => {
             const focused = state.index === index
-            const color = focused ? C.primary : C.onSky
             const label = descriptors[route.key].options.title ?? route.name
             return (
               <Pressable
@@ -101,17 +139,17 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
                   const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-                  if (!focused && !event.defaultPrevented) navigateToTab(route.key)
+                  if (focused || event.defaultPrevented) return
+                  // Start the glide on the tap, not after the next screen has rendered.
+                  pos.set(withTiming(index, GLIDE))
+                  navigateToTab(route.key)
                 }}
                 accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: focused }}
-                style={({ pressed }) => [styles.tab, pressed && !focused && styles.tabPressed]}
+                style={styles.tab}
               >
-                <TabIcon name={route.name} color={color} />
-                <Text numberOfLines={1} style={[styles.label, { color }]}>
-                  {label}
-                </Text>
+                <TabContent pos={pos} index={index} name={route.name} label={label} />
               </Pressable>
             )
           })}
@@ -183,8 +221,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
   },
-  tabPressed: {
-    opacity: 0.6,
+  tabFace: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
   label: {
     fontFamily: F.bold,
