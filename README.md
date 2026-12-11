@@ -22,6 +22,11 @@ Built for the **Solana Seeker** · Data by **CoinGecko** · Swaps by **Jupiter**
 
 ---
 
+## Download
+
+Get the latest APK from [Releases](https://github.com/xfajarr/Oto/releases/latest/download/oto.apk) (Android 8+, arm64
+and armv7).
+
 ## Why
 
 Tokenized stocks (Backed **xStocks**, Ondo **USDY**) let anyone hold US stocks and T-bills on Solana, 24/7, from a few
@@ -215,6 +220,18 @@ for k in COINGECKO_API_KEY SOLANA_RPC_URL JUPITER_API_KEY LLM_BASE_URL LLM_API_K
 done
 pnpm exec wrangler deploy
 ```
+
+### 4. Release an APK
+
+From a clean checkout, with the deployed worker URL in `app/.env.production` (`EXPO_PUBLIC_API_URL=https://…`) and the
+upload key named by the `OTO_UPLOAD_*` properties in `~/.gradle/gradle.properties`:
+
+```bash
+scripts/release-apk.sh v1.0.0 --prerelease   # the tag must match "version" in app/app.json
+```
+
+It builds the signed APK (arm64 and armv7), refuses a debug-signed one, and attaches it to a new GitHub release as
+`oto.apk`. Pass `--samples` right after the tag to build on the bundled sample data instead.
 
 ### Tests
 

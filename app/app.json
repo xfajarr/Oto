@@ -54,7 +54,8 @@
           "microphonePermission": "Oto uses the microphone so you can ask Otto questions in Call mode.",
           "recordAudioAndroid": true
         }
-      ]
+      ],
+      "./plugins/with-release-signing"
     ],
     "experiments": {
       "reactCompiler": true,
