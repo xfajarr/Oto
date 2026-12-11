@@ -129,7 +129,7 @@ flowchart LR
 
 ### API
 
-Live at **https://oto-api.xfajarr-web3.workers.dev** (try [`/health`](https://oto-api.xfajarr-web3.workers.dev/health)).
+Live at **https://oto-api.pangotrade.xyz** (try [`/health`](https://oto-api.pangotrade.xyz/health)).
 
 | Route | Description |
 |---|---|

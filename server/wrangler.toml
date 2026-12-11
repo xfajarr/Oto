@@ -2,6 +2,11 @@ name = "oto-api"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
+# Public URL: custom domain only; the account workers.dev URLs are off.
+routes = [{ pattern = "oto-api.pangotrade.xyz", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+
 [vars]
 # COINGECKO_API_KEY is a secret: `wrangler secret put COINGECKO_API_KEY`; local dev reads .dev.vars (or .env)
 
