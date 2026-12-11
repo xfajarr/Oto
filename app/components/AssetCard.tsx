@@ -5,7 +5,7 @@ import Svg, { Polyline } from 'react-native-svg'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Change, Logo, usd } from '@/components/ui'
 import { C, F, SORA_CARD } from '@/constants/theme'
-import { useAsset, usingSamples, type Asset } from '@/lib/api'
+import { usingSamples, type Asset } from '@/lib/api'
 import { sparkPoints } from '@/lib/spark'
 
 const SPARK_HEIGHT = 26
@@ -15,9 +15,8 @@ export function AssetCard({ asset }: { asset: Asset }) {
   const [width, setWidth] = useState(0)
   // Sample history is synthetic, so the line is drawn from live data only.
   const live = !usingSamples()
-  const history = useAsset(asset.id).data?.sparkline7d
-  // Last 24 hourly points of the 7d series, so the line matches the 24h change pill.
-  const points = live && history ? sparkPoints(history.slice(-24), width, SPARK_HEIGHT) : ''
+  // Last 24 hourly points, so the line matches the 24h change pill.
+  const points = live && asset.spark24h ? sparkPoints(asset.spark24h, width, SPARK_HEIGHT) : ''
   const name = asset.name.replace(' xStock', '')
   const price = usd(asset.priceUsd)
   const pct = asset.change24hPct

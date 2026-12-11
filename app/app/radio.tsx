@@ -98,10 +98,19 @@ export default function Radio() {
   const insets = useSafeAreaInsets()
   const compact = height - insets.top - insets.bottom < 700
   const wallet = useSeekerWallet()
-  const { data: portfolio } = usePortfolio(wallet.account?.address)
-  const ids = heldIds(portfolio)
-  const { data: brief, isLoading, isError, refetch } = useBrief(ids)
+  const portfolioQ = usePortfolio(wallet.account?.address)
+  const ids = heldIds(portfolioQ.data)
+  // Wait for holdings so a connected wallet never starts on the generic brief and then jumps into its own.
+  const settled = !wallet.account || usingSamples() || !portfolioQ.isPending
+  const { data: brief, isLoading: briefLoading, isError, refetch } = useBrief(ids, settled)
+  const isLoading = briefLoading || !settled
   const [idx, setIdx] = useState(0)
+  // The line index belongs to one brief: a new brief starts from its first line.
+  const [idxBrief, setIdxBrief] = useState(brief)
+  if (idxBrief !== brief) {
+    setIdxBrief(brief)
+    setIdx(0)
+  }
   const [playing, setPlaying] = useState(true) // autoplay as soon as the first line is ready
   const [onPhone, setOnPhone] = useState(false)
   const [transcript, setTranscript] = useState(false)
@@ -119,8 +128,10 @@ export default function Radio() {
   // Otto's voice is fetched line by line (cached on the server), so playback starts after one short clip.
   const radioVoice = useRadioVoice()
   const voiceReady = !radioVoice.isLoading
-  const otto = voiceReady && !onPhone && radioVoice.id !== DEVICE_VOICE && !usingSamples()
-  const lineUrl = otto && current ? lineAudioUrl(current.text, radioVoice.id) : null
+  // A brief without a slot can't be voiced by the server, so the phone reads it.
+  const otto =
+    voiceReady && !onPhone && radioVoice.id !== DEVICE_VOICE && !usingSamples() && (!brief || brief.slot !== undefined)
+  const lineUrl = otto && current ? lineAudioUrl(ids, brief?.slot, idx, radioVoice.id) : null
   const player = useAudioPlayer(null)
   const status = useAudioPlayerStatus(player)
 
@@ -348,7 +359,7 @@ export default function Radio() {
             Call Otto and ask a question
           </T>
         </PressFeedback>
-        <Attribution pill />
+        <Attribution pill caption="Data provided by" />
         {transcript && (
           <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
             Not investment advice
