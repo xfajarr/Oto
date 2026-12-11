@@ -227,11 +227,11 @@ From a clean checkout, with the deployed worker URL in `app/.env.production` (`E
 upload key named by the `OTO_UPLOAD_*` properties in `~/.gradle/gradle.properties`:
 
 ```bash
-scripts/release-apk.sh v1.0.0 --prerelease   # the tag must match "version" in app/app.json
+scripts/release-apk.sh v1.0.0   # the tag must match "version" in app/app.json
 ```
 
 It builds the signed APK (arm64 and armv7), refuses a debug-signed one, and attaches it to a new GitHub release as
-`oto.apk`. Pass `--samples` right after the tag to build on the bundled sample data instead.
+`oto.apk`. Keep it a full release: `releases/latest` skips pre-releases, so the Download link would break.
 
 ### Tests
 
