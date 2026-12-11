@@ -5,7 +5,6 @@ import {
   sampleChart,
   sampleDigest,
   SAMPLE_NEWS,
-  SAMPLE_PORTFOLIO,
   SAMPLE_WEEKEND,
   sampleBrief,
   sampleDetail,
@@ -130,7 +129,6 @@ function fixtureFor(path: string): unknown {
       ],
       defaultId: 'device',
     }
-  if (route.startsWith('/v1/portfolio/')) return SAMPLE_PORTFOLIO
   if (route === '/v1/digest') return { ...sampleDigest(), attribution }
   if (route === '/v1/brief') return sampleBrief(ids)
   throw new Error(`No sample for ${route}`)

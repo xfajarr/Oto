@@ -1,10 +1,11 @@
+import { Image } from 'expo-image'
 import { usePortfolio } from '@/lib/use-portfolio'
-import { ChevronDown, ChevronLeft, ChevronUp, Info, TrendingDown, TrendingUp } from 'lucide-react-native'
+import { ChevronDown, ChevronLeft, ChevronUp, Info } from 'lucide-react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { NewsRow } from '@/components/NewsRow'
-import { Otter } from '@/components/Otter'
+import { PressFeedback } from '@/components/PressFeedback'
 import { isXStock, XStocksMark } from '@/components/AssetFacts'
 import { PriceChart } from '@/components/PriceChart'
 import { TimeframeTabs } from '@/components/TimeframeTabs'
@@ -33,7 +34,7 @@ import {
   compact,
   usd,
 } from '@/components/ui'
-import { C } from '@/constants/theme'
+import { C, F } from '@/constants/theme'
 import { useAsset, useChart, useNews, usePrices } from '@/lib/api'
 import { LIVE_WINDOW, ottoTake, type Range, TF_PHRASE } from '@/lib/take'
 
@@ -146,21 +147,24 @@ export default function AssetScreen() {
   return (
     <Screen
       bottomSpace={STICKY_SPACE}
+      contentContainerStyle={{ paddingTop: 0, gap: 20 }}
       footer={
         a && (
           <StickyBar>
             <View style={{ flex: 1 }}>
               <T v="caption" color={C.muted}>
-                You own
+                You hold
               </T>
-              <T v="bodyB">{usd(owned)}</T>
+              <T v="bodyB" style={{ fontFamily: F.black, fontVariant: ['tabular-nums'] }}>
+                {usd(owned)}
+              </T>
             </View>
-            <PrimaryButton label="Buy" onPress={() => router.push(`/buy/${id}`)} style={{ flex: 1.4 }} />
+            <PrimaryButton label="Buy from $5" onPress={() => router.push(`/buy/${id}`)} style={{ flex: 1.4 }} />
           </StickyBar>
         )
       }
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: 12 }}>
         <IconButton
           icon={ChevronLeft}
           label="Back"
@@ -169,9 +173,9 @@ export default function AssetScreen() {
         {isLoading && <AssetHeaderSkeleton />}
         {a && (
           <>
-            <Logo asset={a} size={48} />
+            <Logo asset={a} size={40} />
             <View style={{ flex: 1 }}>
-              <T v="h2" numberOfLines={1}>
+              <T v="bodyB" style={{ fontSize: 16 }} numberOfLines={1}>
                 {a.name.replace(' xStock', '')}
               </T>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -195,10 +199,23 @@ export default function AssetScreen() {
       {isError && <ErrorRow message="We couldn't load this asset." onRetry={() => aq.refetch()} />}
       {a && (
         <>
-          <View style={{ gap: 12 }}>
-            <View style={{ gap: 6 }}>
+          <View style={{ gap: 16, marginTop: 8 }}>
+            <View style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <T v="display">{usd(price)}</T>
+                <T
+                  v="display"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{
+                    fontFamily: F.black,
+                    fontSize: 44,
+                    lineHeight: 52,
+                    fontVariant: ['tabular-nums'],
+                    flexShrink: 1,
+                  }}
+                >
+                  {usd(price)}
+                </T>
                 {tick && fresh && (
                   <View
                     style={{
@@ -224,39 +241,14 @@ export default function AssetScreen() {
                 )}
               </View>
               {range !== undefined && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      height: 28,
-                      paddingHorizontal: 10,
-                      borderRadius: 14,
-                      backgroundColor: range >= 0 ? C.upBg : C.downBg,
-                    }}
-                  >
-                    <I icon={range >= 0 ? TrendingUp : TrendingDown} size={14} color={range >= 0 ? C.up : C.down} />
-                    <T v="captionB" color={range >= 0 ? C.up : C.down}>
-                      {`${range >= 0 ? '+' : '−'}$${Math.abs(rangeUsd).toFixed(2)} (${Math.abs(range).toFixed(1)}%)`}
-                    </T>
-                  </View>
-                  <T v="caption" color={C.muted}>
-                    {TF_PHRASE[tf]}
-                  </T>
-                </View>
+                <T v="bodyB" color={range >= 0 ? C.up : C.down} style={{ fontVariant: ['tabular-nums'] }}>
+                  {`${range >= 0 ? '+' : '−'}$${Math.abs(rangeUsd).toFixed(2)} (${range >= 0 ? '+' : '−'}${Math.abs(range).toFixed(1)}%) ${TF_PHRASE[tf]}`}
+                </T>
               )}
             </View>
             {points.length > 1 ? (
               <View>
-                <PriceChart
-                  points={points}
-                  up={(range ?? 0) >= 0}
-                  tfKey={tf}
-                  loading={chartBusy && !live}
-                  live={live}
-                  tick={liveTick}
-                />
+                <PriceChart points={points} tfKey={tf} loading={chartBusy && !live} live={live} tick={liveTick} />
                 {chartBusy && <ChartRefreshOverlay />}
               </View>
             ) : chartLoading ? (
@@ -264,39 +256,52 @@ export default function AssetScreen() {
             ) : chartError ? (
               <ErrorRow message="The chart isn't available right now." onRetry={() => cq.refetch()} />
             ) : (
-              <View style={{ height: 220, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ height: 180, alignItems: 'center', justifyContent: 'center' }}>
                 <T color={C.muted}>No chart data for this range.</T>
               </View>
             )}
             <TimeframeTabs options={TFS} value={tf} onChange={setTf} />
           </View>
 
-          {/* Otto speaking: a borderless bubble whose tail corner points at him */}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-            <Otter size={52} />
-            <View
-              style={{
-                flex: 1,
-                gap: 4,
-                backgroundColor: C.card,
-                borderRadius: 22,
-                borderBottomLeftRadius: 6,
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-              }}
-            >
-              <T v="label" color={C.muted}>
-                Otto&apos;s take
-              </T>
-              <T v="body">
-                {ottoTake({
-                  name: a.name.replace(' xStock', ''),
-                  pct: range,
-                  tf,
-                  hours: a.tradingHours,
-                })}
-              </T>
+          <PressFeedback
+            onPress={() => setOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            style={{ backgroundColor: C.surface, borderRadius: 24, padding: 16, flexDirection: 'row', gap: 12 }}
+          >
+            <Image
+              source={require('@/assets/brand/otto_head.svg')}
+              style={{ width: 44, height: 44 }}
+              accessible={false}
+            />
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                <T v="bodyB" style={{ fontSize: 16, flexShrink: 1 }}>
+                  What do you own?
+                </T>
+                <I icon={open ? ChevronUp : ChevronDown} size={16} color={C.muted} />
+              </View>
+              {a.explainer.slice(0, open ? undefined : 1).map((line) => (
+                <T key={line} color={C.muted} style={{ fontSize: 14 }}>
+                  {line}
+                </T>
+              ))}
             </View>
+          </PressFeedback>
+          <Attribution note="Live price and holders: GeckoTerminal. Stock price: Jupiter." />
+
+          <View style={{ borderRadius: 24, padding: 16, gap: 4, backgroundColor: C.surface }}>
+            <T v="label" color={C.muted}>
+              Otto&apos;s take
+            </T>
+            <T>
+              {ottoTake({
+                name: a.name.replace(' xStock', ''),
+                pct: range,
+                tf,
+                hours: a.tradingHours,
+              })}
+            </T>
           </View>
 
           <Section title="About this token">
@@ -307,29 +312,6 @@ export default function AssetScreen() {
             </View>
           </Section>
 
-          <Pressable
-            onPress={() => setOpen((v) => !v)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            style={{
-              backgroundColor: '#FFF4D6',
-              borderRadius: 20,
-              padding: 16,
-              gap: 8,
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <T v="h2">What do you actually own?</T>
-              <I icon={open ? ChevronUp : ChevronDown} />
-            </View>
-            {open &&
-              a.explainer.map((line) => (
-                <T key={line} v="caption">
-                  {line}
-                </T>
-              ))}
-          </Pressable>
-
           <Section title="Latest news">
             {nq.isLoading ? (
               <NewsListSkeleton rows={2} />
@@ -339,13 +321,12 @@ export default function AssetScreen() {
               <Group>
                 {news.slice(0, 4).map((n, i) => (
                   <Enter key={n.id} i={i}>
-                    <NewsRow item={n} />
+                    <NewsRow item={n} asset={a} />
                   </Enter>
                 ))}
               </Group>
             )}
           </Section>
-          <Attribution />
         </>
       )}
     </Screen>
@@ -358,24 +339,23 @@ type FactProps = { label: string; value: string; help: string; first?: boolean; 
 function Fact({ label, value, help, first, mark }: FactProps) {
   const [show, setShow] = useState(false)
   return (
-    <Pressable
+    <PressFeedback
       onPress={() => setShow((v) => !v)}
       accessibilityRole="button"
       accessibilityState={{ expanded: show }}
       accessibilityLabel={`${label}, ${value}. Tap for what this means`}
-      style={({ pressed }) => ({
+      style={{
         paddingVertical: 14,
         borderTopWidth: first ? 0 : 1,
         borderTopColor: C.border,
-        opacity: pressed ? 0.6 : 1,
         gap: 4,
-      })}
+      }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0 }}>
           {label}
         </T>
-        <I icon={Info} size={14} color={show ? C.text : '#9DB3C8'} />
+        <I icon={Info} size={14} color={show ? C.text : C.tertiary} />
         <View style={{ flex: 1 }} />
         {mark && <XStocksMark size={18} />}
         <T v="bodyB" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, textAlign: 'right' }}>
@@ -387,6 +367,6 @@ function Fact({ label, value, help, first, mark }: FactProps) {
           {help}
         </T>
       )}
-    </Pressable>
+    </PressFeedback>
   )
 }

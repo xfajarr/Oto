@@ -53,14 +53,14 @@ export function Card({
   )
 }
 
-export function SectionLabel({ children, color = '#8FA4BC' }: { children: string; color?: string }) {
-  return <Text style={{ fontFamily: F.black, fontSize: 13, lineHeight: 18, color }}>{children}</Text>
+export function SectionLabel({ children, color = C.tertiary }: { children: string; color?: string }) {
+  return <Text style={{ fontFamily: F.bold, fontSize: 13, lineHeight: 18, color }}>{children}</Text>
 }
 
 const ROLES = {
-  up: { fg: '#0E6B4E', tint: '#E9FBF4' },
-  down: { fg: '#B5400B', tint: '#FDEDE3' },
-  info: { fg: '#2A74B8', tint: '#E3EEF7' },
+  up: { fg: C.up, tint: C.upBg },
+  down: { fg: C.down, tint: C.downBg },
+  info: { fg: C.primary, tint: C.surface },
   reward: { fg: '#7A5300', tint: '#FFF4D6' },
   streak: { fg: '#C26A10', tint: '#FFEBD6' },
 } as const
@@ -89,7 +89,7 @@ export function Badge({
       }}
     >
       {Ic && <Ic size={14} color={r.fg} strokeWidth={2} />}
-      <Text style={{ fontFamily: F.black, fontSize: 12, lineHeight: 16, color: r.fg, letterSpacing: 0.6 }}>
+      <Text style={{ fontFamily: F.bold, fontSize: 12, lineHeight: 16, color: r.fg, letterSpacing: 0.6 }}>
         {label.toUpperCase()}
       </Text>
     </View>
@@ -98,7 +98,7 @@ export function Badge({
 
 export function ProgressBar({ value, color = C.primary }: { value: number; color?: string }) {
   return (
-    <View style={{ height: 12, borderRadius: 6, backgroundColor: '#E3EEF7', overflow: 'hidden' }}>
+    <View style={{ height: 12, borderRadius: 6, backgroundColor: C.surface, overflow: 'hidden' }}>
       <View
         style={{
           width: `${Math.max(0, Math.min(1, value)) * 100}%`,
@@ -111,58 +111,22 @@ export function ProgressBar({ value, color = C.primary }: { value: number; color
   )
 }
 
-/** Celebration stat: coloured border + filled label strip, big value with icon. */
 export function StatCard({
   label,
   value,
   icon: Ic,
   color,
-  dark = true,
 }: {
   label: string
   value: string
   icon: LucideIcon
   color: string
-  dark?: boolean
 }) {
   return (
-    <View
-      style={{
-        flex: 1,
-        borderRadius: 16,
-        borderWidth: 2,
-        borderColor: color,
-        overflow: 'hidden',
-        backgroundColor: dark ? C.darkSurface : C.card,
-      }}
-    >
-      <View style={{ backgroundColor: color, paddingVertical: 4, alignItems: 'center' }}>
-        <Text
-          numberOfLines={1}
-          style={{ fontFamily: F.black, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, color: '#0F1A2B' }}
-        >
-          {label.toUpperCase()}
-        </Text>
-      </View>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 4,
-          height: 56,
-          paddingHorizontal: 4,
-        }}
-      >
-        <Ic size={18} color={color} strokeWidth={2} />
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={{ fontFamily: F.head, fontSize: 22, color: dark ? '#FFFFFF' : C.text }}
-        >
-          {value}
-        </Text>
-      </View>
+    <View style={{ flex: 1, borderRadius: 24, padding: 12, gap: 4, backgroundColor: C.darkSurface }}>
+      <Ic size={16} color={color} strokeWidth={2} />
+      <Text style={{ fontFamily: F.bold, fontSize: 22, color: C.darkText }}>{value}</Text>
+      <Text style={{ fontFamily: F.body, fontSize: 13, color: C.darkMuted }}>{label}</Text>
     </View>
   )
 }

@@ -2,19 +2,20 @@ import { usePortfolio } from '@/lib/use-portfolio'
 import * as WebBrowser from 'expo-web-browser'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { type ReactNode, useEffect, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { ScrollView, useWindowDimensions, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
+import Animated, { FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
-import { Otter } from '@/components/Otter'
+import { PressFeedback } from '@/components/PressFeedback'
 import { BuyFailedMoment, BuySuccessMoment } from '@/components/moments'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { X } from 'lucide-react-native'
 import { QuoteBone } from '@/components/skeletons'
 import { AmountRuler, RollingAmount } from '@/components/AmountRuler'
 import { Sheet } from '@/components/Sheet'
-import { IconButton, Logo, PrimaryButton, T, usd } from '@/components/ui'
+import { Button } from '@/components/Button'
+import { Attribution, IconButton, Logo, PrimaryButton, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
 import { simulateBuy, useDemoBuy } from '@/lib/demo'
@@ -36,6 +37,7 @@ export default function Buy() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
   const qc = useQueryClient()
   const wallet = useSeekerWallet()
   const { data: a } = useAsset(id)
@@ -108,8 +110,8 @@ export default function Buy() {
     } catch (e) {
       const msg = String((e as Error)?.message ?? '')
       const text = /^You (have|need)/.test(msg) ? msg : friendlyError(e)
-      // A wallet cancel is the user's choice: keep them on the sheet. Anything else gets the failed screen.
-      if (/cancelled it/.test(text)) setError(text)
+      // A wallet cancel or a funds shortfall keeps the user on the sheet. Anything else gets the failed screen.
+      if (/cancelled it|^You (have|need)/.test(text)) setError(text)
       else setFailed(text)
     } finally {
       setBusy(false)
@@ -144,7 +146,7 @@ export default function Buy() {
     setCustom(false)
   }
   const details: [string, ReactNode][] = [
-    ['Pay with', usdc !== undefined ? `USDC · ${usd(usdc)} available` : 'USDC'],
+    ['You pay', `${usd(amount)} USDC`],
     [
       'You get',
       quoteError ? (
@@ -157,147 +159,230 @@ export default function Buy() {
         <QuoteBone />
       ),
     ],
+    ['Network fee', 'Paid in SOL'],
     ['Route', 'Jupiter'],
   ]
   const chip = (on: boolean) =>
     ({
-      height: 36,
-      borderRadius: 18,
+      minHeight: 48,
+      borderRadius: 24,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: on ? C.text : C.bg,
+      backgroundColor: on ? C.primary : C.surface,
     }) as const
 
   return (
     <Sheet>
       {(close) => (
         <Animated.View
-          layout={LinearTransition.duration(220)}
+          layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}
           style={{
             backgroundColor: C.card,
             borderTopLeftRadius: 32,
             borderTopRightRadius: 32,
-            paddingTop: 10,
-            paddingHorizontal: 20,
-            paddingBottom: Math.max(insets.bottom, 12) + 8,
-            gap: 16,
+            maxHeight: height - insets.top,
+            overflow: 'hidden',
           }}
         >
-          <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.border }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            {a && <Logo asset={a} size={40} />}
-            <T v="h2" style={{ flex: 1 }} numberOfLines={1}>
-              Buy {name}
-            </T>
-            {demo !== 'off' && (
-              <View
-                style={{
-                  backgroundColor: C.accent,
-                  borderRadius: 10,
-                  paddingHorizontal: 8,
-                  height: 24,
-                  justifyContent: 'center',
-                }}
-              >
-                <T v="captionB" color="#5C3F00">{`DEMO · ${demo}`}</T>
+          <ScrollView
+            bounces={false}
+            contentContainerStyle={{
+              paddingTop: 12,
+              paddingHorizontal: 24,
+              paddingBottom: Math.max(insets.bottom, 16),
+              gap: 16,
+            }}
+          >
+            <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              {a && <Logo asset={a} size={40} />}
+              <View style={{ flex: 1 }}>
+                <T v="h2" numberOfLines={1}>
+                  Buy {name}
+                </T>
+                {a && (
+                  <T v="caption" color={C.muted} style={{ fontVariant: ['tabular-nums'] }}>
+                    {a.symbol} · {usd(a.priceUsd)}
+                  </T>
+                )}
               </View>
-            )}
-            <IconButton icon={X} label="Close" bg={C.bg} border={false} onPress={close} />
-          </View>
-
-          {/* Amount: odometer digits; the ruler appears only for a custom amount */}
-          <View style={{ alignItems: 'center', gap: 6 }}>
-            {custom && (
-              <Animated.View entering={FadeInDown.duration(220)} style={{ alignSelf: 'stretch' }}>
-                <AmountRuler value={amount} onChange={setAmount} />
-              </Animated.View>
-            )}
-            <RollingAmount value={amount} />
-            {custom && (
-              <T v="caption" color={C.muted}>
-                Slide to pick an amount
-              </T>
-            )}
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {PRESETS.map((v) => {
-              const on = !custom && amount === v
-              return (
-                <Pressable
-                  key={v}
-                  onPress={() => pick(v)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${v} dollars`}
-                  accessibilityState={{ selected: on }}
-                  style={[chip(on), { flex: 1 }]}
+              {demo !== 'off' && (
+                <View
+                  style={{
+                    backgroundColor: C.softAccent,
+                    borderRadius: 10,
+                    paddingHorizontal: 8,
+                    height: 24,
+                    justifyContent: 'center',
+                  }}
                 >
-                  <T v="captionB" color={on ? '#FFFFFF' : C.text}>{`$${v}`}</T>
-                </Pressable>
-              )
-            })}
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync().catch(() => {})
-                setCustom(true)
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Other amount"
-              accessibilityState={{ selected: custom }}
-              style={[chip(custom), { flex: 1.3 }]}
-            >
-              <T v="captionB" color={custom ? '#FFFFFF' : C.text}>
-                Other
-              </T>
-            </Pressable>
-          </View>
+                  <T v="captionB" color={C.text}>{`DEMO · ${demo}`}</T>
+                </View>
+              )}
+              <IconButton icon={X} label="Close" bg={C.surface} border={false} onPress={close} />
+            </View>
 
-          {/* Receipt-style preview */}
-          <View style={{ backgroundColor: C.bg, borderRadius: 20, paddingHorizontal: 16 }}>
-            {details.map(([k, v], i) => (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                minHeight: 48,
+                backgroundColor: C.surface,
+                paddingLeft: 16,
+                paddingRight: 8,
+                borderRadius: 24,
+                gap: 8,
+              }}
+            >
+              <T color={C.muted}>Pay with</T>
+              <T v="caption" color={C.muted} style={{ flex: 1, textAlign: 'right' }}>
+                {usdc === undefined ? '' : `${usd(usdc)} available`}
+              </T>
               <View
-                key={k}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  minHeight: 46,
-                  borderTopWidth: i ? 1 : 0,
-                  borderTopColor: C.border,
+                  backgroundColor: C.card,
+                  borderRadius: 18,
+                  padding: 6,
+                  paddingRight: 12,
+                  gap: 8,
                 }}
               >
-                <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0, marginRight: 12 }}>
-                  {k}
-                </T>
-                {typeof v === 'string' ? (
-                  <T v="bodyB" numberOfLines={1} style={{ flexShrink: 1 }}>
-                    {v}
+                <View
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: C.softAccent,
+                  }}
+                >
+                  <T v="captionB" color={C.primary}>
+                    $
                   </T>
-                ) : (
-                  v
+                </View>
+                <T v="bodyB">USDC</T>
+              </View>
+            </View>
+
+            {/* Amount: odometer digits; the ruler appears only for a custom amount */}
+            <View style={{ alignItems: 'center', gap: 6 }}>
+              {custom && (
+                <Animated.View
+                  entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}
+                  style={{ alignSelf: 'stretch' }}
+                >
+                  <AmountRuler value={amount} onChange={setAmount} />
+                </Animated.View>
+              )}
+              <RollingAmount value={amount} />
+              {custom && (
+                <T v="caption" color={C.muted}>
+                  Slide to pick an amount
+                </T>
+              )}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {PRESETS.map((v) => {
+                const on = !custom && amount === v
+                return (
+                  <PressFeedback
+                    key={v}
+                    onPress={() => pick(v)}
+                    haptic={false}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${v} dollars`}
+                    accessibilityState={{ selected: on }}
+                    style={[chip(on), { flex: 1 }]}
+                  >
+                    <T v="captionB" color={on ? '#FFFFFF' : C.text}>{`$${v}`}</T>
+                  </PressFeedback>
+                )
+              })}
+              <PressFeedback
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {})
+                  setCustom(true)
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Other amount"
+                haptic={false}
+                accessibilityState={{ selected: custom }}
+                style={[chip(custom), { flex: 2.1, paddingHorizontal: 4 }]}
+              >
+                <T v="captionB" color={custom ? '#FFFFFF' : C.text}>
+                  Other amount
+                </T>
+              </PressFeedback>
+            </View>
+
+            {/* Receipt-style preview */}
+            <View
+              style={{
+                backgroundColor: C.card,
+                borderWidth: 1,
+                borderColor: C.border,
+                borderRadius: 24,
+                paddingHorizontal: 16,
+                paddingVertical: 4,
+              }}
+            >
+              {details.map(([k, v], i) => (
+                <View
+                  key={k}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    minHeight: 44,
+                    borderTopWidth: i ? 1 : 0,
+                    borderTopColor: C.border,
+                  }}
+                >
+                  <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0, marginRight: 12 }}>
+                    {k}
+                  </T>
+                  {typeof v === 'string' ? (
+                    <T v="bodyB" numberOfLines={1} style={{ flexShrink: 1 }}>
+                      {v}
+                    </T>
+                  ) : (
+                    v
+                  )}
+                </View>
+              ))}
+            </View>
+
+            <T v="caption" color={C.muted}>
+              You need a little SOL (about $1) in your wallet to pay the network fee.
+            </T>
+            {!!quoteError && (
+              <T v="caption" color={C.down}>
+                {quoteError}
+              </T>
+            )}
+            {!!error && (
+              <View style={{ backgroundColor: C.downBg, borderRadius: 16, padding: 12, gap: 8 }}>
+                <T v="caption" color={C.down}>
+                  {error}
+                </T>
+                {/^You (have|need)/.test(error) && (
+                  <Button label="Add funds" variant="secondary" small onPress={() => router.push('/receive')} />
                 )}
               </View>
-            ))}
-          </View>
-
-          {!!error && (
-            <View style={{ backgroundColor: C.downBg, borderRadius: 16, padding: 12 }}>
-              <T v="caption" color={C.down}>
-                {error}
-              </T>
-            </View>
-          )}
-          <PrimaryButton
-            label={busy ? 'Waiting for your wallet…' : wallet.account ? 'Approve in wallet' : 'Connect wallet and buy'}
-            disabled={busy || !quote}
-            onPress={confirm}
-          />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: -4 }}>
-            <Otter size={22} />
-            <T v="caption" color={C.muted}>
-              Otto never tells you to buy. The call is yours.
-            </T>
-          </View>
+            )}
+            <PrimaryButton
+              label={
+                busy ? 'Waiting for your wallet…' : wallet.account ? 'Approve in wallet' : 'Connect wallet and buy'
+              }
+              disabled={busy || !quote}
+              onPress={confirm}
+            />
+            {a && <Attribution />}
+          </ScrollView>
         </Animated.View>
       )}
     </Sheet>

@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { C } from '@/constants/theme'
 
 type Clock = { progress: SharedValue<number> | null; dark: boolean }
 const ClockCtx = createContext<Clock>({ progress: null, dark: false })
@@ -59,7 +60,7 @@ export function Bone({
           width: w,
           height: h,
           borderRadius: r,
-          backgroundColor: base ?? (dark ? '#22324A' : '#E3EEF7'),
+          backgroundColor: base ?? (dark ? C.darkSurface : C.surface),
           overflow: 'hidden',
         },
         style,

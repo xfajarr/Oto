@@ -4,7 +4,7 @@
 
 **Calm news and simple buying for tokenized stocks on Solana.**
 
-Own a slice of Nvidia, Apple or gold from $5. Otto the otter reads you the news every morning,
+Own a slice of Nvidia, Apple or gold from $5. Otto the otter reads you the news,
 and you can call him to ask what happened. No charts to stare at all day, no buy or sell signals.
 
 Built for the **Solana Seeker** · Data by **CoinGecko** · Swaps by **Jupiter**
@@ -14,13 +14,18 @@ Built for the **Solana Seeker** · Data by **CoinGecko** · Swaps by **Jupiter**
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/readme/01-onboarding.jpg" width="180" alt="Onboarding" />
-  <img src="docs/screenshots/readme/02-home.jpg" width="180" alt="Home" />
-  <img src="docs/screenshots/readme/04-asset.jpg" width="180" alt="Asset detail with live price" />
-  <img src="docs/screenshots/readme/09-call.jpg" width="180" alt="Call Otto" />
+  <img src="docs/screenshots/readme/home.png" width="180" alt="Home" />
+  <img src="docs/screenshots/readme/asset.png" width="180" alt="Asset detail with live price" />
+  <img src="docs/screenshots/readme/radio.png" width="180" alt="Morning Radio" />
+  <img src="docs/screenshots/readme/call.png" width="180" alt="Call Otto" />
 </p>
 
 ---
+
+## Download
+
+Get the latest APK from [Releases](https://github.com/xfajarr/Oto/releases/latest/download/oto.apk) (Android 8+, arm64
+and armv7).
 
 ## Why
 
@@ -40,26 +45,15 @@ to buy or sell.
 
 | | |
 |---|---|
-| **107 tokenized assets** | Every Solana xStock CoinGecko tracks (stocks, ETFs, gold, silver, T-bills) plus Ondo USDY, with search and filters. |
-| **Morning Radio** | A one-minute spoken brief: breaking moves, the top 3 headlines, each of your assets, and the weekend tape. Read by Otto in an AI voice you pick. |
+| **Tokenized assets** | Every Solana xStock CoinGecko tracks (stocks, ETFs, gold, silver, T-bills) plus Ondo USDY, with search and filters. |
+| **Morning Radio** | A one-minute spoken brief: breaking moves, the top 3 headlines, each of your assets, and on weekends what moved onchain while Wall Street was closed. Read by Otto in an AI voice you pick. |
 | **Call Otto** | A hands-free voice call. Ask "what happened with Nvidia?" and Otto answers from today's prices and news, in two short sentences. |
 | **TL;DR + Breaking** | An AI summary of the last 24 hours, checked against the source headlines, plus rule-based breaking alerts (3% in 1h or 7% in 24h). |
-| **Weekend Tape** | What moved onchain while Wall Street was closed, from Friday's market close. |
 | **Plain-English asset pages** | Price with a live badge, chart from 1D to all time, "Otto's take", tap-to-explain facts, the real stock price and whether the US market is open. |
 | **Buy from $5** | USDC to xStock through Jupiter, signed in your Seeker wallet. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
 | **Portfolio** | Balance and holdings read from your wallet, valued with live prices. |
 
 > Oto shares news and data. It is not financial advice and never suggests buying, selling or holding.
-
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/readme/03-discover.jpg" width="160" alt="Discover" />
-  <img src="docs/screenshots/readme/05-buy-ruler.jpg" width="160" alt="Buy with amount ruler" />
-  <img src="docs/screenshots/readme/06-buy-success.jpg" width="160" alt="Buy success" />
-  <img src="docs/screenshots/readme/07-buy-failed.jpg" width="160" alt="Buy failed" />
-  <img src="docs/screenshots/readme/08-radio.jpg" width="160" alt="Morning Radio" />
-</p>
 
 ## How CoinGecko API is used
 
@@ -74,7 +68,7 @@ the Oto backend with the CoinGecko Pro key, are cached, and are shown with CoinG
 | `GET /simple/price` | One price snapshot for all assets, with `last_updated_at` (20s cache) |
 | `GET /coins/{id}/market_chart` | Charts for 1D, 1W, 1M, 3M, 1Y and all time |
 | `GET /onchain/simple/networks/solana/token_price/{mints}` | Live onchain price on the asset page (10s), with pool reserves |
-| `GET /onchain/networks/solana/tokens/{mint}/pools` + `/pools/{pool}/ohlcv/{tf}` | Weekend Tape candles and a chart fallback |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` + `/pools/{pool}/ohlcv/{tf}` | Weekend brief candles and a chart fallback |
 | `GET /onchain/networks/solana/tokens/{mint}/info` | "People holding" (holder count) |
 | `GET /news` | Headlines per asset and for the market; they feed the TL;DR, Morning Radio and Call answers |
 
@@ -92,9 +86,9 @@ the Oto backend with the CoinGecko Pro key, are cached, and are shown with CoinG
 
 - **Built for the Seeker.** The app started from the Solana Mobile Expo kit and targets Android and the Solana dApp
   Store.
-- **Seeker Connect (Mobile Wallet Adapter).** Users connect their Seeker wallet from onboarding. Buys are signed
+- **Seeker Connect.** Users connect their Seeker wallet from onboarding. Buys are signed
   in the wallet: Jupiter builds the swap, and the app hands the serialized transaction to
-  `signAndSendTransactions`. Keys never leave the wallet.
+  `signAndSendTransactions`. You can also sign a free message from the You tab to verify the wallet. Keys never leave the wallet.
 - **Mobile-first features.** Voice brief and voice calls with the microphone, haptics throughout, a QR code to add
   funds, and deep links.
 
@@ -198,7 +192,7 @@ Without an LLM key, the TL;DR falls back to rule-based headlines and Call uses W
 ```bash
 cd app
 pnpm install
-echo "EXPO_PUBLIC_API_URL=http://localhost:8799" > .env.local
+cp .env.example .env.local   # set EXPO_PUBLIC_API_URL=http://localhost:8799
 pnpm exec expo run:android        # first time: builds the dev client
 # afterwards: pnpm exec expo start --dev-client
 adb reverse tcp:8081 tcp:8081 && adb reverse tcp:8799 tcp:8799
@@ -215,6 +209,18 @@ for k in COINGECKO_API_KEY SOLANA_RPC_URL JUPITER_API_KEY LLM_BASE_URL LLM_API_K
 done
 pnpm exec wrangler deploy
 ```
+
+### 4. Release an APK
+
+From a clean checkout, with the deployed worker URL in `app/.env.production` (`EXPO_PUBLIC_API_URL=https://…`) and the
+upload key named by the `OTO_UPLOAD_*` properties in `~/.gradle/gradle.properties`:
+
+```bash
+scripts/release-apk.sh v1.0.0   # the tag must match "version" in app/app.json
+```
+
+It builds the signed APK (arm64 and armv7), refuses a debug-signed one, and attaches it to a new GitHub release as
+`oto.apk`. Keep it a full release: `releases/latest` skips pre-releases, so the Download link would break.
 
 ### Tests
 

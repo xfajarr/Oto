@@ -8,7 +8,7 @@ import { Enter, I, T } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import type { Breaking, DigestResponse } from '@/lib/api'
 
-const DANGER = '#E5534B'
+const DANGER = C.down
 const open = (url: string) => WebBrowser.openBrowserAsync(url)
 /** News ids are the story URL; fall back to nothing if not. */
 const urlOf = (id: string) => (id.startsWith('http') ? id : null)
@@ -84,12 +84,12 @@ export function DigestCard({ digest }: { digest: DigestResponse }) {
                   width: 24,
                   height: 24,
                   borderRadius: 8,
-                  backgroundColor: '#E3EEF7',
+                  backgroundColor: C.surface,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <T v="captionB" color="#2A74B8">
+                <T v="captionB" color={C.primary}>
                   {String(i + 1)}
                 </T>
               </View>

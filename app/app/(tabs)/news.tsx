@@ -1,108 +1,31 @@
-import * as WebBrowser from 'expo-web-browser'
+import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
-import { Headphones, TrendingDown, TrendingUp } from 'lucide-react-native'
+import * as WebBrowser from 'expo-web-browser'
+import { Newspaper, Play } from 'lucide-react-native'
 import { Fragment, useMemo, useState } from 'react'
-import { FlatList, Pressable, useWindowDimensions, View } from 'react-native'
+import { View } from 'react-native'
 import { TAB_SPACE } from '@/components/FloatingTabBar'
 import { NewsRow } from '@/components/NewsRow'
+import { PressFeedback } from '@/components/PressFeedback'
 import { Bone, Shimmer } from '@/components/Skeleton'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { NewsListSkeleton } from '@/components/skeletons'
-import { Attribution, Chip, Enter, ErrorRow, I, Label, Screen, T } from '@/components/ui'
-import { C, F } from '@/constants/theme'
+import { Attribution, Change, Enter, ErrorRow, I, Label, Logo, Screen, Segmented, T } from '@/components/ui'
+import { C } from '@/constants/theme'
 import { type Breaking, heldIds, useAssets, useDigest, useNews, useRefresh } from '@/lib/api'
 import { type Bucket, bucketOf } from '@/lib/time'
 import { usePortfolio } from '@/lib/use-portfolio'
 
-const RED = '#E5534B'
-const urlOf = (id: string) => (id.startsWith('http') ? id : null)
-
-type Story =
-  | { kind: 'breaking'; key: string; item: Breaking }
-  | { kind: 'tldr'; key: string; n: number; text: string; url: string | null }
-
-/** One big swipeable card: a breaking move (red) or a TL;DR line (sky). */
-function StoryCard({ s, width, ai }: { s: Story; width: number; ai: boolean }) {
-  const router = useRouter()
-  const breaking = s.kind === 'breaking'
-  const onPress = () =>
-    breaking ? router.push(`/asset/${s.item.assetId}`) : s.url && WebBrowser.openBrowserAsync(s.url)
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole={breaking ? 'button' : 'link'}
-      style={({ pressed }) => ({
-        width,
-        minHeight: 172,
-        borderRadius: 28,
-        padding: 20,
-        gap: 12,
-        justifyContent: 'space-between',
-        backgroundColor: breaking ? '#FDEDE3' : C.card,
-        borderBottomWidth: 4,
-        borderColor: breaking ? 'rgba(229,83,75,0.35)' : C.border,
-        opacity: pressed ? 0.85 : 1,
-      })}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {breaking ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 4,
-              borderRadius: 12,
-              paddingHorizontal: 10,
-              height: 24,
-              backgroundColor: RED,
-            }}
-          >
-            <I icon={s.item.changePct >= 0 ? TrendingUp : TrendingDown} size={14} color="#FFFFFF" />
-            <T v="label" color="#FFFFFF">
-              Breaking
-            </T>
-          </View>
-        ) : (
-          <View
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 10,
-              backgroundColor: C.chip,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <T v="captionB" color="#2A74B8">
-              {String(s.n)}
-            </T>
-          </View>
-        )}
-        <T v="captionB" color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
-          {breaking ? `${s.item.symbol} · last ${s.item.windowHours}h` : 'Top story'}
-        </T>
-      </View>
-      <T style={{ fontFamily: F.head, fontSize: 20, lineHeight: 26, color: C.text }} numberOfLines={4}>
-        {breaking
-          ? `${s.item.symbol} is ${s.item.changePct >= 0 ? 'up' : 'down'} ${Math.abs(s.item.changePct).toFixed(1)}%`
-          : s.text}
-      </T>
-      <T v="caption" color={C.muted} numberOfLines={2}>
-        {breaking
-          ? (s.item.headline?.title ?? 'Tap to see the chart')
-          : ai
-            ? 'Summarized by AI from today’s headlines'
-            : 'From today’s headlines'}
-      </T>
-    </Pressable>
-  )
-}
-
 const BUCKETS: Bucket[] = ['Last hour', 'Today', 'Earlier']
+const FEEDS = [
+  { key: 'mine', label: 'For you' },
+  { key: 'all', label: 'All markets' },
+] as const
+
+type Story = { key: string; text: string; url?: string; breaking?: Breaking }
 
 export default function News() {
   const router = useRouter()
-  const { width } = useWindowDimensions()
   const wallet = useSeekerWallet()
   const { data: portfolio } = usePortfolio(wallet.account?.address)
   const { data: assets = [] } = useAssets()
@@ -118,21 +41,22 @@ export default function News() {
     const d = dq.data
     if (!d) return []
     return [
-      ...d.breaking.map((b) => ({ kind: 'breaking' as const, key: 'b-' + b.assetId, item: b })),
+      ...d.breaking.map((b) => ({
+        key: 'b-' + b.assetId,
+        text: `${b.symbol} is ${b.changePct >= 0 ? 'up' : 'down'} ${Math.abs(b.changePct).toFixed(1)}%`,
+        breaking: b,
+      })),
       ...d.bullets.slice(0, 3).map((b, i) => ({
-        kind: 'tldr' as const,
         key: 't-' + i,
-        n: i + 1,
         text: b.text,
-        url: b.newsIds.map(urlOf).find(Boolean) ?? null,
+        url: b.newsIds.find((id) => id.startsWith('http')),
       })),
     ]
   }, [dq.data])
 
-  // Grouped by age relative to the fetch time (keeps render pure).
   const groups = useMemo(() => {
     const g = new Map<Bucket, typeof items>()
-    const seen = new Set<string>() // keys must be unique even if the feed repeats a story
+    const seen = new Set<string>()
     for (const n of items) {
       if (seen.has(n.id)) continue
       seen.add(n.id)
@@ -142,68 +66,181 @@ export default function News() {
     return BUCKETS.filter((b) => g.get(b)?.length).map((b) => [b, g.get(b)!] as const)
   }, [items, dataUpdatedAt])
 
-  const cardW = width - 40 - 36 // peek the next card so it reads as swipeable
+  const openStory = (s: Story): (() => void) | undefined => {
+    const assetId = s.breaking?.assetId
+    if (assetId) return () => router.push(`/asset/${assetId}`)
+    const url = s.url
+    if (url)
+      return () => {
+        void WebBrowser.openBrowserAsync(url)
+      }
+  }
+  const [lead, ...more] = stories
+  const leadAction = lead && openStory(lead)
+  const leadCopy = lead ? (
+    <>
+      <T v="captionB" color={C.darkMuted}>
+        Top story
+      </T>
+      <T v="h2" color={C.darkText} style={{ fontSize: 21, lineHeight: 28, marginTop: 8 }}>
+        {lead.text}
+      </T>
+      {lead.breaking && (
+        <T color={C.darkMuted} style={{ fontSize: 14, marginTop: 8 }}>
+          {lead.breaking.headline?.title ?? 'Tap to see the chart'}
+        </T>
+      )}
+    </>
+  ) : (
+    <T v="h2" color={C.darkText}>
+      Morning Radio
+    </T>
+  )
 
   return (
-    <Screen bottomSpace={TAB_SPACE} onRefresh={refresh.onRefresh} refreshing={refresh.refreshing}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <T v="h1">News</T>
-        <Pressable
-          onPress={() => router.push('/radio')}
-          accessibilityRole="button"
-          accessibilityLabel="Play today's Morning Radio"
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            height: 36,
-            paddingHorizontal: 14,
-            borderRadius: 18,
-            backgroundColor: pressed ? C.primary : C.chip,
-          })}
-        >
-          <I icon={Headphones} size={16} color={C.onPrimary} />
-          <T v="captionB" color={C.onPrimary}>
-            Radio · 1 min
-          </T>
-        </Pressable>
+    <Screen
+      bottomSpace={TAB_SPACE}
+      onRefresh={refresh.onRefresh}
+      refreshing={refresh.refreshing}
+      contentContainerStyle={{ paddingTop: 0, gap: 16 }}
+    >
+      <View style={{ height: 44, justifyContent: 'center' }}>
+        <T v="h1" style={{ fontSize: 28 }}>
+          News
+        </T>
       </View>
-
-      {/* Top stories: breaking moves first, then the TL;DR, as big swipeable cards */}
-      <View style={{ gap: 10 }}>
-        <Label>Top stories from the last 24 hours</Label>
-        {dq.isLoading ? (
-          <Shimmer>
-            <Bone w={cardW} h={172} r={28} />
-          </Shimmer>
-        ) : stories.length > 0 ? (
-          <FlatList
-            horizontal
-            data={stories}
-            keyExtractor={(s) => s.key}
-            renderItem={({ item }) => <StoryCard s={item} width={cardW} ai={dq.data?.source === 'llm'} />}
-            ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={cardW + 12}
-            decelerationRate="fast"
-            style={{ marginHorizontal: -20 }}
-            contentContainerStyle={{ paddingHorizontal: 20 }}
-          />
-        ) : (
-          <T color={C.muted}>No big stories in the last 24 hours.</T>
-        )}
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="For you" on={tab === 'mine'} onPress={() => setTab('mine')} />
-        <Chip label="All markets" on={tab === 'all'} onPress={() => setTab('all')} />
-      </View>
+      <Segmented options={FEEDS} value={tab} onChange={setTab} />
       {tab === 'mine' && held.length === 0 && (
         <T v="caption" color={C.muted}>
           News about what you own shows up here once you buy something. Here is the wider market meanwhile.
         </T>
       )}
 
+      <View style={{ borderRadius: 32, padding: 24, backgroundColor: C.primary, overflow: 'hidden' }}>
+        <Image
+          source={require('@/assets/brand/otto_listen.svg')}
+          contentFit="contain"
+          accessible={false}
+          style={{ width: 104, height: 104, position: 'absolute', right: -6, top: 14 }}
+        />
+        {dq.isLoading ? (
+          <Shimmer dark>
+            <View style={{ gap: 8, paddingRight: 84 }}>
+              <Bone w={60} h={16} r={8} />
+              <Bone w="100%" h={24} r={8} />
+              <Bone w="76%" h={24} r={8} />
+            </View>
+          </Shimmer>
+        ) : leadAction ? (
+          <PressFeedback
+            onPress={leadAction}
+            accessibilityRole={lead.breaking ? 'button' : 'link'}
+            style={{ minHeight: 44, paddingRight: 76 }}
+          >
+            {leadCopy}
+          </PressFeedback>
+        ) : (
+          <View style={{ paddingRight: 76 }}>{leadCopy}</View>
+        )}
+        <PressFeedback
+          onPress={() => router.push('/radio')}
+          accessibilityRole="button"
+          accessibilityLabel="Play today's Morning Radio"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            minHeight: 48,
+            marginTop: 16,
+            paddingLeft: 6,
+            paddingRight: 20,
+            borderRadius: 24,
+            alignSelf: 'flex-start',
+            backgroundColor: C.card,
+          }}
+        >
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: C.accent,
+            }}
+          >
+            <I icon={Play} size={16} color={C.onPrimary} fill={C.onPrimary} />
+          </View>
+          <T v="bodyB" style={{ fontSize: 16 }}>
+            Play today’s radio
+          </T>
+        </PressFeedback>
+      </View>
+
+      <View style={{ gap: 4, marginTop: 8 }}>
+        <T v="bodyB" style={{ fontSize: 16 }}>
+          Top stories from the last 24 hours
+        </T>
+        {!!lead && (
+          <T v="caption" color={C.muted}>
+            {dq.data?.source === 'llm' ? 'Summarized by AI from today’s headlines' : 'From today’s headlines'}
+          </T>
+        )}
+        {!dq.isLoading && !lead && <T color={C.muted}>No big stories in the last 24 hours.</T>}
+        {more.map((s, i) => {
+          const action = openStory(s)
+          const item = s.url && items.find((n) => n.id === s.url || n.url === s.url)
+          const assetId = s.breaking?.assetId ?? (item ? item.assetId : null)
+          const asset = assets.find((a) => a.id === assetId)
+          const content = (
+            <View style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              {asset ? (
+                <Logo asset={asset} />
+              ) : (
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: C.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <I icon={Newspaper} color={C.muted} />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <T v="bodyB" numberOfLines={2}>
+                  {s.breaking?.headline?.title ?? s.text}
+                </T>
+                {s.breaking && (
+                  <View style={{ flexDirection: 'row', gap: 4 }}>
+                    <T v="caption" color={C.muted}>
+                      {s.breaking.symbol} ·
+                    </T>
+                    <Change pct={s.breaking.changePct} />
+                    <T v="caption" color={C.muted}>{`· last ${s.breaking.windowHours}h`}</T>
+                  </View>
+                )}
+              </View>
+            </View>
+          )
+          return (
+            <Enter key={s.key} i={i}>
+              {action ? (
+                <PressFeedback onPress={action} accessibilityRole={s.breaking ? 'button' : 'link'}>
+                  {content}
+                </PressFeedback>
+              ) : (
+                content
+              )}
+            </Enter>
+          )
+        })}
+      </View>
+
+      <Attribution caption="News by" />
       {isLoading && <NewsListSkeleton />}
       {isError && <ErrorRow message="We couldn't load the news." onRetry={() => nq.refetch()} />}
       {groups.map(([bucket, list]) => (
@@ -219,7 +256,6 @@ export default function News() {
           ))}
         </View>
       ))}
-      <Attribution />
     </Screen>
   )
 }

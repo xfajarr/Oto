@@ -1,11 +1,19 @@
 import { useRouter } from 'expo-router'
 import { useCallback, useEffect, type ReactNode } from 'react'
-import { BackHandler, Pressable, useWindowDimensions, View } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { BackHandler, useWindowDimensions, View } from 'react-native'
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
+import { PressFeedback } from '@/components/PressFeedback'
 
-const IN = { duration: 360, easing: Easing.bezier(0.22, 1, 0.36, 1) } // ease-out-quint: fast start, long soft landing
-const OUT = { duration: 220, easing: Easing.in(Easing.cubic) }
+const IN = { stiffness: 280, damping: 28, overshootClamping: true, reduceMotion: ReduceMotion.System }
+const OUT = { duration: 220, easing: Easing.in(Easing.cubic), reduceMotion: ReduceMotion.System }
 
 /**
  * Bottom sheet for transparent-modal routes (use with animation: 'none').
@@ -17,11 +25,12 @@ export function Sheet({ children }: { children: (close: () => void) => ReactNode
   const p = useSharedValue(0)
 
   useEffect(() => {
-    p.set(withTiming(1, IN))
+    p.set(withSpring(1, IN))
   }, [p])
 
   const close = useCallback(() => {
-    p.set(withTiming(0, OUT, (done) => done && scheduleOnRN(router.back)))
+    const leave = () => (router.canGoBack() ? router.back() : router.replace('/'))
+    p.set(withTiming(0, OUT, (done) => done && scheduleOnRN(leave)))
   }, [p, router])
 
   useEffect(() => {
@@ -37,10 +46,14 @@ export function Sheet({ children }: { children: (close: () => void) => ReactNode
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Animated.View
-        style={[{ position: 'absolute', inset: 0, backgroundColor: 'rgba(15,26,43,0.45)' }, backdrop]}
-      />
-      <Pressable style={{ flex: 1 }} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
+      <PressFeedback
+        style={{ position: 'absolute', inset: 0 }}
+        onPress={close}
+        accessibilityRole="button"
+        accessibilityLabel="Close sheet"
+      >
+        <Animated.View style={[{ flex: 1, backgroundColor: '#13233D7A' }, backdrop]} />
+      </PressFeedback>
       <Animated.View style={sheet}>{children(close)}</Animated.View>
     </View>
   )

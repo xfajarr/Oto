@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calmDays, ActivityItem } from './activity'
-import { api, Asset, ChartResponse } from './api'
+import { api, Asset, AssetDetail, ChartResponse } from './api'
 import { ago, bucketOf } from './time'
 import { resolveVoiceId } from './voices-resolve'
 import { chunkText, rankVoices } from './voice-rank'
@@ -13,6 +13,12 @@ describe('api fixtures fallback', () => {
     delete process.env.EXPO_PUBLIC_API_URL
     const { assets } = await api<{ assets: Asset[] }>('/v1/assets')
     expect(assets.map((a) => a.id)).toContain('nvidia-xstock')
+    for (const id of ['nvidia-xstock', 'gold-xstock', 'sp500-xstock']) {
+      const logoUrl = assets.find((a) => a.id === id)?.logoUrl
+      expect(logoUrl).toMatch(/^https:\/\/coin-images\.coingecko\.com\//)
+      const { asset } = await api<{ asset: AssetDetail }>(`/v1/assets/${id}`)
+      expect(asset.logoUrl).toBe(logoUrl)
+    }
     const news = await api<{ items: { assetId: string | null }[] }>('/v1/news?ids=gold-xstock')
     expect(news.items.every((n) => n.assetId === 'gold-xstock')).toBe(true)
     const brief = await api<{ segments: unknown[] }>('/v1/brief')

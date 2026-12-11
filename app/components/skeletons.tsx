@@ -5,12 +5,12 @@ import { C } from '@/constants/theme'
 
 // Every layout below mirrors the real one (heights/paddings from docs/DESIGN.md) so nothing jumps.
 
-const AssetRowBones = () => (
-  <View style={{ height: 72, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-    <Bone w={48} h={48} r={24} />
+const AssetRowBones = ({ compact = false }: { compact?: boolean }) => (
+  <View style={{ height: compact ? 64 : 72, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Bone w={compact ? 40 : 48} h={compact ? 40 : 48} r={compact ? 20 : 24} />
     <View style={{ flex: 1, gap: 6 }}>
-      <Bone w={110} h={16} r={6} />
-      <Bone w={150} h={12} r={6} />
+      <Bone w={compact ? '60%' : 110} h={16} r={6} />
+      <Bone w={compact ? '35%' : 150} h={12} r={6} />
     </View>
     <View style={{ alignItems: 'flex-end', gap: 6 }}>
       <Bone w={64} h={16} r={6} />
@@ -182,24 +182,34 @@ export function TranscriptSkeleton() {
   )
 }
 
-/** Home: balance card + three asset rows. */
+/** Home balance, action pills and holdings. */
 export function HomeSkeleton() {
   return (
     <Shimmer>
-      <View style={{ gap: 24 }}>
-        <View style={{ backgroundColor: C.darkBg, borderRadius: 28, padding: 6 }}>
-          <View style={{ backgroundColor: '#9CCBF2', borderRadius: 22, padding: 20, gap: 12 }}>
-            <Bone w={120} h={32} r={16} base="#B9DAF6" />
-            <Bone w={200} h={52} r={12} base="#B9DAF6" />
-            <Bone w={110} h={32} r={16} base="#B9DAF6" />
-          </View>
-          <View style={{ height: 52 }} />
+      <Shimmer dark>
+        <View
+          style={{
+            height: 232,
+            backgroundColor: C.primary,
+            borderRadius: 32,
+            alignItems: 'center',
+            paddingTop: 40,
+            gap: 12,
+          }}
+        >
+          <Bone w={72} h={16} r={8} />
+          <Bone w={152} h={44} r={12} />
+          <Bone w={80} h={16} r={8} />
         </View>
-        <View>
-          {[0, 1, 2].map((i) => (
-            <AssetRowBones key={i} />
-          ))}
-        </View>
+      </Shimmer>
+      <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
+        <Bone h={48} r={24} style={{ flex: 1 }} />
+        <Bone h={48} r={24} style={{ flex: 1 }} />
+      </View>
+      <View style={{ marginTop: 24 }}>
+        {[0, 1, 2].map((i) => (
+          <AssetRowBones key={i} compact />
+        ))}
       </View>
     </Shimmer>
   )

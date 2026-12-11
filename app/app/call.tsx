@@ -6,19 +6,28 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio'
-import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import * as Speech from 'expo-speech'
-import { Mic, MicOff, MessageSquareText, PhoneOff } from 'lucide-react-native'
+import { StatusBar } from 'expo-status-bar'
+import { Mic, MicOff, MessageSquareText, PhoneOff, X } from 'lucide-react-native'
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
-import Animated, { FadeInUp, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { ScrollView, useWindowDimensions, View } from 'react-native'
+import Animated, {
+  cancelAnimation,
+  FadeInUp,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
-import { Otter } from '@/components/Otter'
+import { ListeningOtto } from '@/components/ListeningOtto'
+import { PressFeedback } from '@/components/PressFeedback'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { T } from '@/components/ui'
-import { C, F } from '@/constants/theme'
+import { Attribution, IconButton, T } from '@/components/ui'
+import { C } from '@/constants/theme'
 import { callTurn, heldIds, type CallTurn } from '@/lib/api'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
@@ -33,14 +42,16 @@ const SPEECH_DB = -45 // metering above this counts as speech
 const MIN_SPEECH_MS = 300 // must talk this long before silence can end the turn
 const SILENCE_MS = 1100 // continuous silence that ends the turn
 const NO_SPEECH_MS = 12_000 // give up listening if nothing is said
-const ORB = 150
-const BTN = 64
 
 type Vad = { start: number; firstVoice: number; lastVoice: number }
 
 export default function Call() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const { width, height } = useWindowDimensions()
+  const compact = height - insets.top - insets.bottom < 700
+  const orbSize = Math.min(260, width - 48, compact ? 196 : 260)
+  const reduced = useReducedMotion()
   const wallet = useSeekerWallet()
   const { data: portfolio } = usePortfolio(wallet.account?.address)
   const ids = heldIds(portfolio)
@@ -271,10 +282,7 @@ export default function Call() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const tap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
-
   const onOrb = () => {
-    tap()
     const s = st.current
     if (s.phase === 'listening') finishListening(!!s.vad.firstVoice)
     else if (s.phase === 'speaking') {
@@ -289,7 +297,6 @@ export default function Call() {
   }
 
   const onMute = () => {
-    tap()
     const s = st.current
     const next = !s.muted
     s.muted = next
@@ -308,23 +315,21 @@ export default function Call() {
     router.back()
   }
 
-  // Glow follows the mic level while listening; steady bright while Otto talks; dim when idle or muted.
-  const glow = useSharedValue(0.35)
   const level = Math.max(0, Math.min(1, ((recState.metering ?? -160) + 60) / 45))
-  const glowTarget =
-    muted && phase === 'idle'
-      ? 0.2
-      : phase === 'listening'
-        ? 0.4 + 0.6 * level
-        : phase === 'speaking'
-          ? 1
-          : phase === 'thinking'
-            ? 0.6
-            : 0.35
+  const ring = useSharedValue(0)
+  const ringTarget = phase === 'listening' ? 0.25 + level * 0.5 : 0
   useEffect(() => {
-    glow.set(withTiming(glowTarget, { duration: phase === 'listening' ? 120 : 300 }))
-  }, [glow, glowTarget, phase])
-  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.get() }))
+    if (phase === 'speaking' && !reduced) {
+      ring.set(0)
+      ring.set(withRepeat(withTiming(1, { duration: 720 }), -1, true, undefined, ReduceMotion.System))
+      return () => cancelAnimation(ring)
+    }
+    ring.set(withTiming(ringTarget, { duration: 140, reduceMotion: ReduceMotion.System }))
+  }, [ring, ringTarget, phase, reduced])
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: 0.8 + ring.get() * 0.2,
+    transform: [{ scale: 1 + ring.get() * 0.06 }],
+  }))
 
   const mm = String(Math.floor(secs / 60)).padStart(2, '0')
   const ss = String(secs % 60).padStart(2, '0')
@@ -350,90 +355,63 @@ export default function Call() {
           ? 'Otto is thinking'
           : 'Talk to Otto'
 
-  const round = (bg: string) => ({
-    width: BTN,
-    height: BTN,
-    borderRadius: BTN / 2,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    backgroundColor: bg,
-  })
-  const glass = 'rgba(255,255,255,0.18)'
-
   return (
-    <View style={{ flex: 1, backgroundColor: C.darkBg }}>
-      <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#9CCBF2" />
-            <Stop offset="0.5" stopColor="#4F9AD6" />
-            <Stop offset="1" stopColor="#0F1A2B" />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#bg)" />
-      </Svg>
-
-      <View style={{ flex: 1, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12, paddingHorizontal: 20 }}>
-        <View style={{ alignItems: 'center', gap: 2 }}>
-          <Text style={{ fontFamily: F.bold, fontSize: 17, color: '#FFFFFF' }}>Otto</Text>
-          <Text style={{ fontFamily: F.body, fontSize: 14, color: 'rgba(255,255,255,0.7)' }}>{`${mm}:${ss}`}</Text>
+    <View style={{ flex: 1, backgroundColor: C.darkBg, paddingTop: insets.top }}>
+      <StatusBar style="light" />
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: 24,
+          paddingBottom: Math.max(insets.bottom, compact ? 16 : 24),
+        }}
+      >
+        <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <IconButton icon={X} label="Close" onPress={hangUp} bg={C.darkSurface} color={C.darkText} />
+          <View style={{ alignItems: 'center' }}>
+            <T v="bodyB" color={C.darkText} style={{ fontSize: 16 }}>
+              Otto
+            </T>
+            <T v="caption" color={C.darkMuted} style={{ fontVariant: ['tabular-nums'] }}>{`${mm}:${ss}`}</T>
+          </View>
+          <View style={{ width: 44 }} />
         </View>
 
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14, paddingHorizontal: 8 }}>
+        <PressFeedback
+          onPress={onOrb}
+          disabled={thinking}
+          accessibilityRole="button"
+          accessibilityLabel={orbLabel}
+          style={{ alignSelf: 'center', marginTop: compact ? 16 : 40 }}
+        >
+          <ListeningOtto size={orbSize} ringStyle={ringStyle} />
+        </PressFeedback>
+
+        <View style={{ alignItems: 'center', gap: 8, marginTop: compact ? 16 : 32 }}>
           {!!caption && (
-            <Text
+            <T
+              v="h2"
               numberOfLines={5}
-              style={{
-                fontFamily: F.head,
-                fontSize: 26,
-                lineHeight: 34,
-                textAlign: 'center',
-                color: thinking ? 'rgba(255,255,255,0.65)' : '#FFFFFF',
-              }}
+              color={thinking ? C.darkMuted : C.darkText}
+              style={{ textAlign: 'center', fontSize: 22, lineHeight: 31 }}
             >
               {`“${caption}”`}
-            </Text>
+            </T>
           )}
-          <Text style={{ fontFamily: F.bold, fontSize: 14, color: 'rgba(255,255,255,0.8)', textAlign: 'center' }}>
+          <T color={C.darkMuted} style={{ textAlign: 'center', fontSize: 14 }}>
             {status}
-          </Text>
+          </T>
           {!!note && (
-            <Text style={{ fontFamily: F.body, fontSize: 13, color: C.accent, textAlign: 'center' }}>{note}</Text>
+            <T v="caption" color={C.darkMuted} style={{ textAlign: 'center' }}>
+              {note}
+            </T>
           )}
         </View>
 
-        <View style={{ alignItems: 'center', marginBottom: 12 }}>
-          <Pressable
-            onPress={onOrb}
-            disabled={thinking}
-            accessibilityRole="button"
-            accessibilityLabel={orbLabel}
-            style={{ width: ORB + 70, height: ORB + 70, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Animated.View style={[{ position: 'absolute', width: ORB + 70, height: ORB + 70 }, glowStyle]}>
-              <Svg width={ORB + 70} height={ORB + 70}>
-                <Defs>
-                  <RadialGradient id="orb" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0" stopColor="#BFE3FF" stopOpacity="1" />
-                    <Stop offset="0.5" stopColor="#4F9AD6" stopOpacity="0.9" />
-                    <Stop offset="1" stopColor="#4F9AD6" stopOpacity="0" />
-                  </RadialGradient>
-                </Defs>
-                <Circle cx={(ORB + 70) / 2} cy={(ORB + 70) / 2} r={(ORB + 70) / 2} fill="url(#orb)" />
-              </Svg>
-            </Animated.View>
-            <Otter
-              size={70}
-              phones
-              mood={phase === 'speaking' ? 'talk' : phase === 'listening' ? 'happy' : 'default'}
-            />
-          </Pressable>
-        </View>
-
+        <View style={{ flex: 1, minHeight: 16 }} />
         {turns.length <= 1 && !showCaptions && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
             {SUGGESTIONS.map((q) => (
-              <Pressable
+              <PressFeedback
                 key={q}
                 disabled={thinking}
                 onPress={() => {
@@ -447,97 +425,92 @@ export default function Call() {
                   ask({ text: q })
                 }}
                 accessibilityRole="button"
-                style={({ pressed }) => ({
-                  height: 34,
+                style={{
+                  minHeight: 44,
                   justifyContent: 'center',
-                  borderRadius: 17,
-                  paddingHorizontal: 12,
-                  backgroundColor: pressed ? 'rgba(255,255,255,0.3)' : glass,
-                })}
+                  borderRadius: 22,
+                  paddingHorizontal: 16,
+                  backgroundColor: C.darkSurface,
+                }}
               >
-                <T v="captionB" color="#FFFFFF">
+                <T v="captionB" color={C.darkText} style={{ fontSize: 14 }}>
                   {q}
                 </T>
-              </Pressable>
+              </PressFeedback>
             ))}
           </View>
         )}
 
-        <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }}>
-          <Pressable
-            onPress={onMute}
-            accessibilityRole="button"
-            accessibilityLabel={muted ? 'Unmute microphone' : 'Mute microphone'}
-            style={round(muted ? 'rgba(255,255,255,0.45)' : glass)}
+        {showCaptions && (
+          <View
+            style={{ maxHeight: compact ? 156 : 208, borderRadius: 24, backgroundColor: C.darkSurface, padding: 12 }}
           >
-            {muted ? <MicOff size={26} color="#FFFFFF" /> : <Mic size={26} color="#FFFFFF" />}
-          </Pressable>
-          <Pressable onPress={hangUp} accessibilityRole="button" accessibilityLabel="End call" style={round('#E5534B')}>
-            <PhoneOff size={26} color="#FFFFFF" />
-          </Pressable>
-          <Pressable
-            onPress={() => setShowCaptions((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel={showCaptions ? 'Hide captions' : 'Show captions'}
-            style={round(showCaptions ? 'rgba(255,255,255,0.45)' : glass)}
-          >
-            <MessageSquareText size={26} color="#FFFFFF" />
-          </Pressable>
-        </View>
-        <Text
-          style={{
-            fontFamily: F.body,
-            fontSize: 12,
-            color: 'rgba(255,255,255,0.6)',
-            textAlign: 'center',
-            marginTop: 12,
-          }}
-        >
-          Otto shares the news, never advice.
-        </Text>
-      </View>
+            <ScrollView
+              ref={scroll}
+              nestedScrollEnabled
+              contentContainerStyle={{ gap: 8 }}
+              onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: !reduced })}
+            >
+              {turns.map((t, i) => (
+                <Animated.View
+                  key={i}
+                  entering={FadeInUp.duration(200).reduceMotion(ReduceMotion.System)}
+                  style={{
+                    alignSelf: t.role === 'user' ? 'flex-end' : 'flex-start',
+                    maxWidth: '90%',
+                    backgroundColor: t.role === 'user' ? C.darkLine : C.darkBg,
+                    borderRadius: 24,
+                    paddingVertical: 8,
+                    paddingHorizontal: 12,
+                  }}
+                >
+                  <T color={C.darkText}>{t.text}</T>
+                </Animated.View>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
-      {showCaptions && (
         <View
           style={{
-            position: 'absolute',
-            left: 12,
-            right: 12,
-            bottom: insets.bottom + 12 + BTN + 12 + 20 + 12,
-            maxHeight: '55%',
-            borderRadius: 24,
-            backgroundColor: 'rgba(15,26,43,0.88)',
-            padding: 12,
+            flexDirection: 'row',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: 36,
+            marginTop: compact ? 16 : 28,
           }}
         >
-          <ScrollView
-            ref={scroll}
-            contentContainerStyle={{ gap: 8 }}
-            onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
-          >
-            {turns.map((t, i) => (
-              <Animated.View
-                key={i}
-                entering={FadeInUp.duration(200)}
-                style={{
-                  alignSelf: t.role === 'user' ? 'flex-end' : 'flex-start',
-                  maxWidth: '85%',
-                  backgroundColor: t.role === 'user' ? C.primary : C.darkSurface,
-                  borderRadius: 20,
-                  borderBottomRightRadius: t.role === 'user' ? 6 : 20,
-                  borderBottomLeftRadius: t.role === 'user' ? 20 : 6,
-                  paddingVertical: 10,
-                  paddingHorizontal: 14,
-                }}
-              >
-                <T v="body" color={t.role === 'user' ? C.onPrimary : '#FFFFFF'}>
-                  {t.text}
-                </T>
-              </Animated.View>
-            ))}
-          </ScrollView>
+          <IconButton
+            icon={muted ? MicOff : Mic}
+            onPress={onMute}
+            label={muted ? 'Unmute microphone' : 'Mute microphone'}
+            size={56}
+            bg={muted ? C.darkLine : C.darkSurface}
+            color={C.darkText}
+          />
+          <IconButton
+            icon={PhoneOff}
+            onPress={hangUp}
+            label="End call"
+            size={72}
+            radius={24}
+            bg={C.accent}
+            color={C.darkText}
+          />
+          <IconButton
+            icon={MessageSquareText}
+            onPress={() => setShowCaptions((v) => !v)}
+            label={showCaptions ? 'Hide transcript' : 'Show transcript'}
+            size={56}
+            bg={showCaptions ? C.darkLine : C.darkSurface}
+            color={C.darkText}
+          />
         </View>
-      )}
+        <T v="caption" color={C.darkMuted} style={{ textAlign: 'center', marginTop: 20 }}>
+          Otto shares the news, never advice.
+        </T>
+        {turns.some((turn, i) => i > 0 && turn.role === 'otto') && <Attribution pill caption="Data by" />}
+      </ScrollView>
     </View>
   )
 }

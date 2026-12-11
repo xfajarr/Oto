@@ -8,9 +8,22 @@ import type {
   AssetDetail,
   BriefResponse,
   NewsItem,
-  PortfolioResponse,
   WeekendMove,
 } from './api'
+
+// Image paths from the same CoinGecko asset data used by the live catalog.
+const LOGOS: Partial<Record<string, string>> = {
+  'alphabet-xstock': '55610/large/Ticker_GOOG__Company_Name_Alphabet_Inc.__size_200x200_2x.png?1746858803',
+  'amazon-xstock': '55590/large/Ticker_AMZN__Company_Name_Amazon.com_Inc.__size_200x200_2x.png?1746809003',
+  'apple-xstock': '55586/large/Ticker_AAPL__Company_Name_Apple_Inc.__size_200x200_2x.png?1746807196',
+  'gold-xstock': '66699/large/Ticker_GLD__Company_Name_Gold__size_200x200_2x.png?1750267259',
+  'microsoft-xstock': '55630/large/Ticker_MSFT__Company_Name_Microsoft_Inc.__size_200x200_2x.png?1746862508',
+  'nasdaq-xstock': '66696/large/QQQx.png?1750266952',
+  'nvidia-xstock': '55633/large/Ticker_NVDA__Company_Name_NVIDIA_Corp__size_200x200_2x.png?1746862704',
+  'ondo-us-dollar-yield': '31700/large/usdy_%281%29.png?1696530524',
+  'sp500-xstock': '66695/large/Ticker_SPX__Company_Name_SP500__size_200x200_2x.png?1750266819',
+  'tesla-xstock': '55638/large/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png?1746863299',
+}
 
 const A = (
   id: string,
@@ -32,7 +45,7 @@ const A = (
   mint,
   decimals,
   issuer,
-  logoUrl: null,
+  logoUrl: LOGOS[id] ? 'https://coin-images.coingecko.com/coins/images/' + LOGOS[id] : null,
   tradingHours: '24/7',
   priceUsd,
   change24hPct,
@@ -259,18 +272,6 @@ export function sampleBrief(ids: string[]): BriefResponse {
     ],
     attribution: 'Data by CoinGecko',
   }
-}
-
-export const SAMPLE_PORTFOLIO: PortfolioResponse = {
-  totalUsd: 312.4,
-  usdc: 48.2,
-  sol: 0.5,
-  slot: null,
-  holdings: [
-    { assetId: 'nvidia-xstock', amount: 0.85, valueUsd: 155 },
-    { assetId: 'gold-xstock', amount: 0.24, valueUsd: 95 },
-    { assetId: 'ondo-us-dollar-yield', amount: 55.7, valueUsd: 62.4 },
-  ],
 }
 
 const SPAN: Record<Timeframe, number> = { '1D': 1, '1W': 7, '1M': 30, '3M': 90, '1Y': 365, ALL: 700 }

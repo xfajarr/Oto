@@ -1,12 +1,12 @@
+import { Image } from 'expo-image'
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import * as Speech from 'expo-speech'
 import { useRouter } from 'expo-router'
 import { Check, ChevronLeft, Play, Square } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { Otter } from '@/components/Otter'
+import { PressFeedback } from '@/components/PressFeedback'
 import { Bone, Shimmer } from '@/components/Skeleton'
-import { Card } from '@/components/ds'
 import { Enter, ErrorRow, I, IconButton, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { SPEECH_DEFAULTS, chooseVoice } from '@/lib/voice'
@@ -72,13 +72,27 @@ export default function Voices() {
   }
 
   return (
-    <Screen>
+    <Screen contentContainerStyle={{ paddingTop: 0, gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <IconButton icon={ChevronLeft} label="Back" onPress={() => router.back()} />
         <T v="h1">Radio voice</T>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Otter size={48} phones />
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          backgroundColor: C.surface,
+          borderRadius: 24,
+          padding: 16,
+        }}
+      >
+        <Image
+          source={require('@/assets/brand/otto_listen.svg')}
+          style={{ width: 56, height: 56 }}
+          contentFit="contain"
+          accessible={false}
+        />
         <T v="caption" color={C.muted} style={{ flex: 1 }}>
           Pick who reads your Morning Radio. AI voices are synthetic.
         </T>
@@ -92,8 +106,8 @@ export default function Voices() {
                 key={i}
                 style={{
                   height: 76,
-                  borderRadius: 20,
-                  backgroundColor: C.card,
+                  borderRadius: 24,
+                  backgroundColor: C.surface,
                   padding: 16,
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -116,40 +130,58 @@ export default function Voices() {
         {vq.data?.voices.map((v, i) => {
           const selected = current.id === v.id
           const off = !v.available
+          const copy = (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <T v="bodyB" style={{ flexShrink: 1 }}>
+                  {v.label}
+                </T>
+                {selected && <I icon={Check} size={18} color={C.primary} />}
+              </View>
+              <T v="caption" color={C.muted}>
+                {off ? 'Not available yet' : failed === v.id ? 'Preview unavailable right now' : v.description}
+              </T>
+            </>
+          )
           return (
             <Enter key={v.id} i={i}>
-              <Card
-                onPress={off ? undefined : () => current.setId(v.id)}
-                accessibilityLabel={`${v.label}${selected ? ', selected' : ''}${off ? ', not available yet' : ''}`}
+              <View
                 style={{
+                  minHeight: 64,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 12,
+                  gap: 8,
+                  borderRadius: 24,
+                  backgroundColor: C.surface,
+                  paddingHorizontal: 16,
+                  paddingVertical: 8,
+                  borderWidth: 1,
                   borderColor: selected ? C.primary : C.border,
-                  opacity: off ? 0.5 : 1,
                 }}
               >
-                <View style={{ flex: 1, gap: 2 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <T v="bodyB">{v.label}</T>
-                    {selected && <I icon={Check} size={18} color="#2A74B8" />}
-                  </View>
-                  <T v="caption" color={C.muted}>
-                    {off ? 'Not available yet' : failed === v.id ? 'Preview unavailable right now' : v.description}
-                  </T>
-                </View>
-                {!off && (
-                  <IconButton
-                    icon={playingId === v.id ? Square : Play}
-                    fill={C.onPrimary}
-                    label={playingId === v.id ? `Stop ${v.label} preview` : `Preview ${v.label}`}
-                    bg={C.primary}
-                    color={C.onPrimary}
-                    border={false}
-                    onPress={() => preview(v.id)}
-                  />
+                {off ? (
+                  <View style={{ flex: 1, gap: 2 }}>{copy}</View>
+                ) : (
+                  <>
+                    <PressFeedback
+                      onPress={() => current.setId(v.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      style={{ flex: 1, minHeight: 44, justifyContent: 'center', gap: 2 }}
+                    >
+                      {copy}
+                    </PressFeedback>
+                    <IconButton
+                      icon={playingId === v.id ? Square : Play}
+                      fill={C.onPrimary}
+                      label={playingId === v.id ? `Stop ${v.label} preview` : `Preview ${v.label}`}
+                      bg={C.primary}
+                      color={C.onPrimary}
+                      onPress={() => preview(v.id)}
+                    />
+                  </>
                 )}
-              </Card>
+              </View>
             </Enter>
           )
         })}

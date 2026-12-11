@@ -17,9 +17,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
-      ],
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "predictiveBackGestureEnabled": false,
       "package": "app.oto.mobile"
     },
@@ -43,9 +41,9 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#7CBDF2",
+          "backgroundColor": "#1F4FA0",
           "dark": {
-            "backgroundColor": "#7CBDF2"
+            "backgroundColor": "#1F4FA0"
           }
         }
       ],
@@ -56,7 +54,8 @@
           "microphonePermission": "Oto uses the microphone so you can ask Otto questions in Call mode.",
           "recordAudioAndroid": true
         }
-      ]
+      ],
+      "./plugins/with-release-signing"
     ],
     "experiments": {
       "reactCompiler": true,

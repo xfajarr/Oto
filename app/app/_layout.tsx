@@ -1,5 +1,3 @@
-import { Fredoka_600SemiBold, Fredoka_700Bold } from '@expo-google-fonts/fredoka'
-import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito'
 import { useFonts } from 'expo-font'
 import { useCallback, useState } from 'react'
 import { Stack } from 'expo-router'
@@ -8,7 +6,8 @@ import { StatusBar } from 'expo-status-bar'
 import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
 import { Splash } from '@/components/Splash'
-import { C } from '@/constants/theme'
+import { SampleBanner } from '@/components/ui'
+import { C, F } from '@/constants/theme'
 import { useOnboarded } from '@/lib/onboarding'
 
 function RootStack() {
@@ -49,11 +48,9 @@ function RootStack() {
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    Fredoka_600SemiBold,
-    Fredoka_700Bold,
-    Nunito_600SemiBold,
-    Nunito_700Bold,
-    Nunito_800ExtraBold,
+    [F.body]: require('@/assets/fonts/ZenMaruGothic-Medium.ttf'),
+    [F.bold]: require('@/assets/fonts/ZenMaruGothic-Bold.ttf'),
+    [F.black]: require('@/assets/fonts/ZenMaruGothic-Black.ttf'),
   })
   const [splash, setSplash] = useState(true)
   const hideSplash = useCallback(() => setSplash(false), [])
@@ -61,9 +58,10 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AppProviders>
+        <StatusBar style={splash ? 'light' : 'dark'} />
         <RootStack />
+        <SampleBanner />
         {splash && <Splash onDone={hideSplash} />}
-        <StatusBar style="auto" />
       </AppProviders>
     </GestureHandlerRootView>
   )
