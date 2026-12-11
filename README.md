@@ -4,7 +4,7 @@
 
 **Calm news and simple buying for tokenized stocks on Solana.**
 
-Own a slice of Nvidia, Apple or gold from $5. Otto the otter reads you the news,
+Own a slice of Nvidia, Apple or gold from $1. Otto the otter reads you the news,
 and you can call him to ask what happened. No charts to stare at all day, no buy or sell signals.
 
 Built for the **Solana Seeker** · Data by **CoinGecko** · Swaps by **Jupiter**
@@ -50,7 +50,7 @@ to buy or sell.
 | **Call Otto** | A hands-free voice call. Ask "what happened with Nvidia?" and Otto answers from today's prices and news, in two short sentences. |
 | **TL;DR + Breaking** | An AI summary of the last 24 hours, checked against the source headlines, plus rule-based breaking alerts (3% in 1h or 7% in 24h). |
 | **Plain-English asset pages** | Price with a live badge, chart from 1D to all time, "Otto's take", tap-to-explain facts, the real stock price and whether the US market is open. |
-| **Buy from $5** | USDC to xStock through Jupiter, signed in your Seeker wallet. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
+| **Buy from $1** | USDC to xStock through Jupiter, signed in your Seeker wallet. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
 | **Portfolio** | Balance and holdings read from your wallet, valued with live prices. |
 
 > Oto shares news and data. It is not financial advice and never suggests buying, selling or holding.
