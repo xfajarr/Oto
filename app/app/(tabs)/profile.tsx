@@ -14,6 +14,7 @@ import {
   FileText,
   Info,
   LogOut,
+  ShieldCheck,
   type LucideIcon,
   Mic,
   DollarSign,
@@ -131,6 +132,7 @@ export default function Profile() {
   const [copied, setCopied] = useState(false)
   const [dev, setDev] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
+  const [verify, setVerify] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle')
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const sol = portfolio?.sol
@@ -142,6 +144,20 @@ export default function Profile() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
+  }
+
+  // A signature costs nothing and needs no funds: it proves the wallet works.
+  const verifyWallet = async () => {
+    if (!address || verify === 'busy') return
+    setVerify('busy')
+    try {
+      await wallet.signMessages(new TextEncoder().encode(`Verify my wallet for Oto\n${address}`))
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+      setVerify('done')
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
+      setVerify('failed')
+    }
   }
 
   return (
@@ -192,6 +208,30 @@ export default function Profile() {
           <Button label="Connect wallet" variant="white" onPress={() => wallet.connect().catch(() => {})} />
         )}
       </View>
+
+      {!!address && (
+        <Rows title="Wallet">
+          <Row
+            icon={verify === 'done' ? Check : ShieldCheck}
+            label="Verify wallet"
+            sub={
+              verify === 'done'
+                ? 'Signed. Your wallet works with Oto.'
+                : verify === 'failed'
+                  ? 'Cancelled. Tap to try again.'
+                  : 'Sign a free message. No funds needed.'
+            }
+            pill={
+              verify === 'busy'
+                ? { text: 'Waiting…', tone: 'info' }
+                : verify === 'done'
+                  ? { text: 'Verified', tone: 'good' }
+                  : undefined
+            }
+            onPress={verifyWallet}
+          />
+        </Rows>
+      )}
 
       <Rows title="Activity">
         <Row

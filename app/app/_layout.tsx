@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar'
 import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
 import { Splash } from '@/components/Splash'
+import { SampleBanner } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import { useOnboarded } from '@/lib/onboarding'
 
@@ -59,6 +60,7 @@ export default function RootLayout() {
       <AppProviders>
         <StatusBar style={splash ? 'light' : 'dark'} />
         <RootStack />
+        <SampleBanner />
         {splash && <Splash onDone={hideSplash} />}
       </AppProviders>
     </GestureHandlerRootView>

@@ -11,7 +11,7 @@ import { HomeSkeleton } from '@/components/skeletons'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Enter, ErrorRow, Screen, Section, T } from '@/components/ui'
 import { C } from '@/constants/theme'
-import { useAssets, useRefresh } from '@/lib/api'
+import { useAssets, useRefresh, usingSamples } from '@/lib/api'
 import { usePortfolio } from '@/lib/use-portfolio'
 
 function HomeAction({
@@ -140,12 +140,14 @@ export default function Home() {
         </>
       )}
 
-      <View style={styles.attribution}>
-        <T v="caption" color={C.muted} style={styles.attributionLabel}>
-          Prices by
-        </T>
-        <CoinGeckoBadge variant="light" style={styles.attributionBadge} />
-      </View>
+      {!usingSamples() && (
+        <View style={styles.attribution}>
+          <T v="caption" color={C.muted} style={styles.attributionLabel}>
+            Price data by
+          </T>
+          <CoinGeckoBadge variant="light" style={styles.attributionBadge} />
+        </View>
+      )}
 
       {!loading && wallet.account && (
         <Pressable

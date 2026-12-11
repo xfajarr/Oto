@@ -398,7 +398,7 @@ export default function Radio() {
             Call Otto and ask a question
           </T>
         </PressFeedback>
-        <Attribution pill />
+        <Attribution pill caption="Data by" />
         {transcript && (
           <T v="caption" color={C.darkMuted} style={{ textAlign: 'center' }}>
             Not investment advice

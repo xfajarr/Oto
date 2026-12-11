@@ -240,7 +240,7 @@ export default function News() {
         })}
       </View>
 
-      <Attribution />
+      <Attribution caption="News by" />
       {isLoading && <NewsListSkeleton />}
       {isError && <ErrorRow message="We couldn't load the news." onRetry={() => nq.refetch()} />}
       {groups.map(([bucket, list]) => (

@@ -509,7 +509,7 @@ export default function Call() {
         <T v="caption" color={C.darkMuted} style={{ textAlign: 'center', marginTop: 20 }}>
           Otto shares the news, never advice.
         </T>
-        {turns.some((turn, i) => i > 0 && turn.role === 'otto') && <Attribution pill />}
+        {turns.some((turn, i) => i > 0 && turn.role === 'otto') && <Attribution pill caption="Data by" />}
       </ScrollView>
     </View>
   )

@@ -8,7 +8,6 @@ import type {
   AssetDetail,
   BriefResponse,
   NewsItem,
-  PortfolioResponse,
   WeekendMove,
 } from './api'
 
@@ -273,18 +272,6 @@ export function sampleBrief(ids: string[]): BriefResponse {
     ],
     attribution: 'Data by CoinGecko',
   }
-}
-
-export const SAMPLE_PORTFOLIO: PortfolioResponse = {
-  totalUsd: 312.4,
-  usdc: 48.2,
-  sol: 0.5,
-  slot: null,
-  holdings: [
-    { assetId: 'nvidia-xstock', amount: 0.85, valueUsd: 155 },
-    { assetId: 'gold-xstock', amount: 0.24, valueUsd: 95 },
-    { assetId: 'ondo-us-dollar-yield', amount: 55.7, valueUsd: 62.4 },
-  ],
 }
 
 const SPAN: Record<Timeframe, number> = { '1D': 1, '1W': 7, '1M': 30, '3M': 90, '1Y': 365, ALL: 700 }

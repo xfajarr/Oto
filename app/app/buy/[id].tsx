@@ -14,6 +14,7 @@ import { X } from 'lucide-react-native'
 import { QuoteBone } from '@/components/skeletons'
 import { AmountRuler, RollingAmount } from '@/components/AmountRuler'
 import { Sheet } from '@/components/Sheet'
+import { Button } from '@/components/Button'
 import { Attribution, IconButton, Logo, PrimaryButton, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
@@ -109,8 +110,8 @@ export default function Buy() {
     } catch (e) {
       const msg = String((e as Error)?.message ?? '')
       const text = /^You (have|need)/.test(msg) ? msg : friendlyError(e)
-      // A wallet cancel is the user's choice: keep them on the sheet. Anything else gets the failed screen.
-      if (/cancelled it/.test(text)) setError(text)
+      // A wallet cancel or a funds shortfall keeps the user on the sheet. Anything else gets the failed screen.
+      if (/cancelled it|^You (have|need)/.test(text)) setError(text)
       else setFailed(text)
     } finally {
       setBusy(false)
@@ -364,10 +365,13 @@ export default function Buy() {
               </T>
             )}
             {!!error && (
-              <View style={{ backgroundColor: C.downBg, borderRadius: 16, padding: 12 }}>
+              <View style={{ backgroundColor: C.downBg, borderRadius: 16, padding: 12, gap: 8 }}>
                 <T v="caption" color={C.down}>
                   {error}
                 </T>
+                {/^You (have|need)/.test(error) && (
+                  <Button label="Add funds" variant="secondary" small onPress={() => router.push('/receive')} />
+                )}
               </View>
             )}
             <PrimaryButton

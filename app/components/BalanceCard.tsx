@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle, Defs, G, Use } from 'react-native-svg'
 import { Enter } from '@/components/ui'
 import { C, F } from '@/constants/theme'
+import { usingSamples } from '@/lib/api'
 
 const CARD_HEIGHT = 232
 const WAVE_SPACING = 36
@@ -65,7 +66,11 @@ export function BalanceCard({
         )}
         {!hasHoldings && (
           <Text style={styles.hint}>
-            {connected ? 'Add USDC, then pick your first stock.' : 'Connect a wallet to see your assets.'}
+            {usingSamples()
+              ? 'Balances need the live server.'
+              : connected
+                ? 'Add USDC, then pick your first stock.'
+                : 'Connect a wallet to see your assets.'}
           </Text>
         )}
       </View>

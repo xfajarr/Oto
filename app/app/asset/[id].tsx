@@ -288,7 +288,7 @@ export default function AssetScreen() {
               ))}
             </View>
           </PressFeedback>
-          <Attribution />
+          <Attribution note="Live price and holders: GeckoTerminal. Stock price: Jupiter." />
 
           <View style={{ borderRadius: 24, padding: 16, gap: 4, backgroundColor: C.surface }}>
             <T v="label" color={C.muted}>

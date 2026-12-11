@@ -8,7 +8,7 @@ import { Button } from '@/components/Button'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
 import { PressFeedback } from '@/components/PressFeedback'
 import { C, F, KIND_TILE } from '@/constants/theme'
-import type { Asset } from '@/lib/api'
+import { usingSamples, type Asset } from '@/lib/api'
 
 const V = {
   display: { fontFamily: F.head, fontSize: 34, lineHeight: 40 },
@@ -275,8 +275,54 @@ export function Logo({
   )
 }
 
-export function Attribution({ pill = false }: { pill?: boolean }) {
-  return <CoinGeckoBadge caption="Prices by" pill={pill} />
+/** CoinGecko credit; caption says what it covers. Hidden on sample data, which is not CoinGecko's. */
+export function Attribution({
+  pill = false,
+  caption = 'Price data by',
+  note,
+}: {
+  pill?: boolean
+  caption?: string
+  note?: string
+}) {
+  if (usingSamples()) return null
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <CoinGeckoBadge caption={caption} pill={pill} />
+      {!!note && (
+        <T v="caption" color={C.muted} style={{ textAlign: 'center', fontSize: 12 }}>
+          {note}
+        </T>
+      )}
+    </View>
+  )
+}
+
+/** Small persistent label shown while the app runs on bundled sample data. */
+export function SampleBanner() {
+  const { top } = useSafeAreaInsets()
+  if (!usingSamples()) return null
+  return (
+    <View
+      accessible
+      accessibilityLabel="Sample data"
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: top + 2,
+        alignSelf: 'center',
+        height: 22,
+        paddingHorizontal: 10,
+        borderRadius: 11,
+        justifyContent: 'center',
+        backgroundColor: C.softAccent,
+      }}
+    >
+      <T v="captionB" color={C.text} style={{ fontSize: 11 }}>
+        Sample data
+      </T>
+    </View>
+  )
 }
 
 export function Screen({
