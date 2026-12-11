@@ -8,6 +8,7 @@ workers_dev = false
 preview_urls = false
 
 # public/icon.png is the app icon the Seeker wallet shows on its connect prompt (identity.icon, relative to this origin).
+# public/.well-known/assetlinks.json links this domain to the app's release key, so the wallet shows it as verified.
 [assets]
 directory = "./public"
 
