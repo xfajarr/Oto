@@ -8,7 +8,7 @@ import Animated, { FadeInDown, LinearTransition, ReduceMotion } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { PressFeedback } from '@/components/PressFeedback'
-import { BuyFailedMoment, BuySuccessMoment } from '@/components/moments'
+import { BuyFailedMoment, BuyPendingMoment, BuySuccessMoment } from '@/components/moments'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { X } from 'lucide-react-native'
 import { QuoteBone } from '@/components/skeletons'
@@ -20,16 +20,20 @@ import { C, SORA_CARD } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
 import { simulateBuy, useDemoBuy } from '@/lib/demo'
 import { refreshPortfolioSoon, useAsset, usePrices } from '@/lib/api'
-import { getQuote, getSwapTransaction, outToTokens } from '@/lib/jupiter'
+import { getQuote, getSwapTransaction, outToTokens, type Quote, quoteDrift, tooMuchImpact } from '@/lib/jupiter'
 import { isWalletCancel } from '@/lib/wallet-error'
 
 const PRESETS = [5, 10, 25, 50]
+const MIN_USD = 5
 
 export function friendlyError(e: unknown): string {
   const m = String((e as Error)?.message ?? e).toLowerCase()
   if (m === 'quote_failed') return 'We could not get a price right now. Please try again in a moment.'
   if (m === 'swap_failed') return 'Jupiter could not build this trade. Try a different amount or try again soon.'
-  if (/insufficient|simulat|0x1\b/.test(m)) return 'Not enough USDC in your wallet for this trade.'
+  if (m === 'quote_mismatch') return 'Jupiter offered a different trade, so nothing was sent. Please try again.'
+  // 0x1771 = Jupiter's SlippageToleranceExceeded
+  if (/slippage|0x1771/.test(m)) return 'The price moved before your trade went through. Please try again.'
+  if (/insufficient|0x1\b/.test(m)) return 'Not enough USDC in your wallet for this trade.'
   return 'Something went wrong. Please try again.'
 }
 
@@ -46,20 +50,26 @@ export default function Buy() {
   const { data: portfolio } = usePortfolio(wallet.account?.address)
   const [amount, setAmount] = useState(10)
   const [custom, setCustom] = useState(false) // ruler only after the user asks for another amount
-  const [quoteState, setQuote] = useState<{ key: string; units: number; raw: unknown } | null>(null)
+  const [quoteState, setQuote] = useState<{ key: string; units: number; raw: Quote } | null>(null)
   const [quoteErr, setQuoteErr] = useState<{ key: string; msg: string } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [cancelled, setCancelled] = useState(false)
+  const [movedKey, setMovedKey] = useState('')
   const [signature, setSignature] = useState('')
+  // Sent transactions wait here for the chain; only 'done' is a success.
+  const [phase, setPhase] = useState<'sheet' | 'confirming' | 'late' | 'done'>('sheet')
+  const [receipt, setReceipt] = useState<{ price: number; units: number } | null>(null)
   const [failed, setFailed] = useState('')
   const { data: demo = 'off' } = useDemoBuy()
-  const valid = amount >= 1
+  const valid = amount >= MIN_USD
   const multiplier = a?.multiplier ?? 1
 
   const key = `${id}:${amount}`
   const quote = quoteState?.key === key ? quoteState : null
   const quoteError = quoteErr?.key === key ? quoteErr.msg : ''
+  const impactHigh = !!quote && tooMuchImpact(quote.raw)
 
   useEffect(() => {
     if (!a || !valid) return
@@ -73,16 +83,28 @@ export default function Buy() {
       stale = true
       clearTimeout(t)
     }
-  }, [a, amount, valid, key])
+  }, [a, amount, valid, key, attempt])
+
+  const retryQuote = () => {
+    Haptics.selectionAsync().catch(() => {})
+    setQuoteErr(null)
+    setAttempt((n) => n + 1)
+  }
 
   async function confirm() {
     if (!a || !quote) return
     setError('')
     setCancelled(false)
+    setMovedKey('')
     setBusy(true)
     try {
       if (demo !== 'off') {
-        setSignature(await simulateBuy(demo))
+        const sig = await simulateBuy(demo)
+        setReceipt({ price, units: quote.units })
+        setSignature(sig)
+        setPhase('confirming')
+        await new Promise((r) => setTimeout(r, 1200))
+        setPhase('done')
         return
       }
       if (portfolio && portfolio.usdc < amount)
@@ -92,11 +114,37 @@ export default function Buy() {
       if (portfolio && portfolio.sol < 0.005)
         throw new Error('You need a little SOL (about $1) in your wallet to pay the network fee.')
       const account = wallet.account ?? (await wallet.connect())
-      // Quotes go stale fast: re-quote right before building the swap.
+      // Quotes go stale fast: re-quote, and sign only if it is still the trade the sheet shows.
       const fresh = await getQuote(a.mint, amount)
-      setQuote({ key, units: outToTokens(fresh.outAmount, a.decimals), raw: fresh })
+      const drift = quoteDrift(fresh, quote.raw, a.mint, amount)
+      if (drift === 'mismatch') throw new Error('quote_mismatch')
+      const units = outToTokens(fresh.outAmount, a.decimals)
+      setQuote({ key, units, raw: fresh })
+      if (drift) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
+        if (drift === 'moved') setMovedKey(key)
+        return
+      }
       const tx = await getSwapTransaction(fresh, account.address)
       const sig = await wallet.sendSerializedTransaction(tx)
+      setReceipt({ price, units })
+      setSignature(sig)
+      setPhase('confirming')
+      // The chain needs a moment to settle: refresh the server-side portfolio a few times, without blocking.
+      for (const ms of [2000, 5000, 10000, 30000])
+        setTimeout(() => refreshPortfolioSoon(qc, account.address).catch(() => {}), ms)
+      const outcome = await wallet.confirmTransaction(sig)
+      if (outcome === 'failed') {
+        setPhase('sheet')
+        setFailed('The trade failed onchain, so your USDC stayed in your wallet. Please try again.')
+        return
+      }
+      if (outcome === 'pending') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
+        setPhase('late')
+        return
+      }
+      // The buy is final onchain; a local history write failing must not turn it into a failure screen.
       await saveActivity({
         type: 'buy',
         assetId: a.id,
@@ -105,12 +153,9 @@ export default function Buy() {
         usd: amount,
         signature: sig,
         at: Date.now(),
-      })
+      }).catch(() => {})
       qc.invalidateQueries({ queryKey: ['activity'] })
-      // The chain needs a moment to settle: refresh the server-side portfolio a few times, without blocking.
-      for (const ms of [2000, 5000, 10000])
-        setTimeout(() => refreshPortfolioSoon(qc, account.address).catch(() => {}), ms)
-      setSignature(sig)
+      setPhase('done')
     } catch (e) {
       if (isWalletCancel(e)) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
@@ -130,20 +175,24 @@ export default function Buy() {
   const name = a?.name.replace(' xStock', '') ?? 'asset'
   // Opened from an asset page: pop back to it. Opened cold (deep link): there's nothing to pop, go Home.
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'))
-  const done = !!signature
+  const solscan =
+    signature && signature !== 'DEMO'
+      ? () => WebBrowser.openBrowserAsync(`https://solscan.io/tx/${signature}`)
+      : undefined
 
   if (failed) return <BuyFailedMoment reason={failed} onRetry={() => setFailed('')} onClose={leave} />
 
-  if (done)
+  if (phase === 'confirming' || phase === 'late')
+    return <BuyPendingMoment amount={`$${amount}`} late={phase === 'late'} onDone={leave} onSolscan={solscan} />
+
+  if (phase === 'done')
     return (
       <BuySuccessMoment
         amount={`$${amount}`}
-        price={usd(price)}
-        got={quote ? `${(quote.units * multiplier).toFixed(4)} ${a?.symbol ?? ''}` : '—'}
+        price={receipt ? usd(receipt.price) : '—'}
+        got={receipt ? `≈ ${(receipt.units * multiplier).toFixed(4)} ${a?.symbol ?? ''}` : '—'}
         onDone={leave}
-        onSolscan={
-          signature === 'DEMO' ? undefined : () => WebBrowser.openBrowserAsync(`https://solscan.io/tx/${signature}`)
-        }
+        onSolscan={solscan}
       />
     )
 
@@ -281,14 +330,13 @@ export default function Buy() {
               </View>
             </View>
 
-            {/* Amount: odometer digits; the ruler appears only for a custom amount */}
             <View style={{ alignItems: 'center', gap: 6 }}>
               {custom && (
                 <Animated.View
                   entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}
                   style={{ alignSelf: 'stretch' }}
                 >
-                  <AmountRuler value={amount} onChange={setAmount} />
+                  <AmountRuler value={amount} min={MIN_USD} onChange={setAmount} />
                 </Animated.View>
               )}
               <RollingAmount value={amount} />
@@ -333,7 +381,6 @@ export default function Buy() {
               </PressFeedback>
             </View>
 
-            {/* Receipt-style preview */}
             <View style={[SORA_CARD, { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 4 }]}>
               {details.map(([k, v], i) => (
                 <View
@@ -365,9 +412,38 @@ export default function Buy() {
               You need a little SOL (about $1) in your wallet to pay the network fee.
             </T>
             {!!quoteError && (
-              <T v="caption" color={C.onDownBg}>
-                {quoteError}
-              </T>
+              <Animated.View
+                entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+              >
+                <T v="caption" color={C.onDownBg} style={{ flex: 1 }}>
+                  {quoteError}
+                </T>
+                <PressFeedback
+                  onPress={retryQuote}
+                  haptic={false}
+                  accessibilityRole="button"
+                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}
+                >
+                  <T v="captionB" color={C.primary}>
+                    Try again
+                  </T>
+                </PressFeedback>
+              </Animated.View>
+            )}
+            {impactHigh && (
+              <Animated.View entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}>
+                <T v="caption" color={C.onDownBg} accessibilityLiveRegion="polite">
+                  This amount would move the price too much. Try a smaller one.
+                </T>
+              </Animated.View>
+            )}
+            {movedKey === key && !impactHigh && (
+              <Animated.View entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}>
+                <T v="captionB" color={C.primary} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
+                  The price moved. Check the new amount and approve again.
+                </T>
+              </Animated.View>
             )}
             {cancelled && (
               <Animated.View entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}>
@@ -390,7 +466,7 @@ export default function Buy() {
               label={
                 busy ? 'Waiting for your wallet…' : wallet.account ? 'Approve in wallet' : 'Connect wallet and buy'
               }
-              disabled={busy || !quote}
+              disabled={busy || !quote || impactHigh}
               onPress={confirm}
             />
             {a && <Attribution />}

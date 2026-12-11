@@ -85,7 +85,46 @@ export function BuySuccessMoment({
   )
 }
 
-/** Failed buy: plain reason, reassurance that nothing was spent, and a way back. */
+/** Sent, not yet confirmed: no success until the chain says so. `late` = gave up waiting, the user checks later. */
+export function BuyPendingMoment({
+  amount,
+  late,
+  onDone,
+  onSolscan,
+}: {
+  amount: string
+  late: boolean
+  onDone: () => void
+  onSolscan?: () => void
+}) {
+  return (
+    <ResultScreen
+      kind="pending"
+      title={late ? 'Still confirming' : 'Confirming…'}
+      body={
+        late
+          ? 'Your order was sent but hasn’t confirmed yet. Check your wallet in a minute.'
+          : 'Your order is on its way. This takes a few seconds.'
+      }
+      details={[
+        ['You pay', amount],
+        ['Status', late ? 'Not confirmed yet' : 'Confirming'],
+      ]}
+      actions={
+        late ? (
+          <>
+            <Button label="Done" onPress={onDone} />
+            {onSolscan && <Button label="View on Solscan" variant="ghost" onPress={onSolscan} />}
+          </>
+        ) : (
+          onSolscan && <Button label="View on Solscan" variant="ghost" onPress={onSolscan} />
+        )
+      }
+    />
+  )
+}
+
+/** Failed buy: plain reason, reassurance that no USDC was spent, and a way back. */
 export function BuyFailedMoment({
   reason,
   onRetry,
@@ -100,7 +139,7 @@ export function BuyFailedMoment({
       kind="error"
       title="That didn't go through"
       body={reason}
-      details={[['Spent', '$0.00']]}
+      details={[['USDC spent', '$0.00']]}
       actions={
         <>
           <Button label="Try again" onPress={onRetry} />

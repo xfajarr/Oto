@@ -4,7 +4,9 @@ import { api, Asset, AssetDetail, ChartResponse } from './api'
 import { ago, bucketOf } from './time'
 import { resolveVoiceId } from './voices-resolve'
 import { chunkText, rankVoices } from './voice-rank'
-import { outToTokens, usdToUsdcUnits } from './jupiter'
+import { outToTokens, quoteDrift, tooMuchImpact, usdToUsdcUnits, USDC_MINT, type Quote } from './jupiter'
+import { confirmSignature, type SignatureStatus } from './confirm'
+import { heldIds, lineAudioUrl, type PortfolioResponse } from './api'
 
 import { ottoTake, rangeDelta } from './take'
 import { sparkPoints } from './spark'
@@ -171,8 +173,87 @@ describe('wallet cancel', () => {
     for (const code of ['cancelled', 'request-declined', 'authorization-declined', 'session-closed', -1, -3])
       expect(isWalletCancel({ code, message: '' })).toBe(true)
     expect(isWalletCancel(new Error('User declined the request'))).toBe(true)
+    expect(isWalletCancel(new Error('Request rejected'))).toBe(true)
+    expect(isWalletCancel({ code: 'internal-error', message: 'Transaction rejected by the RPC node' })).toBe(false)
+    expect(isWalletCancel(new Error('Transaction rejected by the RPC node'))).toBe(false)
     expect(isWalletCancel({ code: 'no-wallet-found', message: 'No wallet found' })).toBe(false)
     expect(isWalletCancel(new Error('swap_failed'))).toBe(false)
     expect(isWalletCancel(undefined)).toBe(false)
+  })
+})
+
+describe('quote drift', () => {
+  const MINT = 'XsMint'
+  const shown: Quote = {
+    inputMint: USDC_MINT,
+    outputMint: MINT,
+    inAmount: '10000000',
+    outAmount: '1000000',
+    slippageBps: 100,
+    priceImpactPct: '0.001',
+  }
+  it('signs the same trade at the same or a better price', () => {
+    expect(quoteDrift(shown, shown, MINT, 10)).toBeNull()
+    expect(quoteDrift({ ...shown, outAmount: '1200000' }, shown, MINT, 10)).toBeNull()
+    expect(quoteDrift({ ...shown, outAmount: '990000' }, shown, MINT, 10)).toBeNull() // within 1% slippage
+  })
+  it('asks again when the payout dropped by more than the slippage', () => {
+    expect(quoteDrift({ ...shown, outAmount: '989999' }, shown, MINT, 10)).toBe('moved')
+  })
+  it('refuses a different trade or a high price impact', () => {
+    expect(quoteDrift({ ...shown, outputMint: 'Other' }, shown, MINT, 10)).toBe('mismatch')
+    expect(quoteDrift({ ...shown, inputMint: 'Other' }, shown, MINT, 10)).toBe('mismatch')
+    expect(quoteDrift(shown, shown, MINT, 11)).toBe('mismatch')
+    expect(quoteDrift({ ...shown, slippageBps: 5000 }, shown, MINT, 10)).toBe('mismatch')
+    expect(quoteDrift({ ...shown, priceImpactPct: '0.05' }, shown, MINT, 10)).toBe('impact')
+    expect(tooMuchImpact({ ...shown, priceImpactPct: 'nope' })).toBe(true)
+    expect(tooMuchImpact(shown)).toBe(false)
+  })
+})
+
+describe('confirmSignature', () => {
+  const run = (statuses: (SignatureStatus | Error)[], timeoutMs = 3_000) => {
+    let t = 0
+    let calls = 0
+    const outcome = confirmSignature(
+      async () => {
+        const s = statuses[Math.min(calls++, statuses.length - 1)]
+        if (s instanceof Error) throw s
+        return s
+      },
+      { timeoutMs, everyMs: 1_000, now: () => t, sleep: async (ms) => void (t += ms) },
+    )
+    return outcome.then((o) => ({ o, calls }))
+  }
+  it('waits for confirmed', async () => {
+    expect(
+      await run([null, { err: null, confirmationStatus: 'processed' }, { err: null, confirmationStatus: 'confirmed' }]),
+    ).toEqual({ o: 'confirmed', calls: 3 })
+  })
+  it('reports an onchain failure', async () => {
+    expect(
+      (await run([null, { err: { InstructionError: [2, { Custom: 6001 }] }, confirmationStatus: 'confirmed' }])).o,
+    ).toBe('failed')
+  })
+  it('keeps going through RPC errors and gives up as pending', async () => {
+    expect(await run([new Error('429'), null])).toEqual({ o: 'pending', calls: 4 })
+  })
+})
+
+describe('brief ids and line audio', () => {
+  it('sends the 10 biggest holdings, largest first', () => {
+    const holdings = Array.from({ length: 12 }, (_, i) => ({ assetId: `a${i}`, amount: 1, valueUsd: i }))
+    const ids = heldIds({ holdings, totalUsd: 0, usdc: 0, sol: 0, slot: null } as PortfolioResponse)
+    expect(ids).toEqual(['a11', 'a10', 'a9', 'a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2'])
+  })
+  it('points at a server-written line, never at free text', () => {
+    process.env.EXPO_PUBLIC_API_URL = 'https://api.test/'
+    expect(lineAudioUrl(['b', 'a'], 42, 3, 'aura2:iris')).toBe(
+      'https://api.test/v1/brief/line?ids=b,a&slot=42&i=3&voice=aura2%3Airis',
+    )
+    expect(lineAudioUrl([], 42, 0, 'aura2:iris')).toBe('https://api.test/v1/brief/line?slot=42&i=0&voice=aura2%3Airis')
+    expect(lineAudioUrl([], undefined, 0, 'aura2:iris')).toBeNull()
+    delete process.env.EXPO_PUBLIC_API_URL
+    expect(lineAudioUrl([], 42, 0, 'aura2:iris')).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics'
 import { type ReactNode, useEffect } from 'react'
 import { ScrollView, View } from 'react-native'
 import Animated, {
+  cancelAnimation,
   Easing,
   FadeInDown,
   ReduceMotion,
@@ -10,15 +11,17 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
+  withRepeat,
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Path } from 'react-native-svg'
+import Svg, { Circle, Path } from 'react-native-svg'
 import { Attribution, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 
 const APath = Animated.createAnimatedComponent(Path)
 
+type Kind = 'success' | 'error' | 'pending'
 const TONES = {
   success: { disc: C.primary, halo: C.surface },
   error: { disc: C.down, halo: C.surface },
@@ -27,6 +30,50 @@ const TONES = {
 // Strokes drawn on a 100x100 canvas; lengths for the dash "draw-in".
 const CHECK = { d: 'M30 52 L44 66 L72 38', len: 60 }
 const CROSS = { d: 'M36 36 L64 64 M64 36 L36 64', len: 80 }
+
+/** Waiting on the chain: an arc turns on the disc until the outcome replaces this screen. */
+function PendingMark() {
+  const reduce = useReducedMotion()
+  const spin = useSharedValue(0)
+  useEffect(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+    if (reduce) return
+    spin.set(withRepeat(withTiming(360, { duration: 1100, easing: Easing.linear }), -1, false))
+    return () => cancelAnimation(spin)
+  }, [spin, reduce])
+  const arc = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.get()}deg` }] }))
+  return (
+    <View style={{ width: 168, height: 168, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', width: 168, height: 168, borderRadius: 84, backgroundColor: C.surface }} />
+      <View
+        style={{
+          width: 112,
+          height: 112,
+          borderRadius: 56,
+          backgroundColor: C.primary,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Animated.View style={arc}>
+          <Svg width={64} height={64} viewBox="0 0 100 100">
+            <Circle cx={50} cy={50} r={40} stroke={C.softAccent} strokeWidth={9} fill="none" />
+            <Circle
+              cx={50}
+              cy={50}
+              r={40}
+              stroke={C.onPrimary}
+              strokeWidth={9}
+              strokeLinecap="round"
+              fill="none"
+              strokeDasharray="70 252"
+            />
+          </Svg>
+        </Animated.View>
+      </View>
+    </View>
+  )
+}
 
 /** Disc and halo fade in, then the mark draws itself. */
 function Mark({ kind }: { kind: 'success' | 'error' }) {
@@ -96,7 +143,7 @@ export function ResultScreen({
   details,
   actions,
 }: {
-  kind: 'success' | 'error'
+  kind: Kind
   title: string
   body: string
   details?: [string, string][]
@@ -114,7 +161,7 @@ export function ResultScreen({
       }}
     >
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingBottom: 24 }}>
-        <Mark kind={kind} />
+        {kind === 'pending' ? <PendingMark /> : <Mark kind={kind} />}
         <Animated.View
           entering={FadeInDown.delay(250).duration(300).reduceMotion(ReduceMotion.System)}
           style={{ alignItems: 'center', gap: 8 }}
