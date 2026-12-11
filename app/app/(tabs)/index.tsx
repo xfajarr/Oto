@@ -2,41 +2,65 @@ import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { ArrowDownToLine, Play, Plus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { AssetCard } from '@/components/AssetCard'
 import { AssetRow } from '@/components/AssetRow'
 import { BalanceCard } from '@/components/BalanceCard'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
 import { TAB_SPACE } from '@/components/FloatingTabBar'
 import { OttoLoader, useSlow } from '@/components/OttoLoader'
+import { PressFeedback } from '@/components/PressFeedback'
 import { HomeSkeleton } from '@/components/skeletons'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Enter, ErrorRow, Screen, Section, T } from '@/components/ui'
+import { Enter, ErrorRow, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useAssets, useRefresh, usingSamples } from '@/lib/api'
 import { usePortfolio } from '@/lib/use-portfolio'
+
+const WASH_HEIGHT = 220
+
+function SkyWash() {
+  return (
+    <View pointerEvents="none" accessible={false} style={styles.wash}>
+      <Svg width="100%" height={WASH_HEIGHT}>
+        <Defs>
+          <LinearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={C.surfaceSkyWash} />
+            <Stop offset="1" stopColor={C.bg} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={WASH_HEIGHT} fill="url(#wash)" />
+      </Svg>
+    </View>
+  )
+}
 
 function HomeAction({
   icon: Icon,
   label,
   onPress,
+  primary = false,
   play = false,
 }: {
   icon: LucideIcon
   label: string
   onPress: () => void
+  primary?: boolean
   play?: boolean
 }) {
+  const color = primary ? C.onPrimary : C.text
   return (
-    <Pressable
+    <PressFeedback
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+      style={[styles.action, primary && styles.actionPrimary]}
     >
-      <Icon size={play ? 16 : 18} color={C.text} fill={play ? C.text : 'none'} strokeWidth={play ? 2 : 2.6} />
-      <T v="bodyB" numberOfLines={1} adjustsFontSizeToFit style={styles.actionLabel}>
+      <Icon size={play ? 15 : 18} color={color} fill={play ? color : 'none'} strokeWidth={play ? 2 : 2.4} />
+      <T v="bodyB" color={color} numberOfLines={1} adjustsFontSizeToFit style={styles.actionLabel}>
         {label}
       </T>
-    </Pressable>
+    </PressFeedback>
   )
 }
 
@@ -72,6 +96,7 @@ export default function Home() {
 
   return (
     <Screen
+      backdrop={<SkyWash />}
       bottomSpace={TAB_SPACE}
       contentContainerStyle={styles.content}
       onRefresh={refresh.onRefresh}
@@ -79,19 +104,19 @@ export default function Home() {
     >
       <View style={styles.header}>
         <Image
-          source={require('@/assets/brand/logo.svg')}
+          source={require('@/assets/brand/enso.svg')}
           style={styles.logo}
           contentFit="contain"
           accessibilityLabel="Oto"
         />
-        <Pressable
+        <PressFeedback
           onPress={() => router.navigate('/profile')}
           accessibilityRole="button"
           accessibilityLabel="Profile"
-          style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
+          style={styles.profile}
         >
           <UserRound size={20} color={C.muted} />
-        </Pressable>
+        </PressFeedback>
       </View>
 
       {loading ? (
@@ -107,9 +132,9 @@ export default function Home() {
 
           <View style={styles.actions}>
             {wallet.account ? (
-              <HomeAction icon={Plus} label="Buy" onPress={() => router.navigate('/discover')} />
+              <HomeAction icon={Plus} label="Buy" onPress={() => router.navigate('/discover')} primary />
             ) : (
-              <HomeAction icon={Wallet} label="Connect wallet" onPress={connect} />
+              <HomeAction icon={Wallet} label="Connect wallet" onPress={connect} primary />
             )}
             <HomeAction icon={Play} label="Today’s news" onPress={() => router.push('/radio')} play />
           </View>
@@ -126,15 +151,18 @@ export default function Home() {
                   </Enter>
                 ))
               : suggestions.length > 0 && (
-                  <Section title="Popular to start">
-                    <View>
-                      {suggestions.map((a, i) => (
-                        <Enter key={a.id} i={i}>
-                          <AssetRow asset={a} symbolOnly />
-                        </Enter>
-                      ))}
-                    </View>
-                  </Section>
+                  <>
+                    <T v="caption" color={C.muted} style={styles.sectionTitle}>
+                      Popular to start
+                    </T>
+                    <Enter i={1}>
+                      <View style={styles.cards}>
+                        {suggestions.map((a) => (
+                          <AssetCard key={a.id} asset={a} />
+                        ))}
+                      </View>
+                    </Enter>
+                  </>
                 )}
           </View>
         </>
@@ -143,7 +171,7 @@ export default function Home() {
       {!usingSamples() && (
         <View style={styles.attribution}>
           <T v="caption" color={C.muted} style={styles.attributionLabel}>
-            Price data by
+            Prices by
           </T>
           <CoinGeckoBadge variant="light" style={styles.attributionBadge} />
         </View>
@@ -171,22 +199,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 0,
   },
+  wash: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
   header: {
-    height: 64,
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   logo: {
-    height: 64,
-    width: (64 * 220) / 268,
-    marginLeft: -4,
+    width: 46,
+    height: 46,
+    marginLeft: -2,
   },
   profile: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: C.surface,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.borderSky,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -199,12 +235,15 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 24,
-    backgroundColor: C.surface,
+    backgroundColor: C.surfaceSkySoft,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 8,
+  },
+  actionPrimary: {
+    backgroundColor: C.primary,
   },
   actionLabel: {
     fontSize: 16,
@@ -216,13 +255,22 @@ const styles = StyleSheet.create({
   holdings: {
     marginTop: 24,
   },
+  sectionTitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 10,
+  },
+  cards: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   attribution: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    // The badge's 44pt touch area places the visible 18pt lockup 8pt below the rows.
-    marginTop: -5,
+    // The badge's 44pt touch area already adds 13pt above the 18pt lockup.
+    marginTop: 3,
   },
   attributionLabel: {
     fontSize: 12,

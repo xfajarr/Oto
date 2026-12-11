@@ -7,6 +7,7 @@ import { chunkText, rankVoices } from './voice-rank'
 import { outToTokens, usdToUsdcUnits } from './jupiter'
 
 import { ottoTake, rangeDelta } from './take'
+import { sparkPoints } from './spark'
 
 describe('api fixtures fallback', () => {
   it('serves sample data when EXPO_PUBLIC_API_URL is unset', async () => {
@@ -151,5 +152,15 @@ describe('news buckets', () => {
     expect(bucketOf('2026-12-11T11:30:00Z', ref)).toBe('Last hour')
     expect(bucketOf('2026-12-11T01:00:00Z', ref)).toBe('Today')
     expect(bucketOf('2026-12-09T12:00:00Z', ref)).toBe('Earlier')
+  })
+})
+
+describe('sparkPoints', () => {
+  it('fits values into the box, highest at the top', () => {
+    expect(sparkPoints([1, 3, 2], 83, 26)).toBe('1.5,24.5 41.5,1.5 81.5,13')
+  })
+  it('draws nothing without two points and centres a flat line', () => {
+    expect(sparkPoints([5], 83, 26)).toBe('')
+    expect(sparkPoints([5, 5], 83, 26)).toBe('1.5,13 81.5,13')
   })
 })

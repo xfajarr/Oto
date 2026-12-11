@@ -329,6 +329,7 @@ export function Screen({
   children,
   scroll = true,
   bg = C.bg,
+  backdrop,
   footer,
   bottomSpace = 0,
   contentContainerStyle,
@@ -338,6 +339,8 @@ export function Screen({
   children: ReactNode
   scroll?: boolean
   bg?: string
+  /** Sits behind the content and under the status bar; does not scroll. */
+  backdrop?: ReactNode
   /** Floats over the content (no backdrop); pair with bottomSpace so the last item can scroll clear of it. */
   footer?: ReactNode
   bottomSpace?: number
@@ -347,6 +350,7 @@ export function Screen({
 }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={['top']}>
+      {backdrop}
       {scroll ? (
         <ScrollView
           contentContainerStyle={[

@@ -82,7 +82,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
       <View style={styles.tabs} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {state.routes.map((route, index) => {
           const focused = state.index === index
-          const color = focused ? C.text : C.tertiary
+          const color = focused ? C.primary : C.tertiary
           const label = descriptors[route.key].options.title ?? route.name
           return (
             <Pressable

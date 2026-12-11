@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="196" height="196" viewBox="0 0 196 196" role="img">
+<title>Oto · Ensō</title>
+<g transform="translate(-2 -2)">
+<path d="M169 148 C182 128 185 109 181 85 C176 45 144 16 107 14 C60 10 22 44 18 89 C16 113 17 122 23 135 C34 159 59 177 87 182 C108 187 134 184 151 174 C139 184 112 193 86 190 C37 186 3 146 5 101 C5 77 12 56 26 39 C44 17 68 6 92 5 C140 1 181 32 190 77 C196 103 188 131 169 148 Z M13 119 Q18 147 42 166 Q22 152 15 133 Z" fill="#1F1D1A" fill-rule="evenodd"/>
+<g transform="translate(54 48) scale(0.91)" fill="none" stroke="#1F1D1A" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M49 2 L51 5"/><path d="M17 16 H83"/><path d="M29 25 L34 34"/><path d="M71 25 L65 34"/><path d="M3 41 H97"/>
+<path d="M17 54 V98"/><path d="M17 54 H83 V96 Q83 98 80 97"/><path d="M19 76 H81"/><path d="M17 98 H83"/>
+</g>
+<circle cx="165" cy="163" r="6.3" fill="#C23B22"/>
+</g>
+</svg>
