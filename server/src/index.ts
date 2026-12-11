@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, pickProvider, rulesDigest, sha256Hex, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints,  lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, sha256Hex, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints,  lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
@@ -31,7 +31,7 @@ app.use('*', async (c, next) => {
 
 // Workers Cache API wrapper: cache the JSON result of `fn` for `ttl` seconds.
 // lkg = also keep a last-known-good copy in KV: refreshed on every success, served if `fn` throws.
-type Kv = { get(k: string, t: 'json'): Promise<any>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void> }
+type Kv = { get(k: string, t: 'json' | 'arrayBuffer'): Promise<any>; put(k: string, v: string | ArrayBuffer, o?: { expirationTtl?: number }): Promise<void> }
 async function cached<T>(c: { env?: any; executionCtx: { waitUntil(p: Promise<unknown>): void } }, key: string, ttl: number, fn: () => Promise<T>, lkg = false): Promise<T> {
   const req = new Request('https://cache.oto.local/' + encodeURIComponent(key))
   const hit = await (caches as any).default.match(req)
@@ -189,12 +189,12 @@ async function news(c: any, ids: Curated[]) {
   return cached(c, 'news2:' + key, 600, async () => {
     // CoinGecko /news can repeat a story: dedupe by URL on every path, newest first
     const uniq = (xs: NewsItem[]) => [...new Map(xs.map(n => [n.url, n])).values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-    const general = async () => uniq(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))
+    const general = async () => relevantFirst(uniq(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null)))
     if (!ids.length) return general()
     const per = await Promise.all(ids.map(async a => parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id)))
-    const own = per.flat()
-    const out = own.length ? own : await general() // no coverage for these assets -> general news, assetId null
-    return uniq(out).slice(0, 20)
+    const own = withinHours(per.flat(), new Date(), 14 * 24) // a year-old headline under a live price reads as today's news
+    const out = own.length ? uniq(own) : await general() // no fresh coverage for these assets -> general news, assetId null
+    return out.slice(0, 20)
   })
 }
 app.get('/v1/news', async c => c.json({ items: await news(c, await pick(c, c.req.query('ids'), 0)), attribution: ATTRIBUTION }))
@@ -217,8 +217,19 @@ async function weekend(c: any, assets: Curated[]): Promise<WeekendMove[]> {
 }
 app.get('/v1/weekend-tape', async c => c.json({ items: await weekend(c, await pick(c, c.req.query('ids'))), attribution: ATTRIBUTION }))
 
-// ponytail: brief is cached 30 min so its MP3 (keyed by text hash) is reused instead of re-synthesized on every price tick
-const brief = (c: any) => cached(c, 'brief:' + (c.req.query('ids') ?? ''), 1800, () => buildBriefNow(c))
+// One brief per hour shared through KV, so every data center asks for the same lines the cron already voiced.
+const hourSlot = () => Math.floor(Date.now() / 3600_000)
+const brief = (c: any) => {
+  const key = `brief:${c.req.query('ids') ?? ''}:${hourSlot()}`
+  return cached(c, key, 3600, async () => {
+    const kv: Kv | undefined = c.env?.OTO_KV
+    const shared = await kv?.get(key, 'json').catch(() => null)
+    if (shared) return shared as Awaited<ReturnType<typeof buildBriefNow>>
+    const b = await buildBriefNow(c)
+    await kv?.put(key, JSON.stringify(b), { expirationTtl: 7200 }).catch(() => {})
+    return b
+  })
+}
 async function buildBriefNow(c: any) {
   const ids = c.req.query('ids')
   const assets = await pick(c, ids, 3)
@@ -234,16 +245,25 @@ app.get('/v1/brief', async c => c.json({ ...(await brief(c)), attribution: ATTRI
 
 // Cached MP3 (voice + text hash). Synthesis (paid/neuron-metered) happens only on a cache miss.
 const inflight = new Map<string, Promise<ArrayBuffer | null>>()
-/** Cached MP3 for (voice, text). Synthesizes once per text even if requests race; null when TTS fails. */
-async function getAudio(c: any, v: NonNullable<ReturnType<typeof parseVoice>>, t: string, ttl: number) {
+/** Cached MP3 for (voice, text). Synthesizes once per text even if requests race; null when TTS fails.
+ * keep = also store it in KV (global), for audio the cron pre-voices. */
+async function getAudio(c: any, v: NonNullable<ReturnType<typeof parseVoice>>, t: string, ttl: number, keep = false) {
   const key = new Request(await ttsCacheUrl(v.id, t))
   const hit = await (caches as any).default.match(key)
   if (hit) return { audio: await hit.arrayBuffer() as ArrayBuffer, hit: true }
+  const kv: Kv | undefined = c.env?.OTO_KV
+  const kvKey = 'tts:' + key.url.split('/').pop()
+  const stored: ArrayBuffer | null = await kv?.get(kvKey, 'arrayBuffer').catch(() => null) ?? null
+  if (stored?.byteLength) {
+    c.executionCtx.waitUntil((caches as any).default.put(key, new Response(stored, { headers: { 'content-type': 'audio/mpeg', 'cache-control': `max-age=${ttl}` } })))
+    return { audio: stored, hit: true }
+  }
   // waitUntil keeps synthesis running (and caching) if the app gives up waiting.
   let job = inflight.get(key.url)
   if (!job) {
     job = synthesize(v, t, c.env).then(async a => {
       if (a?.byteLength) await (caches as any).default.put(key, new Response(a, { headers: { 'content-type': 'audio/mpeg', 'cache-control': `max-age=${ttl}` } }))
+      if (a?.byteLength && keep) await kv?.put(kvKey, a, { expirationTtl: ttl }).catch(() => {})
       return a
     }).finally(() => inflight.delete(key.url))
     inflight.set(key.url, job)
@@ -316,7 +336,8 @@ async function digest(c: any, ids: string | undefined) {
   const d = await cached<{ generatedAt: string; source: string; bullets: Bullet[] }>(c, 'digest:' + assets.map(a => a.id).join(','), 1800, async () => {
     let items = withinHours(await news(c, assets), now)
     if (!items.length && assets.length) items = withinHours(await news(c, []), now) // nothing fresh for these assets -> general news
-    const ctx = assets.filter(a => m[a.id]).map(a => `${a.symbol}: $${m[a.id].priceUsd.toFixed(2)}, ${m[a.id].change24hPct.toFixed(1)}% in 24h`)
+    const ctx = assets.filter(a => m[a.id]).map(a => { const p = m[a.id].change24hPct
+      return `${a.symbol}: $${m[a.id].priceUsd.toFixed(2)}${p == null ? '' : `, ${p.toFixed(1)}% in 24h`}` })
     items = rankRelevant(items).slice(0, 15) // relevance first; only top up with generic news if <3 relevant
     const p = pickProvider(c.env) // DeepInfra > OpenAI > Workers AI (free tier) > rules
     const llm = !items.length ? null : p ? await llmDigest(items, ctx, p) : c.env.AI ? await aiDigest(items, ctx, c.env.AI) : null
@@ -376,7 +397,19 @@ app.get('/v1/portfolio/:wallet', async c => {
 // (Cache API is per data center, so the cron can't warm it for users elsewhere; KV is global.)
 async function scheduled(_: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
   const c = { env, executionCtx: ctx, req: { query: () => undefined } }
-  await Promise.allSettled([markets(c), snapshot(c), jup(c)])
+  await Promise.allSettled([markets(c), snapshot(c), jup(c), voiceBrief(c)])
+}
+
+// Voice the default (no wallet) brief once an hour so Morning Radio starts on a cache hit, not a cold synthesis.
+async function voiceBrief(c: any) {
+  const kv: Kv | undefined = c.env.OTO_KV
+  const v = parseVoice(undefined)
+  if (!kv || !v || !isAvailable(v, c.env)) return
+  const mark = 'voiced:' + hourSlot()
+  if (await kv.get(mark, 'json').catch(() => null)) return
+  await kv.put(mark, '1', { expirationTtl: 7200 }) // claim the slot first so the next minute's run doesn't redo it
+  const b = await brief(c)
+  for (const line of b.segments.flatMap((s: { lines: string[] }) => s.lines)) await getAudio(c, v, line, 86400, true)
 }
 
 export default { fetch: app.fetch, scheduled }

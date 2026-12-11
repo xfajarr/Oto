@@ -2,7 +2,7 @@ import { CURATED } from './assets'
 // Pure helpers: CoinGecko parsing, weekend-tape math, brief generation.
 export const ATTRIBUTION = 'Data by CoinGecko'
 
-export type Market = { priceUsd: number; change24hPct: number; sparkline: number[]; logoUrl: string | null; marketCapUsd: number | null; volume24hUsd: number | null }
+export type Market = { priceUsd: number; change24hPct: number | null; sparkline: number[]; logoUrl: string | null; marketCapUsd: number | null; volume24hUsd: number | null }
 // /coins/markets?sparkline=true rows
 export function parseMarkets(rows: any[]): Record<string, Market> {
   const out: Record<string, Market> = {}
@@ -10,7 +10,7 @@ export function parseMarkets(rows: any[]): Record<string, Market> {
     if (typeof r?.current_price !== 'number') continue
     out[r.id] = {
       priceUsd: r.current_price,
-      change24hPct: r.price_change_percentage_24h ?? 0,
+      change24hPct: r.price_change_percentage_24h ?? null, // null = CoinGecko has no 24h change; the app shows a dash
       sparkline: r.sparkline_in_7d?.price ?? [],
       logoUrl: r.image ?? null, // /coins/markets `image` is the coin's large logo
       marketCapUsd: r.market_cap ?? null, volume24hUsd: r.total_volume ?? null,
@@ -186,7 +186,8 @@ export function buildBrief(now: Date, held: BriefAsset[], assetNews: NewsItem[],
       ...x.bullets.slice(0, 3).map((b, i) => `${NUM_WORDS[i]}: ${cleanHeadline(b.text, src.get(b.newsIds[0]) ?? '')}.`)] })
   }
   for (const h of held) {
-    const lines = [lineWho(h.id, h.symbol, h.name, `is trading at ${spokenUsd(h.m.priceUsd)}, ${spokenPct(h.m.change24hPct)} in the last 24 hours.`)]
+    const move = h.m.change24hPct == null ? '' : `, ${spokenPct(h.m.change24hPct)} in the last 24 hours`
+    const lines = [lineWho(h.id, h.symbol, h.name, `is trading at ${spokenUsd(h.m.priceUsd)}${move}.`)]
     const n = newestFor(assetNews, h.id)
     if (n) lines.push(`Latest headline${recency(n.publishedAt, now)}: ${cleanHeadline(n.title, n.source)}.`)
     segments.push({ label: h.symbol, assetId: h.id, lines })
@@ -246,13 +247,13 @@ export function change1h(pts: Point[]): number | null {
   return base ? (last.value / base.value - 1) * 100 : null
 }
 // Objective rule: |1h| >= 3% (from 1D chart points) or |24h| >= 7%. Headlines are attached later.
-export function breakingMoves(rows: { assetId: string; symbol: string; change24hPct: number; day: Point[] }[]): Breaking[] {
+export function breakingMoves(rows: { assetId: string; symbol: string; change24hPct: number | null; day: Point[] }[]): Breaking[] {
   const out: Breaking[] = []
   for (const r of rows) {
     const h = change1h(r.day)
     const cands: [number, 1 | 24][] = []
     if (h !== null && Math.abs(h) >= 3) cands.push([h, 1])
-    if (Math.abs(r.change24hPct) >= 7) cands.push([r.change24hPct, 24])
+    if (r.change24hPct != null && Math.abs(r.change24hPct) >= 7) cands.push([r.change24hPct, 24])
     const best = cands.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]))[0]
     if (best) out.push({ assetId: r.assetId, symbol: r.symbol, kind: 'move', changePct: best[0], windowHours: best[1], headline: null })
   }
@@ -357,6 +358,8 @@ const RELEVANT = new RegExp('\\b(' + [
   'equit(?:y|ies)', 'stocks?', 'stock market', 'fed', 'federal reserve', 'fomc', 'interest rates?', 'rate (?:cuts?|hikes?)',
   'inflation', 'cpi', 'wall street'].join('|') + ')\\b', 'i')
 export const isRelevant = (n: NewsItem) => n.assetId !== null || RELEVANT.test(n.title)
+// Whole feed, items about stocks/RWAs first: a crypto-heavy source still leads with what this app is about.
+export const relevantFirst = (news: NewsItem[]) => [...news.filter(isRelevant), ...news.filter(n => !isRelevant(n))]
 // Relevant items (newest first), topped up with the newest remaining items when fewer than `min` are relevant.
 export function rankRelevant(news: NewsItem[], min = 3): NewsItem[] {
   const sorted = [...news].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))

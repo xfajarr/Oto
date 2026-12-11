@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { aiDigest, chunkText, concatBytes, isAvailable, listVoices, parseVoice, synthesize, ttsCacheUrl, cleanHeadline, recency, spokenName, spokenPct, spokenUsd, breakingMoves, briefText, change1h, isRelevant, rankRelevant, llmDigest, newestFor, pickProvider, speak, rulesDigest, validateDigest, withinHours, buildBrief, digestPrompt, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, toIso, lastFridayClose, usMarketOpen, effectiveMultiplier, parseJupPrices, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove } from '../src/lib'
+import { aiDigest, chunkText, concatBytes, isAvailable, listVoices, parseVoice, synthesize, ttsCacheUrl, cleanHeadline, recency, spokenName, spokenPct, spokenUsd, breakingMoves, briefText, change1h, isRelevant, rankRelevant, relevantFirst, llmDigest, newestFor, pickProvider, speak, rulesDigest, validateDigest, withinHours, buildBrief, digestPrompt, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, toIso, lastFridayClose, usMarketOpen, effectiveMultiplier, parseJupPrices, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove } from '../src/lib'
 
 // Handwritten fixtures matching documented CoinGecko shapes.
 const marketsRows = [
@@ -20,6 +20,9 @@ describe('parsing', () => {
     const m = parseMarkets(marketsRows)
     expect(Object.keys(m)).toEqual(['nvidia-xstock'])
     expect(m['nvidia-xstock']).toEqual({ priceUsd: 131.08, change24hPct: -6.8567, sparkline: [150, 140, 131.08], logoUrl: 'https://img/l.png', marketCapUsd: 5, volume24hUsd: 7 })
+  })
+  it('markets keeps a missing 24h change as null, not 0', () => {
+    expect(parseMarkets([{ id: 'x', current_price: 1 }]).x.change24hPct).toBeNull()
   })
   it('news maps fields and drops untitled', () => {
     expect(parseNews(newsRows, 'nvidia-xstock')).toEqual([{ id: 'https://x.test/a', assetId: 'nvidia-xstock', title: 'NVIDIA xStock balance adjustment', source: 'Tree News', url: 'https://x.test/a', publishedAt: '2026-12-01T22:25:00Z' }])
@@ -100,6 +103,10 @@ describe('brief', () => {
     expect(m.segments[2].lines[1]).toBe('Nvidia fell 0.0 percent'.replace('fell 0.0', 'rose 10.0') + ', from about 100 dollars to about 110 dollars.')
     expect(buildBrief(MON, [nv, ts], [], [], {}).segments[0].lines[1]).toBe("Here's your Oto brief for your 2 holdings.")
     expect(buildBrief(new Date('2026-12-09T09:00:00Z'), [nv], own, w).segments.map(s => s.label)).toEqual(['Intro', 'NVDAx', 'Outro'])
+  })
+  it('unknown 24h change is left out of the spoken line', () => {
+    const quiet = { ...nv, m: { ...nv.m, change24hPct: null } }
+    expect(buildBrief(MON, [quiet], [], []).segments[1].lines[0]).toBe("Nvidia's token, NVDAx, is trading at about 131 dollars.")
   })
   it('number formatting', () => {
     expect(spokenUsd(133.04)).toBe('about 133 dollars')
@@ -272,6 +279,11 @@ describe('digest', () => {
       g('r2', 'Gold hits record', '2026-12-08T06:00:00Z'), g('r3', 'Tesla stock slides', '2026-12-08T04:00:00Z'), g('c2', 'Solana NFT sales', '2026-12-08T10:00:00Z')]
     expect(rankRelevant(pool).map(n => n.id)).toEqual(['r2', 'r1', 'r3']) // 3 relevant -> no generic items
     expect(rankRelevant(pool.slice(0, 3)).map(n => n.id)).toEqual(['r2', 'r1', 'c1']) // 2 relevant -> top up with newest generic
+  })
+  it('relevantFirst keeps the whole feed, stock items first, order kept within each group', () => {
+    const g = (id: string, title: string) => mk(id, null, title, 'x')
+    const feed = [g('c1', 'Bitcoin whales move coins'), g('r1', 'Tesla stock slides'), g('c2', 'Solana NFT sales'), g('r2', 'Gold hits record')]
+    expect(relevantFirst(feed).map(n => n.id)).toEqual(['r1', 'r2', 'c1', 'c2'])
   })
   it('LLM prompt names the audience and still forbids new facts', () => {
     const sys = digestPrompt(news, []).system
