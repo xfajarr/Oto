@@ -19,8 +19,9 @@ import { Attribution, IconButton, Logo, PrimaryButton, T, usd } from '@/componen
 import { C, SORA_CARD } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
 import { simulateBuy, useDemoBuy } from '@/lib/demo'
-import { refreshPortfolioSoon, useAsset } from '@/lib/api'
+import { refreshPortfolioSoon, useAsset, usePrices } from '@/lib/api'
 import { getQuote, getSwapTransaction, outToTokens } from '@/lib/jupiter'
+import { isWalletCancel } from '@/lib/wallet-error'
 
 const PRESETS = [5, 10, 25, 50]
 
@@ -28,9 +29,8 @@ export function friendlyError(e: unknown): string {
   const m = String((e as Error)?.message ?? e).toLowerCase()
   if (m === 'quote_failed') return 'We could not get a price right now. Please try again in a moment.'
   if (m === 'swap_failed') return 'Jupiter could not build this trade. Try a different amount or try again soon.'
-  if (/declin|reject|cancel|denied|user/.test(m)) return 'You cancelled it in your wallet. Nothing was spent.'
   if (/insufficient|simulat|0x1\b/.test(m)) return 'Not enough USDC in your wallet for this trade.'
-  return 'Something went wrong and nothing was spent. Please try again.'
+  return 'Something went wrong. Please try again.'
 }
 
 export default function Buy() {
@@ -41,6 +41,8 @@ export default function Buy() {
   const qc = useQueryClient()
   const wallet = useSeekerWallet()
   const { data: a } = useAsset(id)
+  // Same live tick as the asset page, so the two prices agree.
+  const price = usePrices([id]).data?.prices[id]?.price ?? a?.priceUsd ?? 0
   const { data: portfolio } = usePortfolio(wallet.account?.address)
   const [amount, setAmount] = useState(10)
   const [custom, setCustom] = useState(false) // ruler only after the user asks for another amount
@@ -48,6 +50,7 @@ export default function Buy() {
   const [quoteErr, setQuoteErr] = useState<{ key: string; msg: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [cancelled, setCancelled] = useState(false)
   const [signature, setSignature] = useState('')
   const [failed, setFailed] = useState('')
   const { data: demo = 'off' } = useDemoBuy()
@@ -75,6 +78,7 @@ export default function Buy() {
   async function confirm() {
     if (!a || !quote) return
     setError('')
+    setCancelled(false)
     setBusy(true)
     try {
       if (demo !== 'off') {
@@ -108,10 +112,15 @@ export default function Buy() {
         setTimeout(() => refreshPortfolioSoon(qc, account.address).catch(() => {}), ms)
       setSignature(sig)
     } catch (e) {
+      if (isWalletCancel(e)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
+        setCancelled(true)
+        return
+      }
       const msg = String((e as Error)?.message ?? '')
       const text = /^You (have|need)/.test(msg) ? msg : friendlyError(e)
-      // A wallet cancel or a funds shortfall keeps the user on the sheet. Anything else gets the failed screen.
-      if (/cancelled it|^You (have|need)/.test(text)) setError(text)
+      // A funds shortfall keeps the user on the sheet. Anything else gets the failed screen.
+      if (/^You (have|need)/.test(text)) setError(text)
       else setFailed(text)
     } finally {
       setBusy(false)
@@ -120,17 +129,16 @@ export default function Buy() {
 
   const name = a?.name.replace(' xStock', '') ?? 'asset'
   // Opened from an asset page: pop back to it. Opened cold (deep link): there's nothing to pop, go Home.
-  const leave = () => (router.canGoBack() ? router.dismissAll() : router.replace('/'))
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/'))
   const done = !!signature
 
-  if (failed)
-    return <BuyFailedMoment reason={`${failed} Nothing was spent.`} onRetry={() => setFailed('')} onClose={leave} />
+  if (failed) return <BuyFailedMoment reason={failed} onRetry={() => setFailed('')} onClose={leave} />
 
   if (done)
     return (
       <BuySuccessMoment
         amount={`$${amount}`}
-        price={usd(a?.priceUsd ?? 0)}
+        price={usd(price)}
         got={quote ? `${(quote.units * multiplier).toFixed(4)} ${a?.symbol ?? ''}` : '—'}
         onDone={leave}
         onSolscan={
@@ -204,7 +212,7 @@ export default function Buy() {
                 </T>
                 {a && (
                   <T v="caption" color={C.muted} style={{ fontVariant: ['tabular-nums'] }}>
-                    {a.symbol} · {usd(a.priceUsd)}
+                    {a.symbol} · {usd(price)}
                   </T>
                 )}
               </View>
@@ -360,6 +368,13 @@ export default function Buy() {
               <T v="caption" color={C.onDownBg}>
                 {quoteError}
               </T>
+            )}
+            {cancelled && (
+              <Animated.View entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}>
+                <T v="caption" color={C.muted} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
+                  Cancelled. Nothing was sent.
+                </T>
+              </Animated.View>
             )}
             {!!error && (
               <View style={{ backgroundColor: C.downBg, borderRadius: 16, padding: 12, gap: 8 }}>

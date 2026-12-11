@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { type ComponentRef, useRef, useState } from 'react'
 import { ScrollView, useWindowDimensions, View } from 'react-native'
@@ -8,9 +9,10 @@ import { Button } from '@/components/Button'
 import { PressFeedback } from '@/components/PressFeedback'
 import { SkyCard } from '@/components/SkyCard'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { SkyWash, T } from '@/components/ui'
+import { Enter, SkyWash, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { finishOnboarding } from '@/lib/onboarding'
+import { isWalletCancel } from '@/lib/wallet-error'
 
 const PAGES = [
   {
@@ -41,6 +43,8 @@ export default function Onboarding() {
   const reduced = useReducedMotion()
   const pager = useRef<ComponentRef<typeof ScrollView>>(null)
   const [index, setIndex] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
   const last = index === PAGES.length - 1
   const artSize = Math.min(width - 48, Math.max(156, height - insets.top - insets.bottom - 370))
   const done = () => finishOnboarding(qc)
@@ -51,12 +55,18 @@ export default function Onboarding() {
   }
 
   const connect = async () => {
+    setNote('')
+    setBusy(true)
     try {
       await wallet.connect()
-    } catch {
-      // Cancelled in the wallet: still let them in to explore.
+      done()
+    } catch (e) {
+      // Stay on this slide: they can try again or explore first.
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
+      setNote(isWalletCancel(e) ? 'Connection cancelled.' : "Couldn't reach your wallet. Try again.")
+    } finally {
+      setBusy(false)
     }
-    done()
   }
 
   const dots = (
@@ -161,11 +171,18 @@ export default function Onboarding() {
       </ScrollView>
 
       <View style={{ paddingHorizontal: 24, paddingBottom: Math.max(insets.bottom, 16), gap: 8 }}>
+        {!!note && index !== 1 && (
+          <Enter key={note}>
+            <T v="caption" color={C.muted} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
+              {note}
+            </T>
+          </Enter>
+        )}
         {index === 1 ? (
           <Button label="Next" onPress={() => goTo(index + 1)} />
         ) : (
           <>
-            <Button label="Connect wallet" onPress={connect} />
+            <Button label={busy ? 'Waiting for your wallet…' : 'Connect wallet'} disabled={busy} onPress={connect} />
             <Button label="Explore first" variant="ghost" onPress={done} />
           </>
         )}

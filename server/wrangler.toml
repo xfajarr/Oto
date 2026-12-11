@@ -7,6 +7,10 @@ routes = [{ pattern = "oto-api.pangotrade.xyz", custom_domain = true }]
 workers_dev = false
 preview_urls = false
 
+# public/icon.png is the app icon the Seeker wallet shows on its connect prompt (identity.icon, relative to this origin).
+[assets]
+directory = "./public"
+
 [vars]
 # COINGECKO_API_KEY is a secret: `wrangler secret put COINGECKO_API_KEY`; local dev reads .dev.vars (or .env)
 

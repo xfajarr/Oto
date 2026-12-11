@@ -16,18 +16,19 @@ export function AssetCard({ asset }: { asset: Asset }) {
   // Sample history is synthetic, so the line is drawn from live data only.
   const live = !usingSamples()
   const history = useAsset(asset.id).data?.sparkline7d
-  const points = live && history ? sparkPoints(history, width, SPARK_HEIGHT) : ''
-  const up = asset.change24hPct >= 0
+  // Last 24 hourly points of the 7d series, so the line matches the 24h change pill.
+  const points = live && history ? sparkPoints(history.slice(-24), width, SPARK_HEIGHT) : ''
   const name = asset.name.replace(' xStock', '')
   const price = usd(asset.priceUsd)
-  const change = `${up ? '+' : '−'}${Math.abs(asset.change24hPct).toFixed(1)}%`
+  const pct = asset.change24hPct
+  const change = pct ? `${pct >= 0 ? 'up' : 'down'} ${Math.abs(pct).toFixed(1)}% today` : 'no change data'
 
   return (
     <PressFeedback
       scale
       onPress={() => router.push(`/asset/${asset.id}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${price}, ${change} today`}
+      accessibilityLabel={`${name}, ${price}, ${change}`}
       style={styles.card}
     >
       <View style={styles.top}>

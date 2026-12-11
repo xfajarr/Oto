@@ -8,6 +8,7 @@ import { outToTokens, usdToUsdcUnits } from './jupiter'
 
 import { ottoTake, rangeDelta } from './take'
 import { sparkPoints } from './spark'
+import { isWalletCancel } from './wallet-error'
 
 describe('api fixtures fallback', () => {
   it('serves sample data when EXPO_PUBLIC_API_URL is unset', async () => {
@@ -162,5 +163,16 @@ describe('sparkPoints', () => {
   it('draws nothing without two points and centres a flat line', () => {
     expect(sparkPoints([5], 83, 26)).toBe('')
     expect(sparkPoints([5, 5], 83, 26)).toBe('1.5,13 81.5,13')
+  })
+})
+
+describe('wallet cancel', () => {
+  it('treats Seeker Connect and MWA declines as a cancel, real failures not', () => {
+    for (const code of ['cancelled', 'request-declined', 'authorization-declined', 'session-closed', -1, -3])
+      expect(isWalletCancel({ code, message: '' })).toBe(true)
+    expect(isWalletCancel(new Error('User declined the request'))).toBe(true)
+    expect(isWalletCancel({ code: 'no-wallet-found', message: 'No wallet found' })).toBe(false)
+    expect(isWalletCancel(new Error('swap_failed'))).toBe(false)
+    expect(isWalletCancel(undefined)).toBe(false)
   })
 })

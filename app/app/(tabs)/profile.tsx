@@ -5,10 +5,8 @@ import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import {
-  Bell,
   Check,
   ChevronRight,
-  Clock,
   Code,
   Copy,
   FileText,
@@ -39,7 +37,12 @@ import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { useRadioVoice } from '@/lib/voices'
 
-const REPO = 'https://github.com/xfajarr/Oto'
+const HOW = [
+  'Otto reads you a one-minute Morning Radio about what you own.',
+  'Prices, charts and news come from CoinGecko.',
+  'Buys swap USDC through Jupiter. You sign each one in your Seeker wallet.',
+  'Otto shares facts, never advice to buy or sell.',
+]
 const LOW_SOL = 0.005
 
 type Pill = { text: string; tone?: 'muted' | 'good' | 'warn' | 'info' }
@@ -133,6 +136,7 @@ export default function Profile() {
   const [copied, setCopied] = useState(false)
   const [dev, setDev] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
+  const [showHow, setShowHow] = useState(false)
   const [verify, setVerify] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle')
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -276,20 +280,32 @@ export default function Profile() {
       </Rows>
 
       <Rows title="Morning Radio">
-        <Row icon={Clock} label="Radio time" pill={{ text: 'Soon' }} />
-        <Divider />
         <Row
           icon={Mic}
           label="Otto's voice"
           pill={{ text: radioVoice.voice?.label ?? 'On-device', tone: 'info' }}
           onPress={() => router.push('/voices')}
         />
-        <Divider />
-        <Row icon={Bell} label="Notifications" pill={{ text: 'Soon' }} />
       </Rows>
 
       <Rows title="About">
-        <Row icon={FileText} label="How Oto works" onPress={() => WebBrowser.openBrowserAsync(REPO)} />
+        <Row
+          icon={FileText}
+          label="How Oto works"
+          pill={{ text: showHow ? 'Hide' : 'Show' }}
+          onPress={() => setShowHow((v) => !v)}
+        />
+        {showHow && (
+          <View style={{ paddingLeft: 46, paddingRight: 16, paddingBottom: 12, gap: 8 }}>
+            {HOW.map((line, i) => (
+              <Enter key={line} i={i}>
+                <T v="caption" color={C.muted}>
+                  {line}
+                </T>
+              </Enter>
+            ))}
+          </View>
+        )}
         <Divider />
         <Row icon={Info} label="Not financial advice" />
         {!!address && (

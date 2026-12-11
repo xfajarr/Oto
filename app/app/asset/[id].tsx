@@ -38,6 +38,7 @@ import { C, F, SORA_CARD } from '@/constants/theme'
 import { useAsset, useChart, useNews, usePrices } from '@/lib/api'
 import { LIVE_WINDOW, ottoTake, type Range, TF_PHRASE } from '@/lib/take'
 
+const NEWS_MAX_AGE_MS = 14 * 86_400_000
 const TFS = ['Live', '1D', '1W', '1M', '3M', '1Y', 'ALL'] as const satisfies readonly Range[]
 
 export default function AssetScreen() {
@@ -47,7 +48,10 @@ export default function AssetScreen() {
   const aq = useAsset(id)
   const { data: a, isLoading, isError } = aq
   const nq = useNews([id])
-  const news = nq.data ?? []
+  // Only this asset's stories from the last two weeks; old or general headlines read as today's news about it.
+  const news = (nq.data ?? []).filter(
+    (n) => n.assetId === id && nq.dataUpdatedAt - Date.parse(n.publishedAt) < NEWS_MAX_AGE_MS,
+  )
   const { data: portfolio } = usePortfolio(wallet.account?.address)
   const [tf, setTf] = useState<Range>('1W')
   const live = tf === 'Live'
@@ -123,7 +127,10 @@ export default function AssetScreen() {
     },
     a?.premiumPct != null && {
       label: 'vs. the real stock',
-      value: `${a.premiumPct >= 0 ? '+' : '−'}${Math.abs(a.premiumPct).toFixed(1)}%`,
+      value:
+        Math.abs(a.premiumPct) < 0.05
+          ? 'Same'
+          : `${a.premiumPct >= 0 ? '+' : '−'}${Math.abs(a.premiumPct).toFixed(1)}%`,
       help: `How far the token's price is ${a.premiumPct >= 0 ? 'above' : 'below'} the share price on the stock exchange.`,
     },
     a?.marketOpen !== undefined && {
