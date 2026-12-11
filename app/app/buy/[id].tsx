@@ -24,7 +24,7 @@ import { getQuote, getSwapTransaction, outToTokens, type Quote, quoteDrift, tooM
 import { isWalletCancel } from '@/lib/wallet-error'
 
 const PRESETS = [5, 10, 25, 50]
-const MIN_USD = 5
+const MIN_USD = 1
 
 export function friendlyError(e: unknown): string {
   const m = String((e as Error)?.message ?? e).toLowerCase()

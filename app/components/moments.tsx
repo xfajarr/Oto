@@ -8,7 +8,7 @@ import { C } from '@/constants/theme'
 export const ONBOARDING = [
   {
     title: 'Own a slice of Nvidia, Apple and gold.',
-    body: 'From $5. Tokenized stocks on Solana, bought with USDC.',
+    body: 'From $1. Tokenized stocks on Solana, bought with USDC.',
   },
   {
     title: 'Otto reads you the news every morning.',

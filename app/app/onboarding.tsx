@@ -23,7 +23,7 @@ const PAGES = [
   },
   {
     title: 'Own a slice of real stocks',
-    body: 'Nvidia, Apple, gold and more, as tokens on Solana. Start from $5 with USDC.',
+    body: 'Nvidia, Apple, gold and more, as tokens on Solana. Start from $1 with USDC.',
     art: require('@/assets/brand/otto_head.svg'),
     fullBleed: false,
   },
