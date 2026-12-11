@@ -8,6 +8,8 @@ import { ScrollView, useWindowDimensions, View } from 'react-native'
 import Animated, {
   cancelAnimation,
   Easing,
+  FadeIn,
+  FadeOut,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
@@ -29,7 +31,7 @@ import { C, SORA_CARD } from '@/constants/theme'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
 import { DEVICE_VOICE, useRadioVoice } from '@/lib/voices'
 import { calmDays, useActivity } from '@/lib/activity'
-import { briefAudioUrl, heldIds, useBrief } from '@/lib/api'
+import { heldIds, lineAudioUrl, useBrief, usingSamples } from '@/lib/api'
 
 const BARS = [
   8, 16, 28, 20, 12, 32, 22, 10, 18, 36, 22, 14, 26, 16, 30, 12, 22, 34, 18, 10, 26, 16, 28, 20, 12, 34, 24, 12, 20, 32,
@@ -99,10 +101,10 @@ export default function Radio() {
   const { data: portfolio } = usePortfolio(wallet.account?.address)
   const ids = heldIds(portfolio)
   const { data: brief, isLoading, isError, refetch } = useBrief(ids)
-  const [speechIdx, setSpeechIdx] = useState(0)
-  const [speechPlaying, setSpeechPlaying] = useState(false)
+  const [idx, setIdx] = useState(0)
+  const [playing, setPlaying] = useState(true) // autoplay as soon as the first line is ready
+  const [onPhone, setOnPhone] = useState(false)
   const [transcript, setTranscript] = useState(false)
-  const [finished, setFinished] = useState(false)
   const { data: activity = [] } = useActivity()
   const voiceQ = useVoice()
   const voice = voiceQ.data
@@ -111,62 +113,43 @@ export default function Radio() {
     () => (brief?.segments ?? []).flatMap((s, seg) => s.lines.map((text) => ({ text, seg }))),
     [brief],
   )
-
-  // Server MP3 first (HEAD says whether TTS is available); on any failure fall back to on-device speech.
-  const radioVoice = useRadioVoice()
-  const audioEndpoint =
-    radioVoice.isLoading || radioVoice.id === DEVICE_VOICE ? null : briefAudioUrl(ids, radioVoice.id)
-  const [okUrl, setOkUrl] = useState<string | null>(null)
-  const [failUrl, setFailUrl] = useState<string | null>(null)
-  const audioUrl = okUrl === audioEndpoint ? okUrl : null
-  useEffect(() => {
-    if (!audioEndpoint) return
-    let stale = false
-    // ponytail: wait at most 10s for the AI voice; the server keeps synthesizing and caches it, so the next open is instant
-    const ac = new AbortController()
-    const t = setTimeout(() => ac.abort(), 10_000)
-    fetch(audioEndpoint, { method: 'HEAD', signal: ac.signal })
-      .then((r) => {
-        if (stale) return
-        if (r.ok) setOkUrl(audioEndpoint)
-        else setFailUrl(audioEndpoint)
-      })
-      .catch(() => !stale && setFailUrl(audioEndpoint))
-      .finally(() => clearTimeout(t))
-    return () => {
-      stale = true
-      clearTimeout(t)
-    }
-  }, [audioEndpoint])
-
-  const player = useAudioPlayer(audioUrl ? { uri: audioUrl } : null)
-  const status = useAudioPlayerStatus(player)
-  const useMp3 = !!audioUrl
-  // Server voice chosen but not yet confirmed or rejected: wait before starting any speech.
-  const deciding = !!audioEndpoint && okUrl !== audioEndpoint && failUrl !== audioEndpoint
-
-  // Approximate line timing: split the MP3 duration by character count.
-  const starts = useMemo(() => {
-    const total = lines.reduce((n, l) => n + l.text.length, 0) || 1
-    return lines.map(
-      (_, i) => (lines.slice(0, i).reduce((n, l) => n + l.text.length, 0) / total) * (status.duration || 0),
-    )
-  }, [lines, status.duration])
-  let mp3Idx = 0
-  for (let i = 0; i < starts.length; i++) if (status.currentTime >= starts[i]) mp3Idx = i
-
-  const idx = useMp3 ? mp3Idx : speechIdx
-  const playing = useMp3 ? status.playing : speechPlaying
+  const finished = lines.length > 0 && idx >= lines.length
   const current = lines[idx]
 
-  const mp3Done = useMp3 && status.didJustFinish
-  if (mp3Done && !finished) setFinished(true)
-  useEffect(() => {
-    if (mp3Done) player.seekTo(0)
-  }, [mp3Done, player])
+  // Otto's voice is fetched line by line (cached on the server), so playback starts after one short clip.
+  const radioVoice = useRadioVoice()
+  const voiceReady = !radioVoice.isLoading
+  const otto = voiceReady && !onPhone && radioVoice.id !== DEVICE_VOICE && !usingSamples()
+  const lineUrl = otto && current ? lineAudioUrl(current.text, radioVoice.id) : null
+  const player = useAudioPlayer(null)
+  const status = useAudioPlayerStatus(player)
 
   useEffect(() => {
-    if (useMp3 || !speechPlaying || !current || voiceQ.isLoading) return
+    if (lineUrl) player.replace({ uri: lineUrl })
+  }, [player, lineUrl])
+  useEffect(() => {
+    try {
+      if (lineUrl && playing) player.play()
+      else player.pause()
+    } catch {}
+  }, [player, lineUrl, playing])
+  useEffect(() => {
+    const sub = player.addListener('playbackStatusUpdate', (s) => {
+      if (s.didJustFinish) setIdx((i) => i + 1)
+    })
+    return () => sub.remove()
+  }, [player])
+  // A clip that never starts (rate limit, TTS down, offline): the phone reads the rest, and the header says so.
+  useEffect(() => {
+    if (!lineUrl || !playing) return
+    const t = setTimeout(() => {
+      if (!player.playing) setOnPhone(true)
+    }, 8000)
+    return () => clearTimeout(t)
+  }, [player, lineUrl, playing])
+
+  useEffect(() => {
+    if (!voiceReady || otto || !playing || !current || voiceQ.isLoading) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
     Speech.stop()
@@ -178,18 +161,10 @@ export default function Radio() {
       onDone: () => {
         if (cancelled) return
         // Short pause between lines so it sounds less robotic.
-        timer = setTimeout(() => {
-          if (cancelled) return
-          if (speechIdx + 1 < lines.length) setSpeechIdx(speechIdx + 1)
-          else {
-            setSpeechPlaying(false)
-            setSpeechIdx(0)
-            setFinished(true)
-          }
-        }, SPEECH_DEFAULTS.pauseMs)
+        timer = setTimeout(() => !cancelled && setIdx((i) => i + 1), SPEECH_DEFAULTS.pauseMs)
       },
       onError: () => {
-        if (!cancelled) setSpeechPlaying(false)
+        if (!cancelled) setPlaying(false)
       },
     })
     return () => {
@@ -197,27 +172,15 @@ export default function Radio() {
       clearTimeout(timer)
       Speech.stop()
     }
-  }, [useMp3, speechPlaying, speechIdx, current, lines.length, voice, voiceQ.isLoading])
+  }, [voiceReady, otto, playing, current, voice, voiceQ.isLoading])
 
-  const jump = (to: number) => {
-    const i = Math.min(Math.max(to, 0), Math.max(lines.length - 1, 0))
-    if (useMp3) player.seekTo(starts[i] ?? 0)
-    else setSpeechIdx(i)
-  }
+  const jump = (to: number) => setIdx(Math.min(Math.max(to, 0), Math.max(lines.length - 1, 0)))
   const toggle = () => {
-    if (!lines.length) return
-    if (deciding) {
-      // Don't make a tap wait on the AI voice: read it on-device now.
-      setFailUrl(audioEndpoint)
-      setSpeechPlaying(true)
-      return
-    }
-    if (useMp3) {
-      if (status.playing) player.pause()
-      else player.play()
-    } else setSpeechPlaying((p) => !p)
+    if (lines.length) setPlaying((p) => !p)
   }
   const firstOfSegment = (seg: number) => lines.findIndex((l) => l.seg === seg)
+  const tuning = isLoading || (otto && playing && idx === 0 && !status.playing && status.currentTime === 0)
+  const readBy = !voiceReady ? '' : otto ? ' · Read by Otto' : ' · Read by your phone'
 
   if (finished)
     return (
@@ -244,21 +207,28 @@ export default function Radio() {
               Morning Radio
             </T>
             <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · Read by
-              Otto
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+              {readBy}
             </T>
           </View>
           <View style={{ width: 44 }} />
         </View>
 
-        <View style={{ alignItems: 'center', marginTop: compact ? 16 : 28 }}>
-          <ListeningOtto sky size={compact ? 136 : 176} />
-          {(isLoading || deciding) && (
-            <T v="caption" color={C.muted} style={{ marginTop: 8 }}>
-              Otto is tuning in…
-            </T>
-          )}
-        </View>
+        {/* Transcript open: Otto steps aside so the controls, Call Otto and the credit fit above the gesture bar */}
+        {!transcript && (
+          <Animated.View
+            entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)}
+            exiting={FadeOut.duration(160).reduceMotion(ReduceMotion.System)}
+            style={{ alignItems: 'center', marginTop: compact ? 16 : 28 }}
+          >
+            <ListeningOtto sky size={compact ? 136 : 176} />
+          </Animated.View>
+        )}
+        {tuning && (
+          <T v="caption" color={C.muted} style={{ marginTop: 8, textAlign: 'center' }}>
+            Otto is tuning in…
+          </T>
+        )}
 
         <View style={{ marginTop: compact ? 16 : 28, gap: 8 }}>
           <T v="captionB" color={C.primary} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
@@ -308,11 +278,6 @@ export default function Radio() {
                 </T>
               </Enter>
             )
-          )}
-          {useMp3 && (
-            <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
-              AI voice
-            </T>
           )}
         </View>
 
@@ -365,9 +330,7 @@ export default function Radio() {
         />
         <PressFeedback
           onPress={() => {
-            if (useMp3) player.pause()
-            setSpeechPlaying(false)
-            Speech.stop()
+            setPlaying(false)
             router.push('/call')
           }}
           accessibilityRole="button"
@@ -385,7 +348,7 @@ export default function Radio() {
             Call Otto and ask a question
           </T>
         </PressFeedback>
-        <Attribution pill caption="Data by" />
+        <Attribution pill />
         {transcript && (
           <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
             Not investment advice

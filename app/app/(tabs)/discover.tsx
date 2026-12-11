@@ -70,6 +70,8 @@ export default function Discover() {
           <Chip key={k.label} label={k.label} on={kind === k.kind} onPress={() => setKind(k.kind)} />
         ))}
       </ScrollView>
+      {/* Credit up top: a ~100-row list would bury it at the bottom */}
+      {assets.length > 0 && <Attribution />}
       {isLoading && <AssetListSkeleton />}
       {isError && <ErrorRow message="We couldn't load the assets." onRetry={() => refetch()} />}
     </View>
@@ -89,7 +91,6 @@ export default function Discover() {
         ListHeaderComponent={header}
         ItemSeparatorComponent={Hairline}
         ListEmptyComponent={!isLoading && !isError ? <T color={C.muted}>Nothing matches that search.</T> : undefined}
-        ListFooterComponent={shown.length > 0 ? <Attribution /> : undefined}
         initialNumToRender={10}
         maxToRenderPerBatch={10}
         windowSize={7}

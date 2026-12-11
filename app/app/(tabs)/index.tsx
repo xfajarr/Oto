@@ -61,7 +61,10 @@ export default function Home() {
     return asset ? [{ ...h, asset }] : []
   })
   // 24h change in dollars: value now minus value a day ago, from each token's 24h % move.
-  const changeUsd = holdings.reduce((n, h) => n + (h.valueUsd - h.valueUsd / (1 + h.asset.change24hPct / 100)), 0)
+  const changeUsd = holdings.reduce(
+    (n, h) => n + (h.valueUsd - h.valueUsd / (1 + (h.asset.change24hPct ?? 0) / 100)),
+    0,
+  )
   const suggestions = assets.slice(0, 3)
 
   const connect = () => wallet.connect().catch(() => {})
@@ -157,7 +160,7 @@ export default function Home() {
       {!usingSamples() && (
         <View style={styles.attribution}>
           <T v="caption" color={C.muted} style={styles.attributionLabel}>
-            Prices by
+            Price data by
           </T>
           <CoinGeckoBadge variant="light" style={styles.attributionBadge} />
         </View>

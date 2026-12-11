@@ -160,8 +160,8 @@ export function sampleDetail(id: string): AssetDetail {
   const a = SAMPLE_ASSETS.find((x) => x.id === id) ?? SAMPLE_ASSETS[0]
   const sparkline7d = Array.from({ length: 56 }, (_, i) => {
     const wave = Math.sin(i / 5) * 0.012 + Math.sin(i / 2.3) * 0.004
-    const drift = (a.change24hPct / 100) * (i / 55)
-    return +(a.priceUsd * (1 + wave + drift - a.change24hPct / 100)).toFixed(4)
+    const pct = (a.change24hPct ?? 0) / 100
+    return +(a.priceUsd * (1 + wave + pct * (i / 55) - pct)).toFixed(4)
   })
   const own =
     a.issuer === 'Ondo'
@@ -261,7 +261,7 @@ export function sampleBrief(ids: string[]): BriefResponse {
         label: a.symbol,
         assetId: a.id,
         lines: [
-          `${a.symbol} is trading at ${a.priceUsd.toFixed(2)} dollars, ${a.change24hPct >= 0 ? 'up' : 'down'} ${Math.abs(a.change24hPct).toFixed(1)} percent in 24 hours.`,
+          `${a.symbol} is trading at ${a.priceUsd.toFixed(2)} dollars, ${(a.change24hPct ?? 0) >= 0 ? 'up' : 'down'} ${Math.abs(a.change24hPct ?? 0).toFixed(1)} percent in 24 hours.`,
         ],
       })),
       {

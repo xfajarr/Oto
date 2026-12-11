@@ -6,5 +6,6 @@ export class AppConfig {
   static cluster: SolanaCluster = createSolanaMainnet({
     url: process.env.EXPO_PUBLIC_RPC_URL || 'https://api.mainnet-beta.solana.com',
   })
-  static identity: DappIdentity = { name: 'Oto', uri: 'https://github.com/xfajarr/Oto' }
+  // The wallet shows this origin and fetches icon from it; the API worker serves /icon.png.
+  static identity: DappIdentity = { name: 'Oto', uri: 'https://oto-api.pangotrade.xyz', icon: 'icon.png' }
 }

@@ -23,7 +23,8 @@ export interface Asset {
   logoUrl: string | null
   tradingHours: '24/7' | '24/5'
   priceUsd: number
-  change24hPct: number
+  /** Null when CoinGecko has no 24h change for it. */
+  change24hPct: number | null
   /** Token-2022 scaled-UI multiplier (1 if none). Optional: fixtures omit it. */
   multiplier?: number
 }
@@ -195,14 +196,11 @@ export const useWeekendTape = (ids: string[]) =>
 export const useDigest = (ids: string[]) =>
   useQuery({ queryKey: ['digest', ids], queryFn: () => api<DigestResponse>(`/v1/digest${q(ids)}`) })
 
-/** Absolute URL of the brief MP3, or null when running on bundled samples. */
-export const briefAudioUrl = (ids: string[], voice?: string) => {
+/** Absolute URL of one spoken line (server TTS, cached per voice + text), or null on bundled samples. */
+export const lineAudioUrl = (text: string, voice: string) => {
   const base = process.env.EXPO_PUBLIC_API_URL
   if (!base) return null
-  const params = [ids.length ? `ids=${ids.join(',')}` : '', voice ? `voice=${encodeURIComponent(voice)}` : ''].filter(
-    Boolean,
-  )
-  return `${base.replace(/\/$/, '')}/v1/brief/audio${params.length ? '?' + params.join('&') : ''}`
+  return `${base.replace(/\/$/, '')}/v1/tts?voice=${encodeURIComponent(voice)}&text=${encodeURIComponent(text)}`
 }
 
 export const useBrief = (ids: string[]) =>

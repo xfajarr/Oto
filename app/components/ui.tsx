@@ -243,35 +243,40 @@ export function Logo({
   asset: Pick<Asset, 'kind' | 'symbol'> & { logoUrl?: string | null }
   size?: number
 }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null)
-  if (asset.logoUrl && failedUrl !== asset.logoUrl) {
-    return (
-      <Image
-        source={{ uri: asset.logoUrl }}
-        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.bg }}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        recyclingKey={asset.logoUrl}
-        onError={() => setFailedUrl(asset.logoUrl ?? null)}
-        accessibilityLabel={`${asset.symbol} logo`}
-      />
-    )
-  }
+  const [loaded, setLoaded] = useState<{ url: string; ok: boolean } | null>(null)
+  const url = asset.logoUrl ?? null
+  const state = loaded?.url === url ? loaded.ok : undefined
   const t = KIND_TILE[asset.kind]
+  // Monogram underneath: shown while the logo loads and kept if it never does.
   return (
     <View
       style={{
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: t.bg,
+        backgroundColor: state ? C.bg : t.bg,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
       }}
     >
-      <Text style={{ fontFamily: F.headBold, fontSize: size >= 48 ? 18 : 13, color: t.fg }}>
-        {asset.symbol.slice(0, 2).toUpperCase()}
-      </Text>
+      {!state && (
+        <Text style={{ fontFamily: F.headBold, fontSize: size >= 48 ? 18 : 13, color: t.fg }}>
+          {asset.symbol.slice(0, 2).toUpperCase()}
+        </Text>
+      )}
+      {url && state !== false && (
+        <Image
+          source={{ uri: url }}
+          style={{ position: 'absolute', width: size, height: size }}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={150}
+          onLoad={() => setLoaded({ url, ok: true })}
+          onError={() => setLoaded({ url, ok: false })}
+          accessibilityLabel={`${asset.symbol} logo`}
+        />
+      )}
     </View>
   )
 }
@@ -428,8 +433,10 @@ export function StickyBar({ children }: { children: ReactNode }) {
   )
 }
 
-export function Change({ pct }: { pct: number }) {
-  const up = pct >= 0
+// ponytail: an exact 0 is CoinGecko's "no trades in 24h", so it reads as unknown like null does.
+export function Change({ pct }: { pct: number | null | undefined }) {
+  const known = pct != null && pct !== 0
+  const up = !known || pct >= 0
   return (
     <View
       style={{
@@ -437,7 +444,7 @@ export function Change({ pct }: { pct: number }) {
         paddingHorizontal: 7,
         borderRadius: 11,
         justifyContent: 'center',
-        backgroundColor: up ? C.upBg : C.downBg,
+        backgroundColor: !known ? C.surface : up ? C.upBg : C.downBg,
       }}
     >
       <Text
@@ -446,10 +453,10 @@ export function Change({ pct }: { pct: number }) {
           fontSize: 11,
           lineHeight: 14,
           fontVariant: ['tabular-nums'],
-          color: up ? C.onUpBg : C.onDownBg,
+          color: !known ? C.muted : up ? C.onUpBg : C.onDownBg,
         }}
       >
-        {`${up ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`}
+        {known ? `${up ? '+' : '−'}${Math.abs(pct).toFixed(1)}%` : '—'}
       </Text>
     </View>
   )
