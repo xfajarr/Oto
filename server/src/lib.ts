@@ -33,7 +33,6 @@ export function parseNews(rows: any[], assetId: string | null): NewsItem[] {
   }))
 }
 
-// Most recent Friday 20:00 UTC strictly before `now` (unix seconds).
 /** New York's UTC offset in hours on that instant (-5 in winter, -4 in summer). */
 export function nyOffset(at: Date): number {
   const name = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeZoneName: 'shortOffset' })
@@ -50,7 +49,7 @@ export function lastFridayClose(now: Date): number {
   }
   return lastFridayClose(new Date(now.getTime() - 7 * 86400_000))
 }
-/** US regular session (Mon-Fri 9:30-16:00 New York). ponytail: ignores exchange holidays. */
+/** US regular session (Mon-Fri 9:30-16:00 New York). Ignores exchange holidays. */
 export function usMarketOpen(now: Date): boolean {
   const ny = new Date(now.getTime() + nyOffset(now) * 3600_000)
   const mins = ny.getUTCHours() * 60 + ny.getUTCMinutes()
@@ -100,11 +99,9 @@ export function weekendMove(ohlcv: number[][], fridayTs: number, nowUsd: number,
 
 export type Segment = { label: string; assetId: string | null; lines: string[] }
 const clip = (t: string, n = 16) => { const w = t.split(/\s+/); return w.length <= n ? t : w.slice(0, n).join(' ') + '...' }
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 // ---- speech-friendly text ----
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 // One rule everywhere: >= 100 dollars -> "about 133 dollars"; below -> "4 dollars and 20 cents" / "56 cents".
 export function spokenUsd(n: number): string {
   if (n >= 100) return `about ${Math.round(n)} dollars`
@@ -165,9 +162,9 @@ export function buildBrief(now: Date, held: BriefAsset[], assetNews: NewsItem[],
     return `${n}'s token, ${symbol},`
   }
   const lineWho = (id: string, symbol: string, name: string, rest: string) => `${who(id, symbol, name)} ${rest}`
-  const date = `${DAYS[now.getUTCDay()]}, ${MONTHS[now.getUTCMonth()]} ${ordinal(now.getUTCDate())}`
+  // No date or "good morning": one cached brief is heard in every time zone at any hour.
   const segments: Segment[] = [{ label: 'Intro', assetId: null, lines: [
-    `Good morning, it's ${date}.`,
+    "Hi, it's Otto.",
     x.picks ? `Here's your Oto brief with today's ${held.length} top picks.`
       : `Here's your Oto brief for ${held.length === 1 ? 'your holding' : `your ${held.length} holdings`}.`] }]
 
@@ -192,7 +189,7 @@ export function buildBrief(now: Date, held: BriefAsset[], assetNews: NewsItem[],
     if (n) lines.push(`Latest headline${recency(n.publishedAt, now)}: ${cleanHeadline(n.title, n.source)}.`)
     segments.push({ label: h.symbol, assetId: h.id, lines })
   }
-  // Friday 20:00 UTC anchor is only meaningful Sat-Tue
+  // The Friday close anchor is only meaningful Sat-Tue
   if (weekend.length && [6, 0, 1, 2].includes(now.getUTCDay())) segments.push({ label: 'Weekend Tape', assetId: null, lines: [
     "While Wall Street slept, here is what moved onchain since Friday's market close.",
     ...weekend.map(w => lineWho(w.assetId, w.symbol, all.get(w.assetId)?.name ?? w.symbol, `${w.changePct < 0 ? 'fell' : 'rose'} ${Math.abs(w.changePct).toFixed(1)} percent, from ${spokenUsd(w.fridayCloseUsd)} to ${spokenUsd(w.nowUsd)}.`))] })
@@ -261,6 +258,9 @@ export function breakingMoves(rows: { assetId: string; symbol: string; change24h
 }
 export const withinHours = (n: NewsItem[], now: Date, h = 24) =>
   n.filter(x => { const t = Date.parse(x.publishedAt); return t <= now.getTime() + 60_000 && now.getTime() - t <= h * 3600_000 })
+// CoinGecko /news can repeat a story: dedupe by URL, newest first.
+export const dedupeNews = (xs: NewsItem[]) =>
+  [...new Map(xs.map(n => [n.url, n])).values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
 export const newestFor = (n: NewsItem[], assetId: string) =>
   n.filter(x => x.assetId === assetId).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0] ?? null
 
@@ -339,7 +339,7 @@ export async function speak(text: string, p: Provider, f?: typeof fetch): Promis
   return r.ok ? r.arrayBuffer() : null
 }
 
-// Brief -> one spoken text (OpenAI speech input max 4096 chars; trailing segments are dropped if longer).
+// Brief -> one text for the Call context, capped at 4096 chars on a segment boundary.
 export function briefText(segments: Segment[]): string {
   const t = segments.map(s => s.lines.join(' ')).join('\n\n')
   const cut = t.slice(0, 4096)
@@ -492,3 +492,16 @@ export async function callReply(messages: { role: string; content: string }[], p
     return cleanReply(typeof r?.response === 'string' ? r.response : '') || null
   } catch (e) { console.error('call llm error:', (e as Error).message); return null }
 }
+
+// ---- request bounds: every cache key and upstream fan-out comes from a bounded set ----
+export const MAX_IDS = 10
+/** ?ids= -> known ids only, deduped, sorted, at most `max`. */
+export function normalizeIds(raw: string | undefined, known: Iterable<string>, max = MAX_IDS): string[] {
+  const k = new Set(known)
+  return [...new Set((raw ?? '').split(',').map(s => s.trim()).filter(s => k.has(s)))].sort().slice(0, max)
+}
+export const briefKey = (ids: string[], slot: number) => `brief2:${ids.join(',')}:${slot}`
+/** A line may be voiced only from the current or the previous hour's brief. */
+export const liveSlot = (slot: number, now: number) => Number.isInteger(slot) && (slot === now || slot === now - 1)
+export const lineAt = (segments: Segment[], i: number): string | null =>
+  Number.isInteger(i) && i >= 0 ? segments.flatMap(s => s.lines)[i] ?? null : null

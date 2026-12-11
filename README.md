@@ -125,7 +125,8 @@ flowchart LR
 
 - **Cloudflare services:** Workers AI (Aura-2 voices, Whisper speech-to-text), Cache API, KV, Cron Triggers and the
   Rate Limiting binding.
-- **Rate limits:** 120 requests per minute per IP on all routes, and 30 per minute on AI routes.
+- **Rate limits:** 120 requests per minute per IP on all routes, and 30 per minute for requests that pay for AI (Call, or
+  an LLM or speech cache miss).
 
 ### API
 
@@ -137,9 +138,8 @@ Live at **https://oto-api.pangotrade.xyz** (try [`/health`](https://oto-api.pang
 | `GET /v1/assets/:id/chart?tf=1D\|1W\|1M\|3M\|1Y\|ALL` | Chart points and range change |
 | `GET /v1/prices?ids=` | Live prices with `updatedAt` and `source` |
 | `GET /v1/news?ids=` · `/v1/digest?ids=` | Headlines, AI TL;DR and breaking moves |
-| `GET /v1/weekend-tape?ids=` | Moves since Friday's US market close |
-| `GET /v1/brief?ids=` · `/v1/brief/audio?voice=` | Morning Radio script and cached MP3 |
-| `GET /v1/voices` · `/v1/voices/:id/preview` · `/v1/tts` | Voice list, previews and short spoken replies |
+| `GET /v1/brief?ids=` · `/v1/brief/line?ids=&slot=&i=&voice=` | Morning Radio script and one voiced line of it |
+| `GET /v1/voices` · `/v1/voices/:id/preview` · `/v1/audio/:hash` | Voice list, previews and Call reply audio |
 | `POST /v1/call` | Call Otto: audio or text in, transcript, reply and audio URL out |
 | `GET /v1/portfolio/:wallet` | Holdings (UI-scaled), USDC and SOL, valued with live prices |
 
