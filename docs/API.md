@@ -41,7 +41,7 @@ interface Holding { assetId: string; amount: number; valueUsd: number }
 | GET | `/v1/news?ids=a,b` | `{ items: NewsItem[], attribution }` ids omitted = all markets |
 | GET | `/v1/weekend-tape?ids=a,b` | `{ items: WeekendMove[], attribution }` onchain move since last Friday 20:00 UTC |
 | GET | `/v1/brief?ids=a,b` | `{ date, segments: { label, assetId: string \| null, lines: string[] }[], attribution }` |
-| GET | `/v1/portfolio/:wallet` | `{ totalUsd, holdings: Holding[], usdc: number, attribution }` |
+| GET | `/v1/portfolio/:wallet` | `{ totalUsd, holdings: Holding[], usdc, sol, slot, skr: { amount, priceUsd }, attribution }` (SKR = Seeker token, not in `totalUsd`) |
 
 `/v1/brief` text is built from the data with templates, no LLM: every number in it must come from
 the same responses above. Keep each line under ~20 words; the app reads it aloud with on-device TTS.

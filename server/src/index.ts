@@ -7,6 +7,9 @@ type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
 const CG = 'https://pro-api.coingecko.com/api/v3'
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+// Seeker's own token (Solana Mobile). CoinGecko id 'seeker'; priced in the same snapshot as the assets.
+const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
+const SKR_ID = 'seeker'
 const TOKEN_PROGRAMS = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb']
 const app = new Hono<{ Bindings: Env }>()
 app.use('*', cors())
@@ -88,7 +91,7 @@ const multiplierOf = (j: Record<string, JupInfo>, a: Curated) => j[a.mint]?.mult
 // One price snapshot for every asset (CoinGecko aggregated, already in per-share UI units), 20s.
 type Snap = Record<string, { usd: number; change24h: number | null; updatedAt: string }>
 const snapshot = (c: any) => cached<Snap>(c, 'simple:v1', 20, async () => {
-  const r = await cg(c.env, '/simple/price', { ids: (await universe(c)).map(a => a.id).join(','), vs_currencies: 'usd',
+  const r = await cg(c.env, '/simple/price', { ids: [...(await universe(c)).map(a => a.id), SKR_ID].join(','), vs_currencies: 'usd',
     include_24hr_change: 'true', include_last_updated_at: 'true' })
   const out: Snap = {}
   for (const [id, v] of Object.entries<any>(r ?? {})) if (v?.usd > 0)
@@ -365,7 +368,8 @@ app.get('/v1/portfolio/:wallet', async c => {
   const price = (id: string) => snap[id]?.usd ?? m[id]?.priceUsd ?? 0
   const holdings = (await universe(c)).filter(a => b.tokens[a.mint] > 0 && price(a.id) > 0)
     .map(a => ({ assetId: a.id, amount: b.tokens[a.mint], valueUsd: b.tokens[a.mint] * price(a.id) }))
-  return c.json({ totalUsd: holdings.reduce((s, h) => s + h.valueUsd, 0), holdings, usdc: b.tokens[USDC] ?? 0, sol: b.sol, slot: b.slot, attribution: ATTRIBUTION })
+  return c.json({ totalUsd: holdings.reduce((s, h) => s + h.valueUsd, 0), holdings, usdc: b.tokens[USDC] ?? 0, sol: b.sol, slot: b.slot,
+    skr: { amount: b.tokens[SKR] ?? 0, priceUsd: snap[SKR_ID]?.usd ?? null }, attribution: ATTRIBUTION })
 })
 
 // Cron (every minute): refresh the shared datasets so KV always holds a recent last-known-good copy.
