@@ -377,6 +377,8 @@ describe('call mode', () => {
     const m = callMessages('CTX', h, 'q?')
     expect(m[0].content).toContain('CTX')
     expect(m[0].content).toMatch(/never tell the user to buy, sell or hold/i)
+    // The app's own suggestion "What is a tokenized stock?" must get an answer even on a quiet news day.
+    expect(m[0].content).toMatch(/tokenized stock .* follows a real company's share price/i)
     expect(m).toHaveLength(8)
     expect(m[1]).toEqual({ role: 'user', content: 't2' })
     expect(m[2].role).toBe('assistant')

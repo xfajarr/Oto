@@ -1,13 +1,14 @@
-import { Image } from 'expo-image'
-import { usePortfolio } from '@/lib/use-portfolio'
-import { ChevronDown, ChevronLeft, ChevronUp, Info } from 'lucide-react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { Info, X } from 'lucide-react-native'
 import { useEffect, useMemo, useState } from 'react'
-import { View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { isXStock, XStocksMark } from '@/components/AssetFacts'
 import { NewsRow } from '@/components/NewsRow'
 import { PressFeedback } from '@/components/PressFeedback'
-import { isXStock, XStocksMark } from '@/components/AssetFacts'
-import { PriceChart } from '@/components/PriceChart'
+import { PRICE_CHART_HEIGHT, PriceChart } from '@/components/PriceChart'
+import { Sheet } from '@/components/Sheet'
 import { TimeframeTabs } from '@/components/TimeframeTabs'
 import {
   AssetBodySkeleton,
@@ -17,26 +18,11 @@ import {
   NewsListSkeleton,
 } from '@/components/skeletons'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import {
-  Attribution,
-  Enter,
-  ErrorRow,
-  Group,
-  I,
-  IconButton,
-  Logo,
-  PrimaryButton,
-  Screen,
-  Section,
-  StickyBar,
-  STICKY_SPACE,
-  T,
-  compact,
-  usd,
-} from '@/components/ui'
-import { C, F, SORA_CARD } from '@/constants/theme'
+import { Attribution, Enter, ErrorRow, I, Logo, T, compact, usd } from '@/components/ui'
+import { C } from '@/constants/theme'
 import { useAsset, useChart, useNews, usePrices } from '@/lib/api'
 import { LIVE_WINDOW, ottoTake, type Range, TF_PHRASE } from '@/lib/take'
+import { usePortfolio } from '@/lib/use-portfolio'
 
 const NEWS_MAX_AGE_MS = 14 * 86_400_000
 const TFS = ['Live', '1D', '1W', '1M', '3M', '1Y', 'ALL'] as const satisfies readonly Range[]
@@ -44,26 +30,26 @@ const TFS = ['Live', '1D', '1W', '1M', '3M', '1Y', 'ALL'] as const satisfies rea
 export default function AssetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
+  const { bottom } = useSafeAreaInsets()
   const wallet = useSeekerWallet()
   const aq = useAsset(id)
   const { data: a, isLoading, isError } = aq
   const nq = useNews([id])
-  // Only this asset's stories from the last two weeks; old or general headlines read as today's news about it.
+  // A general or old headline can read like current news about this asset.
   const news = (nq.data ?? []).filter(
     (n) => n.assetId === id && nq.dataUpdatedAt - Date.parse(n.publishedAt) < NEWS_MAX_AGE_MS,
   )
-  const { data: portfolio } = usePortfolio(wallet.account?.address)
+  // Keep the portfolio cache warm for Buy while viewing an asset.
+  usePortfolio(wallet.account?.address)
   const [tf, setTf] = useState<Range>('1W')
   const live = tf === 'Live'
-  // Live is client-side: seed it with the 1D series, then extend it with price ticks every 5s.
+  // Live uses the 1D series as a seed for price ticks.
   const cq = useChart(id, live ? '1D' : tf)
   const { data: chart, isLoading: chartLoading, isError: chartError } = cq
   const chartBusy = cq.isFetching
-  const owned = portfolio?.holdings.find((h) => h.assetId === id)?.valueUsd ?? 0
-  const [open, setOpen] = useState(false)
   const pq = usePrices([id], live ? 5_000 : 10_000)
   const tick = pq.data?.prices[id]
-  // Ticking clock (5s) so "Live" can lapse; Date.now() is only called inside the interval callback.
+  // Let the live badge expire even when no new prices arrive.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 5000)
@@ -79,8 +65,6 @@ export default function AssetScreen() {
       : ageMs < 60_000
         ? `Updated ${Math.round(ageMs / 1000)}s ago`
         : `Updated ${Math.floor(ageMs / 60_000)}m ago`
-  // 1D and Live: extend the series with the fresh tick so the line keeps moving between chart refreshes.
-  // Live shows only the last LIVE_WINDOW seconds (at least the last 2 points so there is a line).
   const tickPrice = tick?.price
   const liveTick = useMemo(
     () => (tickPrice !== undefined && fresh ? { time: Math.floor(tickAt / 1000), value: tickPrice } : undefined),
@@ -97,7 +81,7 @@ export default function AssetScreen() {
     if ((tf !== '1D' && !live) || !liveTick) return pts
     return liveTick.time > pts[pts.length - 1].time ? [...pts, liveTick] : pts
   }, [chart, tf, live, liveTick])
-  // Change chip comes from the displayed points so header and chart agree.
+  // Use the plotted points so the header and chart agree.
   const first = points[0]?.value
   const last = points[points.length - 1]?.value
   const range = first && last !== undefined && points.length > 1 ? (last / first - 1) * 100 : undefined
@@ -151,244 +135,308 @@ export default function AssetScreen() {
     },
   ].filter(Boolean) as FactProps[]
 
+  const name = a?.name.replace(' xStock', '') ?? ''
+  const changeColor = range === undefined ? C.text : range >= 0 ? C.up : C.down
+  const sign = (range ?? 0) >= 0 ? '+' : '−'
+
   return (
-    <Screen
-      wash
-      bottomSpace={STICKY_SPACE}
-      contentContainerStyle={{ paddingTop: 0, gap: 20 }}
-      footer={
-        a && (
-          <StickyBar>
-            <View style={{ flex: 1 }}>
-              <T v="caption" color={C.muted}>
-                You hold
-              </T>
-              <T v="bodyB" style={{ fontFamily: F.black, fontVariant: ['tabular-nums'] }}>
-                {usd(owned)}
-              </T>
-            </View>
-            <PrimaryButton label="Buy from $1" onPress={() => router.push(`/buy/${id}`)} style={{ flex: 1.4 }} />
-          </StickyBar>
-        )
-      }
-    >
-      <View style={{ flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: 12 }}>
-        <IconButton
-          icon={ChevronLeft}
-          label="Back"
-          bg={C.card}
-          border
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        />
-        {isLoading && <AssetHeaderSkeleton />}
-        {a && (
-          <>
-            <Logo asset={a} size={40} />
-            <View style={{ flex: 1 }}>
-              <T v="bodyB" style={{ fontSize: 16 }} numberOfLines={1}>
-                {a.name.replace(' xStock', '')}
-              </T>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                {isXStock(a) && <XStocksMark />}
-                <T v="captionB" color={C.muted}>
-                  {a.symbol}
-                </T>
-                <T v="caption" color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {a.blurb}
-                </T>
-              </View>
-            </View>
-          </>
-        )}
-      </View>
-      {isLoading && (
-        <AssetBodySkeleton>
-          <TimeframeTabs options={TFS} value={tf} onChange={setTf} />
-        </AssetBodySkeleton>
-      )}
-      {isError && <ErrorRow message="We couldn't load this asset." onRetry={() => aq.refetch()} />}
-      {a && (
+    <Sheet fullHeight>
+      {(close) => (
         <>
-          <View style={{ gap: 16, marginTop: 8 }}>
-            <View style={{ gap: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <T
-                  v="display"
-                  color={C.primary}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={{
-                    fontFamily: F.black,
-                    fontSize: 44,
-                    lineHeight: 52,
-                    fontVariant: ['tabular-nums'],
-                    flexShrink: 1,
-                  }}
-                >
-                  {usd(price)}
-                </T>
-                {tick && fresh && (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 5,
-                      height: 22,
-                      paddingHorizontal: 8,
-                      borderRadius: 11,
-                      backgroundColor: C.upBg,
-                    }}
-                  >
-                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.up }} />
-                    <T v="captionB" color={C.onUpBg}>
-                      Live
-                    </T>
-                  </View>
-                )}
-                {tick && !fresh && ageText !== '' && (
-                  <T v="caption" color={C.muted}>
-                    {ageText}
-                  </T>
-                )}
-              </View>
-              {range !== undefined && (
-                <View
-                  style={{
-                    alignSelf: 'flex-start',
-                    height: 26,
-                    paddingHorizontal: 10,
-                    borderRadius: 13,
-                    justifyContent: 'center',
-                    backgroundColor: range >= 0 ? C.upBg : C.downBg,
-                  }}
-                >
-                  <T v="captionB" color={range >= 0 ? C.onUpBg : C.onDownBg} style={{ fontVariant: ['tabular-nums'] }}>
-                    {`${range >= 0 ? '+' : '−'}$${Math.abs(rangeUsd).toFixed(2)} (${range >= 0 ? '+' : '−'}${Math.abs(range).toFixed(1)}%) ${TF_PHRASE[tf]}`}
-                  </T>
-                </View>
-              )}
-            </View>
-            {points.length > 1 ? (
-              <View>
-                <PriceChart points={points} tfKey={tf} loading={chartBusy && !live} live={live} tick={liveTick} />
-                {chartBusy && <ChartRefreshOverlay />}
-              </View>
-            ) : chartLoading ? (
-              <ChartSkeleton />
-            ) : chartError ? (
-              <ErrorRow message="The chart isn't available right now." onRetry={() => cq.refetch()} />
-            ) : (
-              <View style={{ height: 180, alignItems: 'center', justifyContent: 'center' }}>
-                <T color={C.muted}>No chart data for this range.</T>
-              </View>
-            )}
-            <TimeframeTabs options={TFS} value={tf} onChange={setTf} />
-          </View>
-
-          <PressFeedback
-            onPress={() => setOpen((v) => !v)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            style={[SORA_CARD, { borderRadius: 22, padding: 16, flexDirection: 'row', gap: 12 }]}
+          <StatusBar style="light" />
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[styles.content, !a && { paddingBottom: bottom + 24 }]}
+            contentInsetAdjustmentBehavior="never"
           >
-            <Image
-              source={require('@/assets/brand/otto_head.svg')}
-              style={{ width: 44, height: 44 }}
-              accessible={false}
-            />
-            <View style={{ flex: 1, gap: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                <T v="bodyB" style={{ fontSize: 16, flexShrink: 1 }}>
-                  What do you own?
-                </T>
-                <I icon={open ? ChevronUp : ChevronDown} size={16} color={C.muted} />
+            <Enter>
+              <View style={styles.header}>
+                {isLoading && <AssetHeaderSkeleton />}
+                {a && (
+                  <>
+                    <Logo asset={a} size={48} />
+                    <View style={styles.identity}>
+                      <T v="h2" style={styles.name} numberOfLines={1}>
+                        {name}
+                      </T>
+                      <T color={C.muted} style={styles.subtitle} numberOfLines={1}>
+                        {[a.symbol, a.blurb].filter(Boolean).join(' · ')}
+                      </T>
+                    </View>
+                  </>
+                )}
+                <PressFeedback
+                  onPress={close}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close asset"
+                  style={styles.close}
+                >
+                  <X size={24} color={C.text} strokeWidth={2.2} />
+                </PressFeedback>
               </View>
-              {a.explainer.slice(0, open ? undefined : 1).map((line) => (
-                <T key={line} color={C.muted} style={{ fontSize: 14 }}>
-                  {line}
-                </T>
-              ))}
-            </View>
-          </PressFeedback>
-          <Attribution note="Live price and holders: GeckoTerminal. Stock price: Jupiter." />
-
-          <View style={[SORA_CARD, { borderRadius: 22, padding: 16, gap: 4 }]}>
-            <T v="label" color={C.muted}>
-              Otto&apos;s take
-            </T>
-            <T>
-              {ottoTake({
-                name: a.name.replace(' xStock', ''),
-                pct: range,
-                tf,
-                hours: a.tradingHours,
-              })}
-            </T>
-          </View>
-
-          <Section title="About this token">
-            <View>
-              {facts.map((f, i) => (
-                <Fact key={f.label} {...f} first={i === 0} />
-              ))}
-            </View>
-          </Section>
-
-          <Section title="Latest news">
-            {nq.isLoading ? (
-              <NewsListSkeleton rows={2} />
-            ) : news.length === 0 ? (
-              <T color={C.muted}>No fresh stories for this one.</T>
-            ) : (
-              <Group>
-                {news.slice(0, 4).map((n, i) => (
-                  <Enter key={n.id} i={i}>
-                    <NewsRow item={n} asset={a} />
-                  </Enter>
-                ))}
-              </Group>
+            </Enter>
+            {isLoading && (
+              <AssetBodySkeleton chartHeight={PRICE_CHART_HEIGHT}>
+                <TimeframeTabs options={TFS} value={tf} onChange={setTf} />
+              </AssetBodySkeleton>
             )}
-          </Section>
+            {isError && (
+              <View style={styles.inset}>
+                <ErrorRow message="We couldn't load this asset." onRetry={() => aq.refetch()} />
+              </View>
+            )}
+            {a && (
+              <>
+                <View style={[styles.inset, styles.priceBlock]}>
+                  <View style={styles.priceRow}>
+                    <T v="display" numberOfLines={1} adjustsFontSizeToFit style={styles.price}>
+                      {usd(price)}
+                    </T>
+                    {tick && fresh && (
+                      <View style={styles.liveBadge}>
+                        <View style={styles.liveDot} />
+                        <T v="captionB" color={C.up}>
+                          Live
+                        </T>
+                      </View>
+                    )}
+                    {tick && !fresh && ageText !== '' && (
+                      <T v="caption" color={C.muted}>
+                        {ageText}
+                      </T>
+                    )}
+                  </View>
+                  {range !== undefined && (
+                    <T v="bodyB" color={changeColor} style={styles.change}>
+                      {`${sign}$${Math.abs(rangeUsd).toFixed(2)} (${sign}${Math.abs(range).toFixed(1)}%) `}
+                      <T color={C.muted} style={styles.change}>
+                        {TF_PHRASE[tf]}
+                      </T>
+                    </T>
+                  )}
+                </View>
+                <View style={styles.chart}>
+                  {points.length > 1 ? (
+                    <>
+                      <PriceChart
+                        points={points}
+                        tfKey={tf}
+                        loading={chartBusy && !live}
+                        live={live}
+                        tick={liveTick}
+                        color={changeColor}
+                      />
+                      {chartBusy && <ChartRefreshOverlay height={PRICE_CHART_HEIGHT} />}
+                    </>
+                  ) : chartLoading ? (
+                    <ChartSkeleton height={PRICE_CHART_HEIGHT} />
+                  ) : chartError ? (
+                    <View style={styles.inset}>
+                      <ErrorRow message="The chart isn't available right now." onRetry={() => cq.refetch()} />
+                    </View>
+                  ) : (
+                    <View style={styles.emptyChart}>
+                      <T color={C.muted}>No chart data for this range.</T>
+                    </View>
+                  )}
+                </View>
+                <View style={styles.ranges}>
+                  <TimeframeTabs options={TFS} value={tf} onChange={setTf} />
+                </View>
+
+                <View style={[styles.inset, styles.details]}>
+                  <View>
+                    <T v="h2" style={styles.heading}>
+                      About {name}
+                    </T>
+                    <T v="bodyB" style={styles.take}>
+                      {ottoTake({
+                        name,
+                        pct: range,
+                        tf,
+                        hours: a.tradingHours,
+                      })}
+                    </T>
+                    <Description key={a.id} text={a.explainer.join(' ')} />
+                    <View style={styles.facts}>
+                      {facts.map((f, i) => (
+                        <Fact key={f.label} {...f} first={i === 0} />
+                      ))}
+                    </View>
+                  </View>
+                  <View style={styles.news}>
+                    <T v="h2" style={styles.heading}>
+                      Latest news
+                    </T>
+                    {nq.isLoading ? (
+                      <NewsListSkeleton rows={2} />
+                    ) : news.length === 0 ? (
+                      <T color={C.muted}>No fresh stories for this one.</T>
+                    ) : (
+                      news.slice(0, 4).map((n, i) => (
+                        <Enter key={n.id} i={i}>
+                          <NewsRow item={n} asset={a} />
+                        </Enter>
+                      ))
+                    )}
+                  </View>
+                  <Attribution note="Live price and holders: GeckoTerminal. Stock price: Jupiter." />
+                </View>
+              </>
+            )}
+          </ScrollView>
+          {a && (
+            <View style={[styles.footer, { paddingBottom: bottom + 6 }]}>
+              <Enter>
+                <PressFeedback onPress={() => router.push(`/buy/${id}`)} accessibilityRole="button" style={styles.buy}>
+                  <T v="bodyB" color={C.onPrimary} style={styles.buyLabel}>
+                    Buy from $1
+                  </T>
+                </PressFeedback>
+              </Enter>
+            </View>
+          )}
         </>
       )}
-    </Screen>
+    </Sheet>
+  )
+}
+
+const DESCRIPTION_LINES = 4
+
+function Description({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const [overflows, setOverflows] = useState(false)
+  if (!text) return null
+  return (
+    <View style={styles.descriptionBlock}>
+      {/* Measure unclamped text because native line events can report only the visible lines. */}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.measure}
+      >
+        <T
+          style={styles.description}
+          onTextLayout={(e) => setOverflows(e.nativeEvent.lines.length > DESCRIPTION_LINES)}
+        >
+          {text}
+        </T>
+      </View>
+      <Enter key={expanded ? 'expanded' : 'collapsed'}>
+        <T color={C.muted} style={styles.description} numberOfLines={expanded ? undefined : DESCRIPTION_LINES}>
+          {text}
+        </T>
+      </Enter>
+      {overflows && (
+        <Enter>
+          <PressFeedback
+            onPress={() => setExpanded((value) => !value)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            style={styles.readMore}
+          >
+            <T v="h2" style={styles.readMoreLabel}>
+              {expanded ? 'Read less ▴' : 'Read more ▾'}
+            </T>
+          </PressFeedback>
+        </Enter>
+      )}
+    </View>
   )
 }
 
 type FactProps = { label: string; value: string; help: string; first?: boolean; mark?: boolean }
 
-/** Plain label + value; tap to reveal a one-line explanation. Card-less row with a hairline divider. */
 function Fact({ label, value, help, first, mark }: FactProps) {
   const [show, setShow] = useState(false)
   return (
-    <PressFeedback
-      onPress={() => setShow((v) => !v)}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: show }}
-      accessibilityLabel={`${label}, ${value}. Tap for what this means`}
-      style={{
-        paddingVertical: 14,
-        borderTopWidth: first ? 0 : 1,
-        borderTopColor: C.borderSky,
-        gap: 4,
-      }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0 }}>
-          {label}
-        </T>
-        <I icon={Info} size={14} color={show ? C.text : C.tertiary} />
-        <View style={{ flex: 1 }} />
-        {mark && <XStocksMark size={18} />}
-        <T v="bodyB" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, textAlign: 'right' }}>
-          {value}
-        </T>
-      </View>
-      {show && (
-        <T v="caption" color={C.muted}>
-          {help}
-        </T>
-      )}
-    </PressFeedback>
+    <Enter>
+      <PressFeedback
+        onPress={() => setShow((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: show }}
+        accessibilityLabel={`${label}, ${value}. Tap for what this means`}
+        style={{
+          paddingVertical: 14,
+          borderTopWidth: first ? 0 : 1,
+          borderTopColor: C.fill,
+          gap: 4,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0 }}>
+            {label}
+          </T>
+          <I icon={Info} size={14} color={show ? C.text : C.muted} />
+          <View style={{ flex: 1 }} />
+          {mark && <XStocksMark size={18} />}
+          <T v="bodyB" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, textAlign: 'right' }}>
+            {value}
+          </T>
+        </View>
+        {show && (
+          <Enter>
+            <T v="caption" color={C.muted}>
+              {help}
+            </T>
+          </Enter>
+        )}
+      </PressFeedback>
+    </Enter>
   )
 }
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  content: { paddingTop: 20, paddingBottom: 24 },
+  inset: { paddingHorizontal: 24 },
+  header: {
+    paddingHorizontal: 24,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 12,
+  },
+  identity: { flex: 1 },
+  name: { fontSize: 22, lineHeight: 28, includeFontPadding: false },
+  subtitle: { fontSize: 14, lineHeight: 20, includeFontPadding: false },
+  close: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: C.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  priceBlock: { marginTop: 16, gap: 4 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  price: {
+    fontSize: 40,
+    lineHeight: 52,
+    includeFontPadding: false,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+  },
+  liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.up },
+  change: { fontSize: 16, lineHeight: 24, includeFontPadding: false, fontVariant: ['tabular-nums'] },
+  chart: { marginTop: 16 },
+  emptyChart: { height: PRICE_CHART_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  ranges: { marginTop: 12 },
+  details: { marginTop: 32, gap: 24 },
+  heading: { fontSize: 20, lineHeight: 28, includeFontPadding: false },
+  take: { fontSize: 15, lineHeight: 24, includeFontPadding: false, marginTop: 8 },
+  descriptionBlock: { marginTop: 4 },
+  description: { fontSize: 16, lineHeight: 26, includeFontPadding: false },
+  measure: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
+  readMore: { alignSelf: 'flex-start', marginTop: 4, minHeight: 40, justifyContent: 'center' },
+  readMoreLabel: { fontSize: 16, lineHeight: 24, includeFontPadding: false },
+  facts: { marginTop: 12 },
+  news: { gap: 8 },
+  footer: { borderTopWidth: 1, borderTopColor: C.fill, paddingTop: 12, paddingHorizontal: 24 },
+  buy: { height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+  buyLabel: { fontSize: 18, lineHeight: 24, includeFontPadding: false },
+})

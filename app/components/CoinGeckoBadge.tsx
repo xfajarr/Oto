@@ -10,10 +10,7 @@ const SYMBOL = require('@/assets/coingecko/CG-Symbol.svg')
 
 const URL = 'https://www.coingecko.com/en/api?utm_source=oto&utm_medium=referral'
 
-/**
- * Official CoinGecko attribution. Files are unmodified (no recolor). Keep it right under the data,
- * on a plain background, with clear space around it.
- */
+// Use the official artwork without recoloring it.
 export function CoinGeckoBadge({
   variant = 'light',
   symbolOnly = false,
@@ -46,12 +43,20 @@ export function CoinGeckoBadge({
           gap: 6,
           paddingHorizontal: pill ? 12 : 0,
           minHeight: pill ? 28 : undefined,
-          backgroundColor: pill ? C.surface : undefined,
+          backgroundColor: pill ? C.group : undefined,
           borderRadius: 14,
         }}
       >
         {caption && (
-          <Text style={{ fontFamily: F.body, fontSize: 12, color: variant === 'dark' ? C.darkMuted : C.muted }}>
+          <Text
+            style={{
+              fontFamily: F.body,
+              fontSize: 12,
+              lineHeight: 16,
+              includeFontPadding: false,
+              color: variant === 'dark' ? C.fill : C.muted,
+            }}
+          >
             {caption}
           </Text>
         )}

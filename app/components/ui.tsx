@@ -3,12 +3,12 @@ import type { LucideIcon } from 'lucide-react-native'
 import { Children, Fragment, ReactNode, useState } from 'react'
 import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, withSpring } from 'react-native-reanimated'
 import { RefreshControl, ScrollView, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native'
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
-import { C, F, KIND_TILE, SORA_CARD } from '@/constants/theme'
+import { C, F, KIND_TILE } from '@/constants/theme'
 import { usingSamples, type Asset } from '@/lib/api'
 
 const V = {
@@ -54,10 +54,10 @@ export { Card } from '@/components/ds'
 export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const rows = Children.toArray(children).filter(Boolean)
   return (
-    <View style={[SORA_CARD, { borderRadius: 22, paddingHorizontal: 16 }, style]}>
+    <View style={[{ backgroundColor: C.group, borderRadius: 22, paddingHorizontal: 16 }, style]}>
       {rows.map((r, i) => (
         <Fragment key={i}>
-          {i > 0 && <View style={{ height: 1, backgroundColor: C.borderSky }} />}
+          {i > 0 && <View style={{ height: 1, backgroundColor: C.fill }} />}
           {r}
         </Fragment>
       ))}
@@ -85,10 +85,10 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
         justifyContent: 'center',
         paddingHorizontal: 20,
         borderRadius: 22,
-        backgroundColor: on ? C.primary : C.surfaceSkySoft,
+        backgroundColor: on ? C.primary : C.fill,
       }}
     >
-      <T v="bodyB" color={on ? C.onPrimary : C.onSky}>
+      <T v="bodyB" color={on ? C.onPrimary : C.label}>
         {label}
       </T>
     </PressFeedback>
@@ -129,7 +129,7 @@ export function Segmented<K extends string>({
         flexDirection: 'row',
         height: compact ? 44 : 48,
         borderRadius: 24,
-        backgroundColor: C.surfaceSkySoft,
+        backgroundColor: C.fill,
         paddingHorizontal: 4,
       }}
     >
@@ -144,7 +144,7 @@ export function Segmented<K extends string>({
               bottom: 4,
               width: cell,
               borderRadius: 20,
-              backgroundColor: C.card,
+              backgroundColor: C.text,
             },
             thumb,
           ]}
@@ -158,7 +158,7 @@ export function Segmented<K extends string>({
           accessibilityState={{ selected: o.key === value }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
         >
-          <T v={compact ? 'captionB' : 'bodyB'} color={o.key === value ? C.primary : C.onSky}>
+          <T v={compact ? 'captionB' : 'bodyB'} color={o.key === value ? C.onPrimary : C.label}>
             {o.label}
           </T>
         </PressFeedback>
@@ -171,7 +171,7 @@ export function IconButton({
   icon,
   label,
   onPress,
-  bg = C.surface,
+  bg = C.group,
   color = C.text,
   size = 44,
   border = false,
@@ -199,7 +199,7 @@ export function IconButton({
         borderRadius: radius ?? size / 2,
         backgroundColor: bg,
         borderWidth: border ? 1 : 0,
-        borderColor: C.borderSky,
+        borderColor: C.fill,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -321,7 +321,7 @@ export function SampleBanner() {
         paddingHorizontal: 10,
         borderRadius: 11,
         justifyContent: 'center',
-        backgroundColor: C.softAccent,
+        backgroundColor: C.fill,
       }}
     >
       <T v="captionB" color={C.text} style={{ fontSize: 11 }}>
@@ -331,30 +331,10 @@ export function SampleBanner() {
   )
 }
 
-const WASH_HEIGHT = 220
-
-/** Sky fading to white behind the header; the screen background every Sora screen shares. */
-export function SkyWash() {
-  return (
-    <View pointerEvents="none" accessible={false} style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
-      <Svg width="100%" height={WASH_HEIGHT}>
-        <Defs>
-          <LinearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={C.surfaceSkyWash} />
-            <Stop offset="1" stopColor={C.bg} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height={WASH_HEIGHT} fill="url(#wash)" />
-      </Svg>
-    </View>
-  )
-}
-
 export function Screen({
   children,
   scroll = true,
   bg = C.bg,
-  wash = false,
   backdrop,
   footer,
   bottomSpace = 0,
@@ -365,7 +345,6 @@ export function Screen({
   children: ReactNode
   scroll?: boolean
   bg?: string
-  wash?: boolean
   /** Sits behind the content and under the status bar; does not scroll. */
   backdrop?: ReactNode
   /** Floats over the content (no backdrop); pair with bottomSpace so the last item can scroll clear of it. */
@@ -377,7 +356,6 @@ export function Screen({
 }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={['top']}>
-      {wash && <SkyWash />}
       {backdrop}
       {scroll ? (
         <ScrollView
@@ -411,28 +389,6 @@ export function Screen({
   )
 }
 
-export const STICKY_SPACE = 96
-export function StickyBar({ children }: { children: ReactNode }) {
-  const { bottom } = useSafeAreaInsets()
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 16,
-        paddingTop: 12,
-        paddingBottom: Math.max(bottom, 12),
-        paddingHorizontal: 24,
-        backgroundColor: C.bg,
-        borderTopWidth: 1,
-        borderColor: C.borderSky,
-      }}
-    >
-      {children}
-    </View>
-  )
-}
-
 // Treat an exact 0 like null: a real 24h move is never exactly zero.
 export function Change({ pct }: { pct: number | null | undefined }) {
   const known = pct != null && pct !== 0
@@ -444,7 +400,7 @@ export function Change({ pct }: { pct: number | null | undefined }) {
         paddingHorizontal: 7,
         borderRadius: 11,
         justifyContent: 'center',
-        backgroundColor: !known ? C.surface : up ? C.upBg : C.downBg,
+        backgroundColor: known ? C.fill : C.group,
       }}
     >
       <Text
@@ -453,7 +409,7 @@ export function Change({ pct }: { pct: number | null | undefined }) {
           fontSize: 11,
           lineHeight: 14,
           fontVariant: ['tabular-nums'],
-          color: !known ? C.muted : up ? C.onUpBg : C.onDownBg,
+          color: !known ? C.muted : up ? C.up : C.down,
         }}
       >
         {known ? `${up ? '+' : '−'}${Math.abs(pct).toFixed(1)}%` : '—'}
@@ -485,23 +441,22 @@ export function Enter({ i = 0, children }: { i?: number; children: ReactNode }) 
   )
 }
 
-/** Compact error: small otter, one plain sentence, Try again. */
-export function ErrorRow({ message, onRetry, dark }: { message: string; onRetry: () => void; dark?: boolean }) {
+export function ErrorRow({ message, onRetry, art }: { message: string; onRetry: () => void; art?: ReactNode }) {
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        backgroundColor: dark ? C.darkSurface : C.surface,
-        borderWidth: dark ? 0 : 1,
-        borderColor: C.borderSky,
+        backgroundColor: C.group,
+        borderWidth: 1,
+        borderColor: C.fill,
         borderRadius: 22,
         padding: 12,
       }}
     >
-      <Image source={require('@/assets/brand/otto_head.svg')} style={{ width: 40, height: 40 }} accessible={false} />
-      <T v="caption" color={dark ? C.darkText : C.text} style={{ flex: 1 }}>
+      {art ?? <OttoArt pose="head" size={40} accessible={false} />}
+      <T v="caption" style={{ flex: 1 }}>
         {message}
       </T>
       <Button label="Try again" small variant="white" onPress={onRetry} />

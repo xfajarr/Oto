@@ -9,14 +9,15 @@ export const ONBOARDING = [
   {
     title: 'Own a slice of Nvidia, Apple and gold.',
     body: 'From $1. Tokenized stocks on Solana, bought with USDC.',
+    pose: 'happy',
   },
   {
     title: 'Otto reads you the news every morning.',
     body: 'About a minute. You just listen.',
-    phones: true,
+    pose: 'listen',
   },
-  { title: 'Calm by design.', body: 'No charts to stare at all day.' },
-]
+  { title: 'Calm by design.', body: 'No charts to stare at all day.', pose: 'sleep' },
+] as const
 
 export function OnboardingMoment({
   step,
@@ -34,7 +35,7 @@ export function OnboardingMoment({
   return (
     <Moment
       key={step}
-      phones={s.phones}
+      pose={s.pose}
       title={s.title}
       body={s.body}
       step={{ index: step, count: ONBOARDING.length }}
@@ -85,7 +86,6 @@ export function BuySuccessMoment({
   )
 }
 
-/** Sent, not yet confirmed: no success until the chain says so. `late` = gave up waiting, the user checks later. */
 export function BuyPendingMoment({
   amount,
   late,
@@ -124,7 +124,6 @@ export function BuyPendingMoment({
   )
 }
 
-/** Failed buy: plain reason, reassurance that no USDC was spent, and a way back. */
 export function BuyFailedMoment({
   reason,
   onRetry,
@@ -163,18 +162,17 @@ export function RadioDoneMoment({
 }) {
   return (
     <Moment
-      night
-      phones
+      pose="sleep"
       title="You're all caught up"
       body="That was your Morning Radio. See you tomorrow."
       stats={
         <>
-          <StatCard label="Assets" value={String(assets)} icon={Layers} color={C.darkAccent} />
-          <StatCard label="Minutes" value={String(minutes)} icon={Clock} color={C.softAccent} />
-          <StatCard label="Calm days" value={calm === null ? '0' : String(calm)} icon={Leaf} color={C.darkAccent} />
+          <StatCard label="Assets" value={String(assets)} icon={Layers} color={C.label} />
+          <StatCard label="Minutes" value={String(minutes)} icon={Clock} color={C.label} />
+          <StatCard label="Calm days" value={calm === null ? '0' : String(calm)} icon={Leaf} color={C.label} />
         </>
       }
-      actions={<Button label="Done" variant="white" onPress={onDone} />}
+      actions={<Button label="Done" onPress={onDone} />}
     />
   )
 }

@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useEffect, useMemo } from 'react'
+import { createContext, ReactNode, useContext, useEffect } from 'react'
 import { DimensionValue, StyleProp, View, ViewStyle } from 'react-native'
 import Animated, {
   cancelAnimation,
@@ -14,11 +14,10 @@ import Animated, {
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { C } from '@/constants/theme'
 
-type Clock = { progress: SharedValue<number> | null; dark: boolean }
-const ClockCtx = createContext<Clock>({ progress: null, dark: false })
+const ClockCtx = createContext<SharedValue<number> | null>(null)
 
-/** One shimmer clock for every Bone inside, so they sweep in sync. Static when reduced motion is on. */
-export function Shimmer({ dark = false, children }: { dark?: boolean; children: ReactNode }) {
+// Share a clock so all skeleton blocks sweep in sync.
+export function Shimmer({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion()
   const progress = useSharedValue(0)
   useEffect(() => {
@@ -27,11 +26,9 @@ export function Shimmer({ dark = false, children }: { dark?: boolean; children: 
     progress.set(withRepeat(withTiming(1, { duration: 1200, easing: Easing.linear }), -1, false))
     return () => cancelAnimation(progress)
   }, [reduced, progress])
-  const value = useMemo(() => ({ progress: reduced ? null : progress, dark }), [reduced, progress, dark])
-  return <ClockCtx.Provider value={value}>{children}</ClockCtx.Provider>
+  return <ClockCtx.Provider value={reduced ? null : progress}>{children}</ClockCtx.Provider>
 }
 
-/** Skeleton block with a soft light band sweeping across. */
 export function Bone({
   w = '100%',
   h,
@@ -45,7 +42,7 @@ export function Bone({
   base?: string
   style?: StyleProp<ViewStyle>
 }) {
-  const { progress, dark } = useContext(ClockCtx)
+  const progress = useContext(ClockCtx)
   const width = useSharedValue(0)
   const band = useAnimatedStyle(() => ({
     width: width.get() * 0.6,
@@ -60,7 +57,7 @@ export function Bone({
           width: w,
           height: h,
           borderRadius: r,
-          backgroundColor: base ?? (dark ? C.darkSurface : C.surface),
+          backgroundColor: base ?? C.group,
           overflow: 'hidden',
         },
         style,
@@ -72,7 +69,7 @@ export function Bone({
             <Defs>
               <LinearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
                 <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0" />
-                <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={dark ? 0.1 : 0.7} />
+                <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.7} />
                 <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
               </LinearGradient>
             </Defs>

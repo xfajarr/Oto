@@ -1,4 +1,3 @@
-import { Image } from 'expo-image'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
@@ -18,19 +17,20 @@ import {
   DollarSign,
   Fuel,
   History,
-  Wallet,
+  UserRound,
   Plus,
   Smartphone,
 } from 'lucide-react-native'
 import { type ReactNode, useState } from 'react'
-import { View } from 'react-native'
-import { TAB_SPACE } from '@/components/FloatingTabBar'
+import { StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { tabBarHeight } from '@/components/FloatingTabBar'
 import { Button } from '@/components/Button'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
-import { SkyCard } from '@/components/SkyCard'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Attribution, Enter, I, IconButton, Label, Logo, Screen, T, usd } from '@/components/ui'
-import { C, SORA_CARD } from '@/constants/theme'
+import { Attribution, Enter, I, Logo, Screen, T, usd } from '@/components/ui'
+import { C } from '@/constants/theme'
 import { useActivity } from '@/lib/activity'
 import { useAssets } from '@/lib/api'
 import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
@@ -48,52 +48,66 @@ const HOW = [
 const LOW_SOL = 0.005
 
 type Pill = { text: string; tone?: 'muted' | 'good' | 'warn' | 'info' }
-const PILL_COLOR = { muted: C.muted, good: C.onUpBg, warn: C.onDownBg, info: C.primary }
+const PILL_COLOR = { muted: C.muted, good: C.up, warn: C.down, info: C.label }
+const WALLET_ICON = C.label
+const ACTIVITY_ICON = '#4196E6'
+const RADIO_ICON = '#9A6A44'
+const ABOUT_ICON = C.muted
 
 function Row({
   icon,
+  iconColor = ABOUT_ICON,
   label,
   sub,
   pill,
+  value,
   onPress,
+  expanded,
   danger,
 }: {
   icon: LucideIcon
+  iconColor?: string
   label: string
   sub?: string
   pill?: Pill
+  value?: string
   onPress?: () => void
+  expanded?: boolean
   danger?: boolean
 }) {
   const content = (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        minHeight: 44,
-        paddingVertical: 4,
-        paddingHorizontal: 16,
-      }}
-    >
-      <I icon={icon} size={18} color={danger ? C.down : C.muted} />
-      <View style={{ flex: 1 }}>
-        <T v="bodyB" color={danger ? C.down : C.text}>
+    <>
+      <View style={[styles.rowIcon, { backgroundColor: iconColor }]}>
+        <I icon={icon} size={20} color={C.onPrimary} />
+      </View>
+      <View style={styles.rowCopy}>
+        <T v="bodyB" color={danger ? C.down : C.text} style={styles.label}>
           {label}
         </T>
         {sub && (
-          <T v="caption" color={C.muted}>
+          <T v="caption" color={C.muted} style={styles.sub}>
             {sub}
           </T>
         )}
       </View>
-      {pill && (
-        <T v="captionB" color={PILL_COLOR[pill.tone ?? 'muted']} style={{ flexShrink: 1, textAlign: 'right' }}>
-          {pill.text}
-        </T>
+      {(pill || value) && (
+        <View style={styles.trailing}>
+          {pill && (
+            <View style={[styles.pill, pill.tone === 'good' && styles.goodPill]}>
+              <T v="captionB" color={PILL_COLOR[pill.tone ?? 'muted']} style={styles.pillLabel} numberOfLines={1}>
+                {pill.text}
+              </T>
+            </View>
+          )}
+          {value && (
+            <T v="captionB" color={C.label} style={styles.pillLabel} numberOfLines={1}>
+              {value}
+            </T>
+          )}
+        </View>
       )}
-      {onPress && <I icon={ChevronRight} size={16} color={danger ? C.down : C.muted} />}
-    </View>
+      {onPress && !danger && <I icon={ChevronRight} size={20} color={C.muted} />}
+    </>
   )
   return (
     <Enter>
@@ -101,12 +115,14 @@ function Row({
         <PressFeedback
           onPress={onPress}
           accessibilityRole="button"
-          accessibilityLabel={[label, sub, pill?.text].filter(Boolean).join(', ')}
+          accessibilityLabel={[label, sub, pill?.text, value].filter(Boolean).join(', ')}
+          accessibilityState={expanded === undefined ? undefined : { expanded }}
+          style={styles.row}
         >
           {content}
         </PressFeedback>
       ) : (
-        content
+        <View style={styles.row}>{content}</View>
       )}
     </Enter>
   )
@@ -114,20 +130,19 @@ function Row({
 
 function Rows({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={{ gap: 8 }}>
-      <View style={{ paddingHorizontal: 16 }}>
-        <Label>{title}</Label>
-      </View>
-      <View style={[SORA_CARD, { borderRadius: 22, overflow: 'hidden' }]}>{children}</View>
+    <View style={styles.group}>
+      <T v="captionB" color={C.muted} style={styles.groupTitle}>
+        {title}
+      </T>
+      <View style={styles.rows}>{children}</View>
     </View>
   )
 }
 
-const Divider = () => <View style={{ height: 1, backgroundColor: C.borderSky, marginLeft: 48 }} />
-
 export default function Profile() {
   const qc = useQueryClient()
   const router = useRouter()
+  const { bottom } = useSafeAreaInsets()
   const wallet = useSeekerWallet()
   const address = wallet.account?.address
   const { data: portfolio } = usePortfolio(address)
@@ -153,7 +168,7 @@ export default function Profile() {
     setTimeout(() => setCopied(false), 1500)
   }
 
-  // A signature costs nothing and needs no funds: it proves the wallet works.
+  // Signing a message verifies the wallet without requiring funds.
   const verifyWallet = async () => {
     if (!address || verify === 'busy') return
     setVerify('busy')
@@ -171,58 +186,36 @@ export default function Profile() {
   }
 
   return (
-    <Screen wash bottomSpace={TAB_SPACE} contentContainerStyle={{ paddingTop: 0, gap: 16 }}>
-      <View style={{ height: 44, justifyContent: 'center' }}>
-        <T v="h1" style={{ fontSize: 28 }}>
-          You
-        </T>
-      </View>
-      <SkyCard radius={28} style={{ padding: 16, gap: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: C.card,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <I icon={Wallet} color={C.primary} />
+    <Screen contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight(bottom) + 2 }]}>
+      <Enter>
+        <View style={styles.profile}>
+          <View style={styles.avatar}>
+            <UserRound size={40} fill="#B4B8BF" strokeWidth={0} />
           </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {!!address && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.primary }} />}
-              <T v="bodyB" style={{ fontSize: 16 }}>
-                {address ? 'Wallet connected' : 'Not connected'}
-              </T>
-            </View>
-            <T v="caption" color={C.onSky} style={{ fontVariant: ['tabular-nums'] }}>
-              {address ? short : 'Connect your Seeker wallet to buy and to see what you own.'}
-            </T>
-          </View>
-          {!!address && (
-            <IconButton
-              icon={copied ? Check : Copy}
-              label="Copy wallet address"
-              bg={C.card}
-              color={C.primary}
+          {address ? (
+            <PressFeedback
               onPress={copy}
-            />
+              accessibilityRole="button"
+              accessibilityLabel="Copy wallet address"
+              style={styles.address}
+            >
+              <T v="bodyB" color={C.muted} style={[styles.label, styles.addressLabel]}>
+                {short}
+              </T>
+              <I icon={copied ? Check : Copy} size={16} color={copied ? C.up : C.muted} />
+            </PressFeedback>
+          ) : (
+            <Button label="Connect wallet" onPress={() => wallet.connect().catch(() => {})} />
           )}
         </View>
-        {address ? (
-          <Button label="Add funds" small icon={Plus} onPress={() => router.push('/receive')} />
-        ) : (
-          <Button label="Connect wallet" onPress={() => wallet.connect().catch(() => {})} />
-        )}
-      </SkyCard>
+      </Enter>
 
       {!!address && (
         <Rows title="Wallet">
+          <Row icon={Plus} iconColor={C.up} label="Add funds" onPress={() => router.push('/receive')} />
           <Row
             icon={verify === 'done' ? Check : ShieldCheck}
+            iconColor={WALLET_ICON}
             label="Verify wallet"
             sub={
               verify === 'done'
@@ -243,19 +236,14 @@ export default function Profile() {
             onPress={verifyWallet}
           />
           {!!portfolio?.skr?.amount && (
-            <>
-              <Divider />
-              <Row
-                icon={Smartphone}
-                label="SKR holder"
-                sub={`${portfolio.skr.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} SKR, Seeker's token`}
-                pill={
-                  portfolio.skr.priceUsd != null
-                    ? { text: usd(portfolio.skr.amount * portfolio.skr.priceUsd), tone: 'info' }
-                    : undefined
-                }
-              />
-            </>
+            <Row
+              icon={Smartphone}
+              iconColor={WALLET_ICON}
+              label="SKR holder"
+              sub={`${portfolio.skr.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} SKR, Seeker's token`}
+              pill={{ text: 'Holder', tone: 'good' }}
+              value={portfolio.skr.priceUsd != null ? usd(portfolio.skr.amount * portfolio.skr.priceUsd) : undefined}
+            />
           )}
         </Rows>
       )}
@@ -263,10 +251,12 @@ export default function Profile() {
       <Rows title="Activity">
         <Row
           icon={History}
+          iconColor={ACTIVITY_ICON}
           label="Your buys"
           sub={activity.length ? 'Tap to see them' : 'Nothing yet'}
           pill={{ text: String(activity.length), tone: activity.length ? 'info' : 'muted' }}
           onPress={activity.length ? () => setShowActivity((v) => !v) : undefined}
+          expanded={activity.length ? showActivity : undefined}
         />
         {showActivity &&
           activity.slice(0, 5).map((a, i) => {
@@ -277,17 +267,11 @@ export default function Profile() {
                   onPress={() => WebBrowser.openBrowserAsync(`https://solscan.io/tx/${a.signature}`)}
                   accessibilityRole="link"
                   accessibilityLabel={`Bought ${a.name}, view on Solscan`}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                    minHeight: 64,
-                    paddingHorizontal: 18,
-                  }}
+                  style={styles.row}
                 >
-                  <Logo asset={asset ?? { kind: 'stock', symbol: a.symbol }} size={40} />
-                  <View style={{ flex: 1 }}>
-                    <T v="bodyB" numberOfLines={1}>
+                  <Logo asset={asset ?? { kind: 'stock', symbol: a.symbol }} size={36} />
+                  <View style={styles.rowCopy}>
+                    <T v="bodyB" numberOfLines={1} style={styles.label}>
                       {a.name.replace(' xStock', '')}
                     </T>
                     <T v="caption" color={C.muted}>
@@ -304,10 +288,14 @@ export default function Profile() {
       <Rows title="Morning Radio">
         <Row
           icon={Mic}
+          iconColor={RADIO_ICON}
           label="Otto's voice"
           pill={{ text: radioVoice.voice?.label ?? 'On-device', tone: 'info' }}
           onPress={() => router.push('/voices')}
         />
+        {__DEV__ && dev && (
+          <Row icon={Code} iconColor={RADIO_ICON} label="Voice lab" onPress={() => router.push('/voice-lab')} />
+        )}
       </Rows>
 
       <Rows title="About">
@@ -316,9 +304,10 @@ export default function Profile() {
           label="How Oto works"
           pill={{ text: showHow ? 'Hide' : 'Show' }}
           onPress={() => setShowHow((v) => !v)}
+          expanded={showHow}
         />
         {showHow && (
-          <View style={{ paddingLeft: 46, paddingRight: 16, paddingBottom: 12, gap: 8 }}>
+          <View style={styles.how}>
             {HOW.map((line, i) => (
               <Enter key={line} i={i}>
                 <T v="caption" color={C.muted}>
@@ -328,18 +317,15 @@ export default function Profile() {
             ))}
           </View>
         )}
-        <Divider />
         <Row icon={Info} label="Not financial advice" />
         {!!address && (
           <>
-            <Divider />
             <Row
               icon={Fuel}
               label="Network fees"
               sub={lowSol ? 'Add about $1 of SOL to buy' : 'SOL in your wallet'}
               pill={{ text: sol === undefined ? '…' : `${sol.toFixed(3)} SOL`, tone: lowSol ? 'warn' : 'good' }}
             />
-            <Divider />
             <Row
               icon={DollarSign}
               label="Ready to invest"
@@ -353,7 +339,6 @@ export default function Profile() {
         )}
         {__DEV__ && dev && (
           <>
-            <Row icon={Code} label="Voice lab" onPress={() => router.push('/voice-lab')} />
             <Row icon={Code} label="Replay intro" onPress={() => resetOnboarding(qc)} />
             <Row
               icon={Code}
@@ -376,8 +361,8 @@ export default function Profile() {
         )}
       </Rows>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
-        <Image source={require('@/assets/brand/otto_head.svg')} style={{ width: 20, height: 20 }} accessible={false} />
+      <View style={styles.footer}>
+        <OttoArt pose="head" size={20} accessible={false} />
         <T v="caption" color={C.muted}>
           Otto shares news and data only
         </T>
@@ -386,3 +371,47 @@ export default function Profile() {
     </Screen>
   )
 }
+
+const styles = StyleSheet.create({
+  content: { paddingTop: 16, gap: 20 },
+  profile: { alignItems: 'center', gap: 12, paddingBottom: 4 },
+  avatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: C.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  address: { minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  addressLabel: { fontVariant: ['tabular-nums'] },
+  group: { gap: 4 },
+  groupTitle: { marginHorizontal: 16, fontSize: 14, lineHeight: 24, includeFontPadding: false },
+  rows: { gap: 8 },
+  row: {
+    minHeight: 64,
+    borderRadius: 20,
+    backgroundColor: C.group,
+    paddingLeft: 12,
+    paddingRight: 16,
+    gap: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  rowIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  rowCopy: { flex: 1 },
+  label: { fontSize: 16, lineHeight: 24, includeFontPadding: false },
+  sub: { includeFontPadding: false },
+  trailing: { maxWidth: '40%', alignItems: 'flex-end' },
+  pill: {
+    minHeight: 28,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    justifyContent: 'center',
+    backgroundColor: C.fill,
+  },
+  goodPill: { backgroundColor: '#E4F3E2' },
+  pillLabel: { fontSize: 14, lineHeight: 20, includeFontPadding: false, textAlign: 'right' },
+  how: { paddingLeft: 46, paddingRight: 16, paddingBottom: 12, gap: 8 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
+})

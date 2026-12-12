@@ -1,11 +1,12 @@
-import { TAB_SPACE } from '@/components/FloatingTabBar'
 import { Search } from 'lucide-react-native'
 import { useDeferredValue, useState } from 'react'
-import { FlatList, RefreshControl, ScrollView, TextInput, View } from 'react-native'
-import { AssetRow } from '@/components/AssetRow'
+import { FlatList, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { tabBarHeight } from '@/components/FloatingTabBar'
+import { HomeAssetRow } from '@/components/HomeAssetRow'
 import { AssetListSkeleton } from '@/components/skeletons'
 import { Attribution, Chip, Enter, ErrorRow, I, Screen, T } from '@/components/ui'
-import { C, F, SKY_SHADOW } from '@/constants/theme'
+import { C, F } from '@/constants/theme'
 import { AssetKind, useAssets, useRefresh } from '@/lib/api'
 
 const KINDS: { label: string; kind?: AssetKind }[] = [
@@ -16,9 +17,8 @@ const KINDS: { label: string; kind?: AssetKind }[] = [
   { label: 'Bonds', kind: 'bond' },
 ]
 
-const Hairline = () => <View style={{ height: 1, backgroundColor: C.borderSky }} />
-
 export default function Discover() {
+  const { bottom } = useSafeAreaInsets()
   const { data: assets = [], isLoading, isError, refetch } = useAssets()
   const refresh = useRefresh()
   const [query, setQuery] = useState('')
@@ -29,68 +29,60 @@ export default function Discover() {
   )
 
   const header = (
-    <View style={{ gap: 12, marginBottom: 12 }}>
-      <View style={{ height: 44, justifyContent: 'center' }}>
-        <T v="h1" style={{ fontSize: 28 }}>
-          Discover
-        </T>
+    <Enter>
+      <View style={styles.header}>
+        <View style={styles.titleRow}>
+          <T v="h1" style={styles.title}>
+            Discover
+          </T>
+        </View>
+        <View style={styles.search}>
+          <I icon={Search} size={20} color={C.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel="Search assets"
+            placeholder="Search Nvidia, gold, Apple…"
+            placeholderTextColor={C.muted}
+            style={styles.input}
+          />
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityRole="tablist"
+          contentContainerStyle={styles.filters}
+          style={styles.filterScroll}
+        >
+          {KINDS.map((k) => (
+            <Chip key={k.label} label={k.label} on={kind === k.kind} onPress={() => setKind(k.kind)} />
+          ))}
+        </ScrollView>
+        {isLoading && <AssetListSkeleton />}
+        {isError && <ErrorRow message="We couldn't load the assets." onRetry={() => refetch()} />}
       </View>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          backgroundColor: C.card,
-          borderWidth: 1,
-          borderColor: C.borderSky,
-          boxShadow: SKY_SHADOW,
-          borderRadius: 24,
-          paddingHorizontal: 20,
-          height: 48,
-        }}
-      >
-        <I icon={Search} size={20} color={C.muted} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          accessibilityLabel="Search assets"
-          placeholder="Search Nvidia, gold, Apple…"
-          placeholderTextColor={C.muted}
-          style={{ flex: 1, fontFamily: F.body, fontSize: 16, color: C.text, padding: 0 }}
-        />
-      </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityRole="tablist"
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 24 }}
-        style={{ flexGrow: 0, marginHorizontal: -24 }}
-      >
-        {KINDS.map((k) => (
-          <Chip key={k.label} label={k.label} on={kind === k.kind} onPress={() => setKind(k.kind)} />
-        ))}
-      </ScrollView>
-      {/* Credit up top: a ~100-row list would bury it at the bottom */}
-      {assets.length > 0 && <Attribution />}
-      {isLoading && <AssetListSkeleton />}
-      {isError && <ErrorRow message="We couldn't load the assets." onRetry={() => refetch()} />}
-    </View>
+    </Enter>
   )
 
-  // Virtualized: only rows near the viewport are mounted, so 100+ assets scroll smoothly.
   return (
-    <Screen wash scroll={false}>
+    <Screen scroll={false}>
       <FlatList
         data={shown}
         keyExtractor={(a) => a.id}
         renderItem={({ item, index }) => (
           <Enter i={index}>
-            <AssetRow asset={item} symbolOnly />
+            <HomeAssetRow asset={item} />
           </Enter>
         )}
         ListHeaderComponent={header}
-        ItemSeparatorComponent={Hairline}
         ListEmptyComponent={!isLoading && !isError ? <T color={C.muted}>Nothing matches that search.</T> : undefined}
+        ListFooterComponent={
+          assets.length > 0 ? (
+            <View style={styles.attribution}>
+              <Attribution />
+            </View>
+          ) : undefined
+        }
         initialNumToRender={10}
         maxToRenderPerBatch={10}
         windowSize={7}
@@ -103,8 +95,28 @@ export default function Discover() {
             colors={[C.primary]}
           />
         }
-        contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 0, paddingBottom: TAB_SPACE + 24 }}
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight(bottom) + 2 }]}
       />
     </Screen>
   )
 }
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 24 },
+  header: { gap: 12, marginBottom: 12 },
+  titleRow: { height: 56, justifyContent: 'center' },
+  title: { fontSize: 28, lineHeight: 36, includeFontPadding: false },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: C.fill,
+    borderRadius: 24,
+    paddingHorizontal: 20,
+    height: 48,
+  },
+  input: { flex: 1, fontFamily: F.body, fontSize: 16, color: C.text, padding: 0 },
+  filters: { gap: 8, paddingHorizontal: 24 },
+  filterScroll: { flexGrow: 0, marginHorizontal: -24 },
+  attribution: { paddingTop: 8 },
+})

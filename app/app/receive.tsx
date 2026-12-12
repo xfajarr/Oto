@@ -1,4 +1,3 @@
-import { Image } from 'expo-image'
 import Clipboard from '@react-native-clipboard/clipboard'
 import * as Haptics from 'expo-haptics'
 import { Check, Copy, Share2, X } from 'lucide-react-native'
@@ -8,6 +7,7 @@ import { ScrollView, Share, Text, useWindowDimensions, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path, Rect } from 'react-native-svg'
 import { Button } from '@/components/Button'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Sheet } from '@/components/Sheet'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
@@ -16,7 +16,7 @@ import { C, F } from '@/constants/theme'
 
 const QR = 216
 
-/** Soft-square modules, navy eyes with a sky pupil, Otto in the middle (level H tolerates the hole). */
+// Level H error correction covers the center cutout for Otto.
 function AddressQR({ value }: { value: string }) {
   const { n, dark } = useMemo(() => {
     const q = createQrCode(0, 'H')
@@ -76,25 +76,21 @@ function AddressQR({ value }: { value: string }) {
           width: logo,
           height: logo,
           borderRadius: logo / 2,
-          backgroundColor: C.primary,
+          backgroundColor: C.sky,
           borderWidth: 3,
-          borderColor: '#FFFFFF',
+          borderColor: C.bg,
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden',
         }}
       >
-        <Image
-          source={require('@/assets/brand/otto_head.svg')}
-          style={{ width: logo * 0.84, height: logo * 0.84 }}
-          accessible={false}
-        />
+        <OttoArt pose="head" size={logo * 0.84} accessible={false} />
       </View>
     </View>
   )
 }
 
-/** Address in groups of 4; first and last groups in ink so people can check them against the sender's screen. */
+// Emphasize the first and last groups for checking the address on the sender's screen.
 function GroupedAddress({ address }: { address: string }) {
   const groups = address.match(/.{1,4}/g) ?? []
   return (
@@ -143,7 +139,7 @@ export default function Receive() {
             gap: 16,
           }}
         >
-          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.borderSky }} />
+          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.fill }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
               <T v="h2">Add funds</T>
@@ -151,7 +147,7 @@ export default function Receive() {
                 USDC and tokenized stocks land here
               </T>
             </View>
-            <IconButton icon={X} label="Close" bg={C.surface} border={false} onPress={close} />
+            <IconButton icon={X} label="Close" bg={C.fill} onPress={close} />
           </View>
 
           {address ? (
@@ -161,20 +157,20 @@ export default function Receive() {
                   alignSelf: 'center',
                   alignItems: 'center',
                   gap: 14,
-                  backgroundColor: C.card,
-                  borderRadius: 28,
-                  borderWidth: 1,
-                  borderColor: C.borderSky,
-                  padding: 16,
+                  backgroundColor: C.group,
+                  borderRadius: 20,
+                  padding: 12,
                 }}
               >
-                <AddressQR value={address} />
+                <View style={{ backgroundColor: C.bg, borderRadius: 12, padding: 16 }}>
+                  <AddressQR value={address} />
+                </View>
                 <View
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 6,
-                    backgroundColor: C.chip,
+                    backgroundColor: C.fill,
                     borderRadius: 99,
                     paddingHorizontal: 12,
                     height: 28,
@@ -190,7 +186,7 @@ export default function Receive() {
                 onPress={copy}
                 accessibilityRole="button"
                 accessibilityLabel={`Wallet address ${address}. Tap to copy`}
-                style={{ backgroundColor: C.surface, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16 }}
+                style={{ backgroundColor: C.fill, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16 }}
               >
                 <GroupedAddress address={address} />
               </PressFeedback>
@@ -199,6 +195,7 @@ export default function Receive() {
                 <Button
                   label={copied ? 'Copied!' : 'Copy address'}
                   icon={copied ? Check : Copy}
+                  variant="secondary"
                   onPress={copy}
                   style={{ flex: 1 }}
                 />
@@ -215,17 +212,15 @@ export default function Receive() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 12,
-                  backgroundColor: C.surface,
+                  backgroundColor: C.group,
                   borderRadius: 24,
                   padding: 14,
                   paddingLeft: 8,
                 }}
               >
-                <Image
-                  source={require('@/assets/brand/otto_head.svg')}
-                  style={{ width: 44, height: 44 }}
-                  accessible={false}
-                />
+                <View style={{ borderRadius: 22, backgroundColor: C.sky, overflow: 'hidden' }}>
+                  <OttoArt pose="head" size={44} accessible={false} />
+                </View>
                 <T v="caption" color={C.text} style={{ flex: 1 }}>
                   Only send on Solana. Coins sent from other networks can&apos;t reach this address.
                 </T>
@@ -233,11 +228,9 @@ export default function Receive() {
             </>
           ) : (
             <View style={{ alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-              <Image
-                source={require('@/assets/brand/otto_head.svg')}
-                style={{ width: 96, height: 96 }}
-                accessible={false}
-              />
+              <View style={{ borderRadius: 48, backgroundColor: C.sky, overflow: 'hidden' }}>
+                <OttoArt pose="head" size={96} accessible={false} />
+              </View>
               <T color={C.muted} style={{ textAlign: 'center' }}>
                 Connect a wallet to get your deposit address.
               </T>

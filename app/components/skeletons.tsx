@@ -72,31 +72,6 @@ export function HoldingsSkeleton() {
   )
 }
 
-/** Weekend Tape banner (dark). */
-export function BannerSkeleton() {
-  return (
-    <Shimmer dark>
-      <View
-        style={{
-          backgroundColor: C.darkSurface,
-          borderRadius: 20,
-          padding: 16,
-          flexDirection: 'row',
-          gap: 12,
-          alignItems: 'center',
-        }}
-      >
-        <Bone w={24} h={24} r={12} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <Bone w={100} h={12} r={6} />
-          <Bone h={18} r={6} />
-        </View>
-      </View>
-    </Shimmer>
-  )
-}
-
-/** Asset detail header placeholders (back button stays real). */
 export function AssetHeaderSkeleton() {
   return (
     <Shimmer>
@@ -111,19 +86,18 @@ export function AssetHeaderSkeleton() {
   )
 }
 
-/** Everything under the header on the Asset screen. The timeframe control is real and stays interactive. */
-export function AssetBodySkeleton({ children }: { children?: React.ReactNode }) {
+export function AssetBodySkeleton({ children, chartHeight }: { children?: React.ReactNode; chartHeight: number }) {
   return (
     <Shimmer>
       <View style={{ gap: 12 }}>
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 4, marginHorizontal: 24, marginBottom: 4 }}>
           <Bone w={160} h={40} r={10} />
           <Bone w={90} h={18} r={6} />
         </View>
-        <Bone h={220} r={20} />
+        <Bone h={chartHeight} r={0} />
         {children}
       </View>
-      <View style={{ gap: 24, marginTop: 24 }}>
+      <View style={{ gap: 24, marginTop: 32, marginHorizontal: 24 }}>
         <Card style={{ flexDirection: 'row', paddingVertical: 12, gap: 12 }}>
           {[0, 1, 2].map((i) => (
             <View key={i} style={{ flex: 1, gap: 6 }}>
@@ -141,20 +115,20 @@ export function AssetBodySkeleton({ children }: { children?: React.ReactNode }) 
   )
 }
 
-export function ChartSkeleton() {
+export function ChartSkeleton({ height }: { height: number }) {
   return (
     <Shimmer>
-      <Bone h={220} r={20} />
+      <Bone h={height} r={0} />
     </Shimmer>
   )
 }
 
 /** Shimmer sweep over a chart that is being replaced (previous data stays visible underneath). */
-export function ChartRefreshOverlay() {
+export function ChartRefreshOverlay({ height }: { height: number }) {
   return (
     <Shimmer>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-        <Bone h={220} r={0} base="transparent" />
+        <Bone h={height} r={0} base="transparent" />
       </View>
     </Shimmer>
   )
@@ -183,31 +157,33 @@ export function TranscriptSkeleton() {
   )
 }
 
-/** Home balance, action pills and asset cards. */
 export function HomeSkeleton() {
   return (
     <Shimmer>
       <View
         style={{
           height: BALANCE_CARD_HEIGHT,
-          backgroundColor: C.surfaceSky,
-          borderRadius: 32,
-          paddingTop: 28,
+          backgroundColor: C.group,
+          borderRadius: 40,
+          paddingTop: 40,
           paddingHorizontal: 24,
-          gap: 12,
+          alignItems: 'center',
+          gap: 4,
         }}
       >
-        <Bone w={72} h={16} r={8} base={C.surfaceSkyLight} />
-        <Bone w={152} h={44} r={12} base={C.surfaceSkyLight} />
-        <Bone w={180} h={16} r={8} base={C.surfaceSkyLight} />
+        <Bone w={152} h={56} r={12} base={C.fill} />
+        <Bone w={180} h={24} r={8} base={C.fill} />
       </View>
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-        <Bone h={48} r={24} style={{ flex: 1 }} />
-        <Bone h={48} r={24} style={{ flex: 1 }} />
+        <Bone h={56} r={28} base={C.fill} style={{ flex: 1 }} />
+        <Bone h={56} r={28} base={C.fill} style={{ flex: 1 }} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 54 }}>
+      <View style={{ marginTop: 24 }}>
+        <View style={{ height: 24, justifyContent: 'center' }}>
+          <Bone w={100} h={14} r={6} />
+        </View>
         {[0, 1, 2].map((i) => (
-          <Bone key={i} h={170} r={22} style={{ flex: 1 }} />
+          <AssetRowBones key={i} />
         ))}
       </View>
     </Shimmer>

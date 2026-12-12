@@ -1,22 +1,19 @@
-import { Image } from 'expo-image'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ListeningOtto } from '@/components/ListeningOtto'
+import { OttoArt } from '@/components/OttoArt'
 import { Enter, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 
 export function Moment({
-  night = false,
-  phones = false,
+  pose,
   title,
   body,
   stats,
   actions,
   step,
 }: {
-  night?: boolean
-  phones?: boolean
+  pose: ComponentProps<typeof OttoArt>['pose']
   title: string
   body?: string
   stats?: ReactNode
@@ -26,11 +23,9 @@ export function Moment({
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
   const artSize = Math.min(width - 48, height < 720 ? 168 : 228)
-  const foreground = night ? C.darkText : C.text
-  const muted = night ? C.darkMuted : C.muted
   return (
     <ScrollView
-      style={{ backgroundColor: night ? C.darkBg : C.bg }}
+      style={{ backgroundColor: C.bg }}
       contentContainerStyle={{
         flexGrow: 1,
         paddingHorizontal: 24,
@@ -42,23 +37,17 @@ export function Moment({
       <View style={{ flex: 1, justifyContent: 'center', gap: 24 }}>
         <Enter>
           <View style={{ alignItems: 'center' }}>
-            {night || phones ? (
-              <ListeningOtto size={artSize} />
-            ) : (
-              <Image
-                source={require('@/assets/brand/otto_float.svg')}
-                style={{ width: artSize, height: artSize, borderRadius: 32 }}
-                accessible={false}
-              />
-            )}
+            <View style={{ borderRadius: 40, backgroundColor: C.sky, overflow: 'hidden' }}>
+              <OttoArt pose={pose} size={artSize} accessible={false} />
+            </View>
           </View>
         </Enter>
         <Enter i={2}>
-          <T v="display" color={foreground} style={{ fontSize: 30, lineHeight: 38, textAlign: 'center' }}>
+          <T v="display" style={{ fontSize: 30, lineHeight: 38, textAlign: 'center' }}>
             {title}
           </T>
           {body && (
-            <T color={muted} style={{ marginTop: 8, textAlign: 'center' }}>
+            <T color={C.muted} style={{ marginTop: 8, textAlign: 'center' }}>
               {body}
             </T>
           )}
@@ -81,7 +70,7 @@ export function Moment({
                   width: i === step.index ? 24 : 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: i === step.index ? C.accent : C.borderSky,
+                  backgroundColor: i === step.index ? C.text : C.fill,
                 }}
               />
             ))}

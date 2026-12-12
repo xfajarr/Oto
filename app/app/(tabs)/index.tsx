@@ -1,12 +1,13 @@
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
-import { ArrowDownToLine, Play, Plus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native'
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { AssetCard } from '@/components/AssetCard'
-import { AssetRow } from '@/components/AssetRow'
+import { Play, Plus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native'
+import { StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BalanceCard } from '@/components/BalanceCard'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
-import { TAB_SPACE } from '@/components/FloatingTabBar'
+import { tabBarHeight } from '@/components/FloatingTabBar'
+import { HomeAssetRow } from '@/components/HomeAssetRow'
+import { OttoArt } from '@/components/OttoArt'
 import { OttoLoader, useSlow } from '@/components/OttoLoader'
 import { PressFeedback } from '@/components/PressFeedback'
 import { HomeSkeleton } from '@/components/skeletons'
@@ -20,25 +21,17 @@ function HomeAction({
   icon: Icon,
   label,
   onPress,
-  primary = false,
   play = false,
 }: {
   icon: LucideIcon
   label: string
   onPress: () => void
-  primary?: boolean
   play?: boolean
 }) {
-  const color = primary ? C.onPrimary : C.text
   return (
-    <PressFeedback
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[styles.action, primary && styles.actionPrimary]}
-    >
-      <Icon size={play ? 15 : 18} color={color} fill={play ? color : 'none'} strokeWidth={play ? 2 : 2.4} />
-      <T v="bodyB" color={color} numberOfLines={1} adjustsFontSizeToFit style={styles.actionLabel}>
+    <PressFeedback onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.action}>
+      <Icon size={play ? 20 : 24} color={C.label} fill={play ? C.label : 'none'} strokeWidth={play ? 2 : 2.2} />
+      <T v="bodyB" color={C.label} numberOfLines={1} adjustsFontSizeToFit style={styles.actionLabel}>
         {label}
       </T>
     </PressFeedback>
@@ -47,6 +40,8 @@ function HomeAction({
 
 export default function Home() {
   const router = useRouter()
+  const { bottom } = useSafeAreaInsets()
+  const bottomSpace = tabBarHeight(bottom)
   const wallet = useSeekerWallet()
   const pq = usePortfolio(wallet.account?.address)
   const portfolio = pq.data
@@ -60,19 +55,19 @@ export default function Home() {
     const asset = assets.find((x) => x.id === h.assetId)
     return asset ? [{ ...h, asset }] : []
   })
-  // 24h change in dollars: value now minus value a day ago, from each token's 24h % move.
   const changeUsd = holdings.reduce(
     (n, h) => n + (h.valueUsd - h.valueUsd / (1 + (h.asset.change24hPct ?? 0) / 100)),
     0,
   )
   const suggestions = assets.slice(0, 3)
+  const hasHoldings = holdings.length > 0
 
   const connect = () => wallet.connect().catch(() => {})
 
   if (slow && !portfolio)
     return (
       <Screen scroll={false}>
-        <View style={styles.loader}>
+        <View style={[styles.loader, { paddingBottom: bottomSpace }]}>
           <OttoLoader caption="Otto is fetching your assets…" />
         </View>
       </Screen>
@@ -80,9 +75,7 @@ export default function Home() {
 
   return (
     <Screen
-      wash
-      bottomSpace={TAB_SPACE}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace + 2 }]}
       onRefresh={refresh.onRefresh}
       refreshing={refresh.refreshing}
     >
@@ -99,7 +92,7 @@ export default function Home() {
           accessibilityLabel="Profile"
           style={styles.profile}
         >
-          <UserRound size={20} color={C.muted} />
+          <UserRound size={24} color={C.text} />
         </PressFeedback>
       </View>
 
@@ -111,68 +104,51 @@ export default function Home() {
             connected={!!wallet.account}
             total={portfolio?.totalUsd ?? 0}
             changeUsd={changeUsd}
-            hasHoldings={holdings.length > 0}
+            hasHoldings={hasHoldings}
           />
 
           <View style={styles.actions}>
             {wallet.account ? (
-              <HomeAction icon={Plus} label="Buy" onPress={() => router.navigate('/discover')} primary />
+              <HomeAction icon={Plus} label="Buy" onPress={() => router.navigate('/discover')} />
             ) : (
-              <HomeAction icon={Wallet} label="Connect wallet" onPress={connect} primary />
+              <HomeAction icon={Wallet} label="Connect wallet" onPress={connect} />
             )}
-            <HomeAction icon={Play} label="Today’s news" onPress={() => router.push('/radio')} play />
+            <HomeAction icon={Play} label="Today’s brief" onPress={() => router.push('/radio')} play />
           </View>
 
           <View style={styles.holdings}>
             {wallet.account && pq.isError && (
-              <ErrorRow message="We couldn't load your assets." onRetry={() => pq.refetch()} />
+              <ErrorRow
+                message="We couldn't load your assets."
+                onRetry={() => pq.refetch()}
+                art={<OttoArt pose="head" size={40} />}
+              />
             )}
 
-            {holdings.length > 0
+            {(hasHoldings || suggestions.length > 0) && (
+              <T v="captionB" color={C.muted} style={styles.sectionTitle}>
+                {hasHoldings ? 'Your stocks' : 'Popular to start'}
+              </T>
+            )}
+            {hasHoldings
               ? holdings.map((h, i) => (
                   <Enter key={h.assetId} i={i}>
-                    <AssetRow asset={h.asset} value={h.valueUsd} symbolOnly />
+                    <HomeAssetRow asset={h.asset} holding={h} />
                   </Enter>
                 ))
-              : suggestions.length > 0 && (
-                  <>
-                    <T v="caption" color={C.muted} style={styles.sectionTitle}>
-                      Popular to start
-                    </T>
-                    <Enter i={1}>
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        style={styles.cards}
-                        contentContainerStyle={styles.cardsContent}
-                      >
-                        {suggestions.map((a) => (
-                          <AssetCard key={a.id} asset={a} />
-                        ))}
-                      </ScrollView>
-                    </Enter>
-                  </>
-                )}
+              : suggestions.map((asset, i) => (
+                  <Enter key={asset.id} i={i + 1}>
+                    <HomeAssetRow asset={asset} />
+                  </Enter>
+                ))}
           </View>
         </>
       )}
 
       {!usingSamples() && (
         <View style={styles.attribution}>
-          <T v="caption" color={C.muted} style={styles.attributionLabel}>
-            Price data by
-          </T>
-          <CoinGeckoBadge variant="light" style={styles.attributionBadge} />
+          <CoinGeckoBadge caption="Prices by" height={16} />
         </View>
-      )}
-
-      {!loading && wallet.account && (
-        <PressFeedback onPress={() => router.push('/receive')} accessibilityRole="button" style={styles.addFunds}>
-          <ArrowDownToLine size={16} color={C.primary} />
-          <T v="bodyB" color={C.primary}>
-            Add funds
-          </T>
-        </PressFeedback>
       )}
     </Screen>
   )
@@ -180,28 +156,26 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   content: {
+    flexGrow: 1,
     paddingTop: 0,
     paddingHorizontal: 24,
     gap: 0,
   },
   header: {
-    height: 60,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   logo: {
-    width: 46,
-    height: 46,
-    marginLeft: -2,
+    width: 40,
+    height: 40,
   },
   profile: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.borderSky,
+    backgroundColor: C.fill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -212,20 +186,18 @@ const styles = StyleSheet.create({
   },
   action: {
     flex: 1,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: C.surfaceSkySoft,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: C.fill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 8,
-  },
-  actionPrimary: {
-    backgroundColor: C.primary,
   },
   actionLabel: {
-    fontSize: 16,
+    fontSize: 18,
+    lineHeight: 24,
+    includeFontPadding: false,
     flexShrink: 1,
   },
   holdings: {
@@ -233,42 +205,12 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 10,
-  },
-  // Bleeds to the screen edges; the padding keeps the card shadows unclipped.
-  cards: {
-    flexGrow: 0,
-    marginHorizontal: -24,
-    marginTop: -12,
-    marginBottom: -16,
-  },
-  cardsContent: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    gap: 10,
+    lineHeight: 24,
+    includeFontPadding: false,
   },
   attribution: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    // badge touch area already pads the top
-    marginTop: 3,
-  },
-  attributionLabel: {
-    fontSize: 12,
-  },
-  attributionBadge: {
-    paddingHorizontal: 0,
-  },
-  addFunds: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    marginTop: 'auto',
+    paddingTop: 8,
   },
   loader: {
     flex: 1,

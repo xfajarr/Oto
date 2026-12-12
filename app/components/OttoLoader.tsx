@@ -9,11 +9,11 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated'
-import { Otter } from '@/components/Otter'
+import { OttoArt } from '@/components/OttoArt'
 import { T } from '@/components/ui'
 import { C } from '@/constants/theme'
 
-/** True once `active` has been true for `ms` (so quick loads never flash a loader). */
+// Delay the loader so a quick load does not flash it.
 export function useSlow(active: boolean, ms = 600) {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -27,8 +27,7 @@ export function useSlow(active: boolean, ms = 600) {
   return active && slow
 }
 
-/** Still water line under Otto (no expanding pulse). */
-function Ripple({ width, dark, opacity }: { width: number; dark: boolean; opacity: number }) {
+function Ripple({ width }: { width: number }) {
   return (
     <View
       style={{
@@ -38,22 +37,18 @@ function Ripple({ width, dark, opacity }: { width: number; dark: boolean; opacit
         height: 16,
         borderRadius: 8,
         borderWidth: 2,
-        opacity,
-        borderColor: dark ? C.darkAccent : C.primary,
+        borderColor: C.fill,
       }}
     />
   )
 }
 
-/** Otto floating on water: gentle bob, soft ripples underneath, optional caption. */
 export function OttoLoader({
   caption,
-  dark = false,
   phones = false,
   size = 112,
 }: {
   caption?: string
-  dark?: boolean
   phones?: boolean
   size?: number
 }) {
@@ -81,14 +76,14 @@ export function OttoLoader({
       style={{ alignItems: 'center', gap: 12 }}
     >
       <View style={{ width: 160, height: size + 24, alignItems: 'center', justifyContent: 'flex-end' }}>
-        <Ripple width={150} dark={dark} opacity={0.2} />
-        <Ripple width={100} dark={dark} opacity={0.45} />
+        <Ripple width={150} />
+        <Ripple width={100} />
         <Animated.View style={[{ marginBottom: 8 }, bob]}>
-          <Otter size={size} phones={phones} rock />
+          <OttoArt size={size} pose={phones ? 'listen' : 'sleep'} />
         </Animated.View>
       </View>
       {caption && (
-        <T v="caption" color={dark ? C.darkMuted : C.muted}>
+        <T v="caption" color={C.muted}>
           {caption}
         </T>
       )}

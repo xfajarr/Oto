@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics'
 import { type ReactNode, useEffect } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import Animated, {
   cancelAnimation,
   Easing,
@@ -16,22 +16,19 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
+import { OttoArt } from '@/components/OttoArt'
 import { Attribution, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 
 const APath = Animated.createAnimatedComponent(Path)
 
 type Kind = 'success' | 'error' | 'pending'
-const TONES = {
-  success: { disc: C.primary, halo: C.surface },
-  error: { disc: C.down, halo: C.surface },
-} as const
+const ART_SIZE = 168
 
-// Strokes drawn on a 100x100 canvas; lengths for the dash "draw-in".
+// Dash lengths let each stroke draw in without scaling the artwork.
 const CHECK = { d: 'M30 52 L44 66 L72 38', len: 60 }
 const CROSS = { d: 'M36 36 L64 64 M64 36 L36 64', len: 80 }
 
-/** Waiting on the chain: an arc turns on the disc until the outcome replaces this screen. */
 function PendingMark() {
   const reduce = useReducedMotion()
   const spin = useSharedValue(0)
@@ -43,47 +40,35 @@ function PendingMark() {
   }, [spin, reduce])
   const arc = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.get()}deg` }] }))
   return (
-    <View style={{ width: 168, height: 168, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', width: 168, height: 168, borderRadius: 84, backgroundColor: C.surface }} />
-      <View
-        style={{
-          width: 112,
-          height: 112,
-          borderRadius: 56,
-          backgroundColor: C.primary,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Animated.View style={arc}>
-          <Svg width={64} height={64} viewBox="0 0 100 100">
-            <Circle cx={50} cy={50} r={40} stroke={C.softAccent} strokeWidth={9} fill="none" />
-            <Circle
-              cx={50}
-              cy={50}
-              r={40}
-              stroke={C.onPrimary}
-              strokeWidth={9}
-              strokeLinecap="round"
-              fill="none"
-              strokeDasharray="70 252"
-            />
-          </Svg>
-        </Animated.View>
+    <View>
+      <View style={styles.art}>
+        <OttoArt pose="listen" size={ART_SIZE} accessible={false} />
       </View>
+      <Animated.View style={[StyleSheet.absoluteFill, arc]}>
+        <Svg width={ART_SIZE} height={ART_SIZE} viewBox="0 0 100 100">
+          <Circle cx={50} cy={50} r={48} stroke={C.fill} strokeWidth={2} fill="none" />
+          <Circle
+            cx={50}
+            cy={50}
+            r={48}
+            stroke={C.text}
+            strokeWidth={2}
+            strokeLinecap="round"
+            fill="none"
+            strokeDasharray="84 302"
+          />
+        </Svg>
+      </Animated.View>
     </View>
   )
 }
 
-/** Disc and halo fade in, then the mark draws itself. */
 function Mark({ kind }: { kind: 'success' | 'error' }) {
   const reduce = useReducedMotion()
-  const t = TONES[kind]
   const mark = kind === 'success' ? CHECK : CROSS
   const show = useSharedValue(reduce ? 1 : 0)
   const draw = useSharedValue(reduce ? 1 : 0)
 
-  // No scale, no spring: the disc fades in, then the mark draws itself once.
   useEffect(() => {
     if (!reduce) {
       show.set(withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) }))
@@ -94,34 +79,19 @@ function Mark({ kind }: { kind: 'success' | 'error' }) {
     ).catch(() => {})
   }, [show, draw, kind, reduce])
 
-  const discStyle = useAnimatedStyle(() => ({ opacity: show.get() }))
+  const fade = useAnimatedStyle(() => ({ opacity: show.get() }))
   const strokeProps = useAnimatedProps(() => ({ strokeDashoffset: mark.len * (1 - draw.get()) }))
 
   return (
-    <View style={{ width: 168, height: 168, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View
-        style={[
-          { position: 'absolute', width: 168, height: 168, borderRadius: 84, backgroundColor: t.halo },
-          discStyle,
-        ]}
-      />
-      <Animated.View
-        style={[
-          {
-            width: 112,
-            height: 112,
-            borderRadius: 56,
-            backgroundColor: t.disc,
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          discStyle,
-        ]}
-      >
-        <Svg width={112} height={112} viewBox="0 0 100 100">
+    <Animated.View style={fade}>
+      <View style={styles.art}>
+        <OttoArt pose={kind === 'success' ? 'happy' : 'head'} size={ART_SIZE} accessible={false} />
+      </View>
+      <View style={[styles.badge, { backgroundColor: kind === 'success' ? C.text : C.down }]}>
+        <Svg width={44} height={44} viewBox="0 0 100 100">
           <APath
             d={mark.d}
-            stroke="#FFFFFF"
+            stroke={C.onPrimary}
             strokeWidth={9}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -130,12 +100,11 @@ function Mark({ kind }: { kind: 'success' | 'error' }) {
             animatedProps={strokeProps}
           />
         </Svg>
-      </Animated.View>
-    </View>
+      </View>
+    </Animated.View>
   )
 }
 
-/** Full-screen buy result: tone color, animated mark, plain message, a details card and actions. */
 export function ResultScreen({
   kind,
   title,
@@ -176,7 +145,7 @@ export function ResultScreen({
         {details && (
           <Animated.View
             entering={FadeInDown.delay(380).duration(300).reduceMotion(ReduceMotion.System)}
-            style={{ alignSelf: 'stretch', backgroundColor: C.surface, borderRadius: 24, paddingHorizontal: 16 }}
+            style={{ alignSelf: 'stretch', backgroundColor: C.group, borderRadius: 20, paddingHorizontal: 16 }}
           >
             {details.map(([k, v], i) => (
               <View
@@ -186,7 +155,7 @@ export function ResultScreen({
                   justifyContent: 'space-between',
                   paddingVertical: 14,
                   borderTopWidth: i ? 1 : 0,
-                  borderTopColor: C.borderSky,
+                  borderTopColor: C.fill,
                 }}
               >
                 <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0, marginRight: 12 }}>
@@ -205,3 +174,17 @@ export function ResultScreen({
     </ScrollView>
   )
 }
+
+const styles = StyleSheet.create({
+  art: {
+    backgroundColor: C.sky,
+    borderRadius: ART_SIZE / 2,
+    overflow: 'hidden',
+  },
+  badge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    borderRadius: 22,
+  },
+})

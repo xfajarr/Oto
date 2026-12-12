@@ -16,7 +16,7 @@ import { AmountRuler, RollingAmount } from '@/components/AmountRuler'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/Button'
 import { Attribution, IconButton, Logo, PrimaryButton, T, usd } from '@/components/ui'
-import { C, SORA_CARD } from '@/constants/theme'
+import { C } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
 import { simulateBuy, useDemoBuy } from '@/lib/demo'
 import { refreshPortfolioSoon, useAsset, usePrices } from '@/lib/api'
@@ -207,7 +207,7 @@ export default function Buy() {
     [
       'You get',
       quoteError ? (
-        <T v="captionB" color={C.onDownBg}>
+        <T v="captionB" color={C.down}>
           Price unavailable
         </T>
       ) : quote ? (
@@ -225,7 +225,7 @@ export default function Buy() {
       borderRadius: 24,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: on ? C.primary : C.surfaceSkySoft,
+      backgroundColor: on ? C.text : C.fill,
     }) as const
 
   return (
@@ -250,9 +250,7 @@ export default function Buy() {
               gap: 16,
             }}
           >
-            <View
-              style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.borderSky }}
-            />
+            <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.fill }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               {a && <Logo asset={a} size={40} />}
               <View style={{ flex: 1 }}>
@@ -268,7 +266,7 @@ export default function Buy() {
               {demo !== 'off' && (
                 <View
                   style={{
-                    backgroundColor: C.softAccent,
+                    backgroundColor: C.fill,
                     borderRadius: 10,
                     paddingHorizontal: 8,
                     height: 24,
@@ -286,9 +284,7 @@ export default function Buy() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 minHeight: 48,
-                backgroundColor: C.surface,
-                borderWidth: 1,
-                borderColor: C.borderSky,
+                backgroundColor: C.group,
                 paddingLeft: 16,
                 paddingRight: 8,
                 borderRadius: 24,
@@ -304,8 +300,6 @@ export default function Buy() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: C.card,
-                  borderWidth: 1,
-                  borderColor: C.borderSky,
                   borderRadius: 18,
                   padding: 6,
                   paddingRight: 12,
@@ -319,7 +313,7 @@ export default function Buy() {
                     borderRadius: 12,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: C.softAccent,
+                    backgroundColor: C.fill,
                   }}
                 >
                   <T v="captionB" color={C.primary}>
@@ -360,7 +354,7 @@ export default function Buy() {
                     accessibilityState={{ selected: on }}
                     style={[chip(on), { flex: 1 }]}
                   >
-                    <T v="captionB" color={on ? C.onPrimary : C.text}>{`$${v}`}</T>
+                    <T v="captionB" color={on ? C.onPrimary : C.label}>{`$${v}`}</T>
                   </PressFeedback>
                 )
               })}
@@ -375,13 +369,13 @@ export default function Buy() {
                 accessibilityState={{ selected: custom }}
                 style={[chip(custom), { flex: 2.1, paddingHorizontal: 4 }]}
               >
-                <T v="captionB" color={custom ? C.onPrimary : C.text}>
+                <T v="captionB" color={custom ? C.onPrimary : C.label}>
                   Other amount
                 </T>
               </PressFeedback>
             </View>
 
-            <View style={[SORA_CARD, { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 4 }]}>
+            <View style={{ backgroundColor: C.group, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 4 }}>
               {details.map(([k, v], i) => (
                 <View
                   key={k}
@@ -391,7 +385,7 @@ export default function Buy() {
                     justifyContent: 'space-between',
                     minHeight: 44,
                     borderTopWidth: i ? 1 : 0,
-                    borderTopColor: C.borderSky,
+                    borderTopColor: C.fill,
                   }}
                 >
                   <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0, marginRight: 12 }}>
@@ -416,7 +410,7 @@ export default function Buy() {
                 entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >
-                <T v="caption" color={C.onDownBg} style={{ flex: 1 }}>
+                <T v="caption" color={C.down} style={{ flex: 1 }}>
                   {quoteError}
                 </T>
                 <PressFeedback
@@ -433,7 +427,7 @@ export default function Buy() {
             )}
             {impactHigh && (
               <Animated.View entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}>
-                <T v="caption" color={C.onDownBg} accessibilityLiveRegion="polite">
+                <T v="caption" color={C.down} accessibilityLiveRegion="polite">
                   This amount would move the price too much. Try a smaller one.
                 </T>
               </Animated.View>
@@ -453,8 +447,8 @@ export default function Buy() {
               </Animated.View>
             )}
             {!!error && (
-              <View style={{ backgroundColor: C.downBg, borderRadius: 16, padding: 12, gap: 8 }}>
-                <T v="caption" color={C.onDownBg}>
+              <View style={{ backgroundColor: C.fill, borderRadius: 16, padding: 12, gap: 8 }}>
+                <T v="caption" color={C.down}>
                   {error}
                 </T>
                 {/^You (have|need)/.test(error) && (
@@ -468,6 +462,7 @@ export default function Buy() {
               }
               disabled={busy || !quote || impactHigh}
               onPress={confirm}
+              style={{ minHeight: 56, borderRadius: 28 }}
             />
             {a && <Attribution />}
           </ScrollView>
