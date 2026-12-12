@@ -3,6 +3,9 @@
 /android
 /coverage
 /dist
+/.env
+/.env.*
+!/.env.example
 /ios
 /tmp
 pnpm-lock.yaml

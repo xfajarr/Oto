@@ -96,7 +96,6 @@ export function BannerSkeleton() {
   )
 }
 
-/** Asset detail header placeholders (back button stays real). */
 export function AssetHeaderSkeleton() {
   return (
     <Shimmer>
@@ -111,19 +110,18 @@ export function AssetHeaderSkeleton() {
   )
 }
 
-/** Everything under the header on the Asset screen. The timeframe control is real and stays interactive. */
-export function AssetBodySkeleton({ children }: { children?: React.ReactNode }) {
+export function AssetBodySkeleton({ children, chartHeight }: { children?: React.ReactNode; chartHeight: number }) {
   return (
     <Shimmer>
       <View style={{ gap: 12 }}>
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 4, marginHorizontal: 24, marginBottom: 4 }}>
           <Bone w={160} h={40} r={10} />
           <Bone w={90} h={18} r={6} />
         </View>
-        <Bone h={220} r={20} />
+        <Bone h={chartHeight} r={0} />
         {children}
       </View>
-      <View style={{ gap: 24, marginTop: 24 }}>
+      <View style={{ gap: 24, marginTop: 32, marginHorizontal: 24 }}>
         <Card style={{ flexDirection: 'row', paddingVertical: 12, gap: 12 }}>
           {[0, 1, 2].map((i) => (
             <View key={i} style={{ flex: 1, gap: 6 }}>
@@ -141,20 +139,20 @@ export function AssetBodySkeleton({ children }: { children?: React.ReactNode }) 
   )
 }
 
-export function ChartSkeleton() {
+export function ChartSkeleton({ height }: { height: number }) {
   return (
     <Shimmer>
-      <Bone h={220} r={20} />
+      <Bone h={height} r={0} />
     </Shimmer>
   )
 }
 
 /** Shimmer sweep over a chart that is being replaced (previous data stays visible underneath). */
-export function ChartRefreshOverlay() {
+export function ChartRefreshOverlay({ height }: { height: number }) {
   return (
     <Shimmer>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-        <Bone h={220} r={0} base="transparent" />
+        <Bone h={height} r={0} base="transparent" />
       </View>
     </Shimmer>
   )

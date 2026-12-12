@@ -23,7 +23,14 @@ function RootStack() {
       </Stack.Protected>
       <Stack.Protected guard={onboarded}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="asset/[id]" />
+        <Stack.Screen
+          name="asset/[id]"
+          options={{
+            presentation: 'transparentModal',
+            animation: 'none',
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
+        />
         <Stack.Screen name="voice-lab" />
         <Stack.Screen name="voices" />
         <Stack.Screen name="radio" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />

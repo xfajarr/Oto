@@ -4,23 +4,22 @@ import { LiveChart, type LiveChartPoint } from 'react-native-livechart'
 import { C } from '@/constants/theme'
 import { LIVE_WINDOW } from '@/lib/take'
 
-/**
- * Price line with scrubbing, fed by /v1/assets/:id/chart.
- * Historical ranges are a fixed window. `live` turns it into a real-time view: a rolling LIVE_WINDOW that follows
- * the clock, each new `tick` appended as it arrives, and a dot (with a still halo, no pulse) on the latest price.
- */
+export const PRICE_CHART_HEIGHT = 248
+
 export function PriceChart({
   points,
   tfKey,
   loading = false,
   live = false,
   tick,
+  color = C.text,
 }: {
   points: LiveChartPoint[]
   tfKey: string
   loading?: boolean
   live?: boolean
   tick?: LiveChartPoint
+  color?: string
 }) {
   const data = useSharedValue<LiveChartPoint[]>([])
   const value = useSharedValue(points[points.length - 1]?.value ?? 0)
@@ -47,13 +46,14 @@ export function PriceChart({
   const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }))
 
   return (
-    <Animated.View style={[{ height: 180, backgroundColor: C.bg }, fade]}>
+    <Animated.View style={[{ height: PRICE_CHART_HEIGHT, backgroundColor: C.bg }, fade]}>
       <LiveChart
         data={data}
         value={value}
         theme="light"
-        accentColor={C.primary}
-        line={{ width: 2.5, color: C.primary }}
+        insets={{ left: 0, right: 12 }}
+        accentColor={color}
+        line={{ width: 2.5, color }}
         gradient={{ topOpacity: 0.35, bottomOpacity: 0 }}
         timeWindow={live ? LIVE_WINDOW : Math.max(last - first, 1)}
         nowOverride={live ? undefined : last}
@@ -65,7 +65,7 @@ export function PriceChart({
         leftEdgeFade={live}
         badge={false}
         pulse={false}
-        dot={{ radius: 5, ring: live, color: C.accent }}
+        dot={{ radius: 5, ring: live, color }}
         momentum={false}
         yAxis={false}
         xAxis={false}
