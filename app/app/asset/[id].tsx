@@ -369,7 +369,7 @@ function Fact({ label, value, help, first, mark }: FactProps) {
           <T color={C.muted} numberOfLines={1} style={{ flexShrink: 0 }}>
             {label}
           </T>
-          <I icon={Info} size={14} color={show ? C.text : C.tertiary} />
+          <I icon={Info} size={14} color={show ? C.text : C.muted} />
           <View style={{ flex: 1 }} />
           {mark && <XStocksMark size={18} />}
           <T v="bodyB" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, textAlign: 'right' }}>

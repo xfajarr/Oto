@@ -6,10 +6,10 @@ import { ScrollView, useWindowDimensions, View } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
-import { SkyCard } from '@/components/SkyCard'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Enter, SkyWash, T } from '@/components/ui'
+import { Enter, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { finishOnboarding } from '@/lib/onboarding'
 import { isWalletCancel } from '@/lib/wallet-error'
@@ -18,22 +18,19 @@ const PAGES = [
   {
     title: 'Otto reads you the news',
     body: 'A one-minute Morning Radio about what you own. Call Otto any time to ask a question.',
-    art: require('@/assets/brand/otto_float.svg'),
-    fullBleed: true,
+    pose: 'listen',
   },
   {
     title: 'Own a slice of real stocks',
     body: 'Nvidia, Apple, gold and more, as tokens on Solana. Start from $1 with USDC.',
-    art: require('@/assets/brand/otto_head.svg'),
-    fullBleed: false,
+    pose: 'happy',
   },
   {
     title: 'Calm, never pushy',
     body: 'No buy or sell signals. Just clear facts in plain words. Your keys stay in your Seeker wallet.',
-    art: require('@/assets/brand/otto_listen.svg'),
-    fullBleed: false,
+    pose: 'sleep',
   },
-]
+] as const
 
 export default function Onboarding() {
   const qc = useQueryClient()
@@ -78,7 +75,7 @@ export default function Onboarding() {
             width: i === index ? 24 : 8,
             height: 8,
             borderRadius: 4,
-            backgroundColor: i === index ? C.accent : C.surfaceSky,
+            backgroundColor: i === index ? C.text : C.fill,
           }}
         />
       ))}
@@ -87,7 +84,6 @@ export default function Onboarding() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
-      <SkyWash />
       <View
         style={{
           flexDirection: 'row',
@@ -100,7 +96,7 @@ export default function Onboarding() {
         <Image
           source={require('@/assets/brand/enso.svg')}
           contentFit="contain"
-          style={{ width: 46, height: 46, marginLeft: -2 }}
+          style={{ width: 40, height: 40 }}
           accessibilityLabel="Oto"
         />
         {!last && (
@@ -109,9 +105,7 @@ export default function Onboarding() {
             accessibilityRole="button"
             style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 12 }}
           >
-            <T v="bodyB" color={C.muted}>
-              Skip intro
-            </T>
+            <T v="bodyB">Skip intro</T>
           </PressFeedback>
         )}
       </View>
@@ -133,16 +127,18 @@ export default function Onboarding() {
             importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}
           >
             <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 12 }}>
-              <SkyCard style={{ height: artSize, alignItems: 'center', justifyContent: 'center' }}>
-                <Image
-                  source={p.art}
-                  contentFit={p.fullBleed ? 'cover' : 'contain'}
-                  accessible={false}
-                  style={
-                    p.fullBleed ? { width: '100%', height: '100%' } : { width: artSize * 0.64, height: artSize * 0.64 }
-                  }
-                />
-              </SkyCard>
+              <View
+                style={{
+                  height: artSize,
+                  borderRadius: 40,
+                  backgroundColor: C.sky,
+                  alignItems: 'center',
+                  justifyContent: p.pose === 'listen' ? 'flex-end' : 'center',
+                  overflow: 'hidden',
+                }}
+              >
+                <OttoArt pose={p.pose} size={artSize * 0.8} accessible={false} />
+              </View>
               <T v="display" style={{ fontSize: 30, lineHeight: 38, marginTop: 28 }}>
                 {p.title}
               </T>
@@ -182,7 +178,12 @@ export default function Onboarding() {
           <Button label="Next" onPress={() => goTo(index + 1)} />
         ) : (
           <>
-            <Button label={busy ? 'Waiting for your wallet…' : 'Connect wallet'} disabled={busy} onPress={connect} />
+            <Button
+              label={busy ? 'Waiting for your wallet…' : 'Connect wallet'}
+              disabled={busy}
+              onPress={connect}
+              style={{ minHeight: 56, borderRadius: 28 }}
+            />
             <Button label="Explore first" variant="ghost" onPress={done} />
           </>
         )}

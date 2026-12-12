@@ -72,30 +72,6 @@ export function HoldingsSkeleton() {
   )
 }
 
-/** Weekend Tape banner (dark). */
-export function BannerSkeleton() {
-  return (
-    <Shimmer dark>
-      <View
-        style={{
-          backgroundColor: C.darkSurface,
-          borderRadius: 20,
-          padding: 16,
-          flexDirection: 'row',
-          gap: 12,
-          alignItems: 'center',
-        }}
-      >
-        <Bone w={24} h={24} r={12} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <Bone w={100} h={12} r={6} />
-          <Bone h={18} r={6} />
-        </View>
-      </View>
-    </Shimmer>
-  )
-}
-
 export function AssetHeaderSkeleton() {
   return (
     <Shimmer>

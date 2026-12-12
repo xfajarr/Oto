@@ -19,20 +19,21 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ListeningOtto } from '@/components/ListeningOtto'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Button } from '@/components/Button'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { AlignLeft, ChevronDown, Pause, Play, SkipBack, SkipForward, Phone } from 'lucide-react-native'
 import { RadioDoneMoment } from '@/components/moments'
 import { TranscriptSkeleton } from '@/components/skeletons'
-import { Attribution, Enter, ErrorRow, I, IconButton, Screen, T } from '@/components/ui'
-import { C, SORA_CARD } from '@/constants/theme'
+import { Attribution, Enter, ErrorRow, Group, I, IconButton, Screen, T } from '@/components/ui'
+import { C } from '@/constants/theme'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
 import { DEVICE_VOICE, useRadioVoice } from '@/lib/voices'
 import { calmDays, useActivity } from '@/lib/activity'
 import { heldIds, lineAudioUrl, useBrief, usingSamples } from '@/lib/api'
 
+const ORB_SIZE = 168
 const BARS = [
   8, 16, 28, 20, 12, 32, 22, 10, 18, 36, 22, 14, 26, 16, 30, 12, 22, 34, 18, 10, 26, 16, 28, 20, 12, 34, 24, 12, 20, 32,
   14, 24, 10, 28, 16, 24, 14, 8,
@@ -54,11 +55,7 @@ function WaveBar({
     const scale = 1 + Math.sin(angle) * Math.cos(angle + index * 0.85) * 0.37
     return { transform: [{ scaleY: scale }] }
   })
-  return (
-    <Animated.View
-      style={[{ width: 4, height, borderRadius: 2, backgroundColor: lit ? C.primary : C.surfaceSky }, wave]}
-    />
-  )
+  return <Animated.View style={[{ width: 4, height, borderRadius: 2, backgroundColor: lit ? C.text : C.fill }, wave]} />
 }
 
 function Waveform({ playing, progress }: { playing: boolean; progress: number }) {
@@ -196,7 +193,7 @@ export default function Radio() {
   if (finished)
     return (
       <>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <RadioDoneMoment
           assets={brief?.segments.filter((s) => s.assetId).length ?? 0}
           minutes={Math.max(1, Math.round(lines.length / 6))}
@@ -207,12 +204,18 @@ export default function Radio() {
     )
 
   return (
-    <Screen wash scroll={false}>
+    <Screen scroll={false}>
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingBottom: Math.max(insets.bottom, 16) }}
       >
         <View style={{ flexDirection: 'row', minHeight: 44, justifyContent: 'space-between', alignItems: 'center' }}>
-          <IconButton icon={ChevronDown} label="Close Morning Radio" bg={C.card} border onPress={() => router.back()} />
+          <IconButton
+            icon={ChevronDown}
+            label="Close Morning Radio"
+            size={56}
+            bg={C.fill}
+            onPress={() => router.back()}
+          />
           <View style={{ alignItems: 'center', flex: 1 }}>
             <T v="bodyB" style={{ fontSize: 16 }}>
               Morning Radio
@@ -222,17 +225,19 @@ export default function Radio() {
               {readBy}
             </T>
           </View>
-          <View style={{ width: 44 }} />
+          <View style={{ width: 56 }} />
         </View>
 
-        {/* Transcript open: Otto steps aside so the controls, Call Otto and the credit fit above the gesture bar */}
+        {/* Hide the art so the open transcript leaves room for the controls. */}
         {!transcript && (
           <Animated.View
             entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)}
             exiting={FadeOut.duration(160).reduceMotion(ReduceMotion.System)}
             style={{ alignItems: 'center', marginTop: compact ? 16 : 28 }}
           >
-            <ListeningOtto sky size={compact ? 136 : 176} />
+            <View style={{ borderRadius: ORB_SIZE / 2, backgroundColor: C.sky, overflow: 'hidden' }}>
+              <OttoArt pose="listen" size={ORB_SIZE} accessible={false} />
+            </View>
           </Animated.View>
         )}
         {tuning && (
@@ -248,7 +253,7 @@ export default function Radio() {
           {isLoading && <TranscriptSkeleton />}
           {isError && <ErrorRow message="We couldn't load today's brief." onRetry={() => refetch()} />}
           {transcript ? (
-            <View style={[SORA_CARD, { borderRadius: 22, padding: 16, gap: 12 }]}>
+            <View style={{ gap: 12 }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {(brief?.segments ?? []).map((s, i) => {
                   const on = current?.seg === i
@@ -261,24 +266,33 @@ export default function Radio() {
                       style={{
                         minHeight: 44,
                         justifyContent: 'center',
-                        borderRadius: 22,
+                        borderRadius: 20,
                         paddingHorizontal: 16,
-                        backgroundColor: on ? C.primary : C.surfaceSkySoft,
+                        backgroundColor: C.group,
+                        borderWidth: 1,
+                        borderColor: on ? C.text : C.group,
                       }}
                     >
-                      <T v="captionB" color={on ? C.onPrimary : C.onSky}>
+                      <T v="captionB" color={on ? C.text : C.label}>
                         {s.label}
                       </T>
                     </PressFeedback>
                   )
                 })}
               </ScrollView>
-              <ScrollView nestedScrollEnabled style={{ maxHeight: 196 }} contentContainerStyle={{ gap: 12 }}>
-                {lines.map((l, i) => (
-                  <T key={`${l.seg}-${i}`} v={i === idx ? 'bodyB' : 'body'} color={i === idx ? C.text : C.muted}>
-                    {l.text}
-                  </T>
-                ))}
+              <ScrollView nestedScrollEnabled style={{ maxHeight: 196, borderRadius: 20 }}>
+                <Group style={{ borderRadius: 20 }}>
+                  {lines.map((l, i) => (
+                    <T
+                      key={`${l.seg}-${i}`}
+                      v={i === idx ? 'bodyB' : 'body'}
+                      color={i === idx ? C.text : C.muted}
+                      style={{ paddingVertical: 10 }}
+                    >
+                      {l.text}
+                    </T>
+                  ))}
+                </Group>
               </ScrollView>
             </View>
           ) : (
@@ -308,7 +322,7 @@ export default function Radio() {
             fill={C.text}
             label="Previous line"
             size={56}
-            bg={C.surfaceSkySoft}
+            bg={C.fill}
             onPress={() => jump(idx - 1)}
           />
           <IconButton
@@ -316,8 +330,7 @@ export default function Radio() {
             fill={C.onPrimary}
             label={playing ? 'Pause' : 'Play'}
             size={72}
-            radius={24}
-            bg={C.primary}
+            bg={C.text}
             color={C.onPrimary}
             onPress={toggle}
           />
@@ -326,7 +339,7 @@ export default function Radio() {
             fill={C.text}
             label="Next line"
             size={56}
-            bg={C.surfaceSkySoft}
+            bg={C.fill}
             onPress={() => jump(idx + 1)}
           />
         </View>

@@ -1,10 +1,10 @@
-import { Image } from 'expo-image'
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import * as Speech from 'expo-speech'
 import { useRouter } from 'expo-router'
 import { Check, ChevronLeft, Play, Square } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Bone, Shimmer } from '@/components/Skeleton'
 import { Enter, ErrorRow, I, IconButton, Screen, T } from '@/components/ui'
@@ -83,17 +83,12 @@ export default function Voices() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 12,
-          backgroundColor: C.surface,
-          borderRadius: 24,
+          backgroundColor: C.group,
+          borderRadius: 20,
           padding: 16,
         }}
       >
-        <Image
-          source={require('@/assets/brand/otto_listen.svg')}
-          style={{ width: 56, height: 56 }}
-          contentFit="contain"
-          accessible={false}
-        />
+        <OttoArt pose="listen" size={56} accessible={false} />
         <T v="caption" color={C.muted} style={{ flex: 1 }}>
           Pick who reads your Morning Radio. AI voices are synthetic.
         </T>
@@ -108,7 +103,7 @@ export default function Voices() {
                 style={{
                   height: 76,
                   borderRadius: 24,
-                  backgroundColor: C.surface,
+                  backgroundColor: C.group,
                   padding: 16,
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -134,12 +129,12 @@ export default function Voices() {
           const copy = (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <T v="bodyB" style={{ flexShrink: 1 }}>
+                <T v="bodyB" color={selected ? C.onPrimary : C.label} style={{ flexShrink: 1 }}>
                   {v.label}
                 </T>
-                {selected && <I icon={Check} size={18} color={C.primary} />}
+                {selected && <I icon={Check} size={18} color={C.onPrimary} />}
               </View>
-              <T v="caption" color={C.muted}>
+              <T v="caption" color={selected ? C.onPrimary : C.muted}>
                 {off ? 'Not available yet' : failed === v.id ? 'Preview unavailable right now' : v.description}
               </T>
             </>
@@ -153,31 +148,48 @@ export default function Voices() {
                   alignItems: 'center',
                   gap: 8,
                   borderRadius: 24,
-                  backgroundColor: C.surface,
-                  paddingHorizontal: 16,
+                  backgroundColor: C.group,
+                  paddingHorizontal: 8,
                   paddingVertical: 8,
-                  borderWidth: 1,
-                  borderColor: selected ? C.primary : C.borderSky,
                 }}
               >
                 {off ? (
-                  <View style={{ flex: 1, gap: 2 }}>{copy}</View>
+                  <View
+                    style={{
+                      flex: 1,
+                      gap: 2,
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 24,
+                      backgroundColor: selected ? C.text : undefined,
+                    }}
+                  >
+                    {copy}
+                  </View>
                 ) : (
                   <>
                     <PressFeedback
                       onPress={() => current.setId(v.id)}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: selected }}
-                      style={{ flex: 1, minHeight: 44, justifyContent: 'center', gap: 2 }}
+                      style={{
+                        flex: 1,
+                        minHeight: 44,
+                        justifyContent: 'center',
+                        gap: 2,
+                        borderRadius: 24,
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        backgroundColor: selected ? C.text : C.fill,
+                      }}
                     >
                       {copy}
                     </PressFeedback>
                     <IconButton
                       icon={playingId === v.id ? Square : Play}
-                      fill={C.onPrimary}
+                      fill={C.text}
                       label={playingId === v.id ? `Stop ${v.label} preview` : `Preview ${v.label}`}
-                      bg={C.primary}
-                      color={C.onPrimary}
+                      bg={C.fill}
                       onPress={() => preview(v.id)}
                     />
                   </>

@@ -1,4 +1,3 @@
-import { Image } from 'expo-image'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
@@ -27,6 +26,7 @@ import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
 import { Button } from '@/components/Button'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Attribution, Enter, I, Logo, Screen, T, usd } from '@/components/ui'
@@ -48,7 +48,7 @@ const HOW = [
 const LOW_SOL = 0.005
 
 type Pill = { text: string; tone?: 'muted' | 'good' | 'warn' | 'info' }
-const PILL_COLOR = { muted: C.muted, good: C.up, warn: C.onDownBg, info: C.label }
+const PILL_COLOR = { muted: C.muted, good: C.up, warn: C.down, info: C.label }
 const WALLET_ICON = C.label
 const ACTIVITY_ICON = '#4196E6'
 const RADIO_ICON = '#9A6A44'
@@ -362,7 +362,7 @@ export default function Profile() {
       </Rows>
 
       <View style={styles.footer}>
-        <Image source={require('@/assets/brand/otto_head.svg')} style={{ width: 20, height: 20 }} accessible={false} />
+        <OttoArt pose="head" size={20} accessible={false} />
         <T v="caption" color={C.muted}>
           Otto shares news and data only
         </T>

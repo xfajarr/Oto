@@ -5,7 +5,6 @@ import { Pressable, StyleProp, Text, View, ViewStyle } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { C, F } from '@/constants/theme'
 
-/** White card, 2px border, radius 16. With `onPress` it gets the 4px lip and presses down. */
 export function Card({
   style,
   children,
@@ -45,7 +44,7 @@ export function Card({
           top: 4,
           bottom: -4,
           borderRadius: 16,
-          backgroundColor: C.borderSky,
+          backgroundColor: C.fill,
         }}
       />
       <Animated.View style={[base, style, face]}>{children}</Animated.View>
@@ -53,14 +52,10 @@ export function Card({
   )
 }
 
-export function SectionLabel({ children, color = C.tertiary }: { children: string; color?: string }) {
-  return <Text style={{ fontFamily: F.bold, fontSize: 13, lineHeight: 18, color }}>{children}</Text>
-}
-
 const ROLES = {
-  up: { fg: C.up, tint: C.upBg },
-  down: { fg: C.down, tint: C.downBg },
-  info: { fg: C.primary, tint: C.surface },
+  up: { fg: C.up, tint: C.fill },
+  down: { fg: C.down, tint: C.fill },
+  info: { fg: C.primary, tint: C.group },
   reward: { fg: '#7A5300', tint: '#FFF4D6' },
   streak: { fg: '#C26A10', tint: '#FFEBD6' },
 } as const
@@ -96,21 +91,6 @@ export function Badge({
   )
 }
 
-export function ProgressBar({ value, color = C.primary }: { value: number; color?: string }) {
-  return (
-    <View style={{ height: 12, borderRadius: 6, backgroundColor: C.surface, overflow: 'hidden' }}>
-      <View
-        style={{
-          width: `${Math.max(0, Math.min(1, value)) * 100}%`,
-          height: 12,
-          borderRadius: 6,
-          backgroundColor: color,
-        }}
-      />
-    </View>
-  )
-}
-
 export function StatCard({
   label,
   value,
@@ -123,10 +103,10 @@ export function StatCard({
   color: string
 }) {
   return (
-    <View style={{ flex: 1, borderRadius: 24, padding: 12, gap: 4, backgroundColor: C.darkSurface }}>
+    <View style={{ flex: 1, borderRadius: 24, padding: 12, gap: 4, backgroundColor: C.group }}>
       <Ic size={16} color={color} strokeWidth={2} />
-      <Text style={{ fontFamily: F.bold, fontSize: 22, color: C.darkText }}>{value}</Text>
-      <Text style={{ fontFamily: F.body, fontSize: 13, color: C.darkMuted }}>{label}</Text>
+      <Text style={{ fontFamily: F.bold, fontSize: 22, color: C.text }}>{value}</Text>
+      <Text style={{ fontFamily: F.body, fontSize: 13, color: C.muted }}>{label}</Text>
     </View>
   )
 }

@@ -12,16 +12,19 @@ export function OttoArt({
   pose,
   size,
   style,
+  accessible,
 }: {
   pose: keyof typeof poses
   size: number
   style?: StyleProp<ImageStyle>
+  accessible?: boolean
 }) {
   return (
     <Image
       source={poses[pose]}
       contentFit="contain"
       accessibilityLabel="Otto"
+      accessible={accessible}
       style={[{ width: size, height: size }, style]}
     />
   )

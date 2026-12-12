@@ -1,3 +1,4 @@
+import { Image } from 'expo-image'
 import { useEffect } from 'react'
 import { Text, View } from 'react-native'
 import Animated, {
@@ -9,13 +10,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { Otter } from '@/components/Otter'
+import { OttoArt } from '@/components/OttoArt'
 import { C, F } from '@/constants/theme'
 
-/**
- * Launch splash drawn in JS on the same sky as the native splash, so the hand-off is seamless:
- * Otto pops in, the wordmark rises, then the whole layer fades away and unmounts.
- */
 export function Splash({ onDone }: { onDone: () => void }) {
   const reduce = useReducedMotion()
   const otto = useSharedValue(reduce ? 1 : 0)
@@ -49,28 +46,34 @@ export function Splash({ onDone }: { onDone: () => void }) {
     <Animated.View
       pointerEvents="none"
       style={[
-        { position: 'absolute', inset: 0, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+        { position: 'absolute', inset: 0, backgroundColor: C.text, alignItems: 'center', justifyContent: 'center' },
         layerStyle,
       ]}
     >
+      <Image
+        source={require('@/assets/images/splash-icon.png')}
+        style={{ width: 200, height: 200, marginBottom: -28 }}
+        contentFit="contain"
+        accessible={false}
+      />
       <Animated.View style={ottoStyle}>
         <View
           style={{
             width: 168,
             height: 168,
             borderRadius: 84,
-            backgroundColor: '#FFFFFF33',
+            backgroundColor: C.sky,
             alignItems: 'center',
             justifyContent: 'flex-end',
             overflow: 'hidden',
           }}
         >
-          <Otter size={160} mood="happy" phones />
+          <OttoArt pose="listen" size={168} accessible={false} />
         </View>
       </Animated.View>
       <Animated.View style={[{ alignItems: 'center', marginTop: 20, gap: 4 }, wordStyle]}>
         <Text style={{ fontFamily: F.headBold, fontSize: 40, lineHeight: 46, color: C.onPrimary }}>Oto</Text>
-        <Text style={{ fontFamily: F.bold, fontSize: 15, lineHeight: 20, color: C.darkMuted }}>
+        <Text style={{ fontFamily: F.bold, fontSize: 15, lineHeight: 20, color: C.fill }}>
           Calm news for the stocks you own
         </Text>
       </Animated.View>

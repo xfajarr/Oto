@@ -6,6 +6,7 @@ import { ChevronLeft } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { Button } from '@/components/Button'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Attribution, Enter, IconButton, Label, Screen, Segmented, T } from '@/components/ui'
 import { C } from '@/constants/theme'
@@ -47,9 +48,21 @@ export default function VoiceLab() {
         <T v="h1">Voice lab</T>
       </View>
       <Button label="Radio voice picker" variant="secondary" small onPress={() => router.push('/voices')} />
-      <T v="caption" color={C.muted}>
-        Tap a voice to read the current brief ({script.length} characters). Best voices first.
-      </T>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          backgroundColor: C.group,
+          borderRadius: 20,
+          padding: 16,
+        }}
+      >
+        <OttoArt pose="listen" size={56} accessible={false} />
+        <T v="caption" color={C.muted} style={{ flex: 1 }}>
+          Tap a voice to read the current brief ({script.length} characters). Best voices first.
+        </T>
+      </View>
       <View style={{ gap: 8 }}>
         <Label>Rate</Label>
         <Segmented options={RATES} value={rate} onChange={setRate} />
@@ -65,9 +78,9 @@ export default function VoiceLab() {
                 borderRadius: 24,
                 padding: 16,
                 gap: 8,
-                backgroundColor: C.surface,
+                backgroundColor: C.group,
                 borderWidth: 1,
-                borderColor: sel === v.identifier ? C.primary : C.borderSky,
+                borderColor: sel === v.identifier ? C.text : C.fill,
               }}
             >
               <PressFeedback

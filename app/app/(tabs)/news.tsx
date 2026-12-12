@@ -1,4 +1,3 @@
-import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { Newspaper, Play } from 'lucide-react-native'
@@ -7,6 +6,7 @@ import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
 import { NewsRow } from '@/components/NewsRow'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Bone, Shimmer } from '@/components/Skeleton'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
@@ -158,12 +158,7 @@ export default function News() {
               </T>
             </PressFeedback>
           </View>
-          <Image
-            source={require('@/assets/brand/otto_listen.svg')}
-            contentFit="contain"
-            accessible={false}
-            style={styles.otto}
-          />
+          <OttoArt pose="listen" size={88} accessible={false} />
         </View>
       </Enter>
 
@@ -265,7 +260,6 @@ const styles = StyleSheet.create({
   leadBody: { flex: 1, gap: 12 },
   leadCopy: { gap: 4, minHeight: 44, justifyContent: 'center' },
   leadBadges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  otto: { width: 88, height: 88 },
   play: {
     flexDirection: 'row',
     alignItems: 'center',

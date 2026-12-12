@@ -14,10 +14,10 @@ const PILL_WIDTH = 56
 const BAR_TOP = 12
 const INACTIVE = '#8A8A8E'
 
-export const TAB_SPACE = 104
+const MIN_BAR_HEIGHT = 104
 
 export function tabBarHeight(bottomInset: number) {
-  return Math.max(TAB_SPACE, 1 + BAR_TOP + ASK_SIZE + bottomInset)
+  return Math.max(MIN_BAR_HEIGHT, 1 + BAR_TOP + ASK_SIZE + bottomInset)
 }
 
 const ICONS = { index: House, discover: Search, news: Newspaper, profile: UserRound }

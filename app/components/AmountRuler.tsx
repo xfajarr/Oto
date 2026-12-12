@@ -5,8 +5,8 @@ import Animated, { FadeInDown, ReduceMotion, useReducedMotion } from 'react-nati
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { C, F } from '@/constants/theme'
 
-const TICK = 12 // px per $1
-const PER = 10 // ticks per rendered segment (one Svg each, so the list stays light)
+const TICK = 12
+const PER = 10 // Batch ticks into a single SVG per list item.
 
 const Segment = memo(function Segment({ start }: { start: number }) {
   return (
@@ -22,7 +22,7 @@ const Segment = memo(function Segment({ start }: { start: number }) {
             width={2}
             height={h}
             rx={1}
-            fill={v % 10 === 0 ? C.tertiary : C.borderSky}
+            fill={v % 10 === 0 ? C.label : C.muted}
           />
         )
       })}
@@ -30,7 +30,6 @@ const Segment = memo(function Segment({ start }: { start: number }) {
   )
 })
 
-/** Edge fade so ticks melt into the sheet instead of being cut. */
 function Fade({ side, bg }: { side: 'left' | 'right'; bg: string }) {
   return (
     <Svg width={56} height={44} style={{ position: 'absolute', top: 0, [side]: 0 }} pointerEvents="none">
@@ -45,10 +44,6 @@ function Fade({ side, bg }: { side: 'left' | 'right'; bg: string }) {
   )
 }
 
-/**
- * Drag-to-pick dollar amount: a tick ruler that snaps to whole dollars under a fixed center needle,
- * with a light haptic per dollar. Presets elsewhere can move it via `value`.
- */
 export function AmountRuler({
   value,
   onChange,
@@ -130,10 +125,9 @@ export function AmountRuler({
   )
 }
 
-/** "$1,250" where each digit slides in when it changes, so scrubbing feels like an odometer. */
 export function RollingAmount({ value, muted }: { value: number; muted?: boolean }) {
   const chars = ('$' + value.toLocaleString('en-US')).split('')
-  const color = muted ? C.muted : C.primary
+  const color = muted ? C.muted : C.text
   return (
     <View
       style={{ flexDirection: 'row', height: 64, overflow: 'hidden' }}

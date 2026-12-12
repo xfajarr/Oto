@@ -84,7 +84,7 @@ export function DigestCard({ digest }: { digest: DigestResponse }) {
                   width: 24,
                   height: 24,
                   borderRadius: 8,
-                  backgroundColor: C.surface,
+                  backgroundColor: C.group,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
