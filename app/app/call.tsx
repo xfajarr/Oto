@@ -402,7 +402,7 @@ export default function Call() {
           <T color={C.muted} style={styles.status}>
             {status}
           </T>
-          {!!note && (
+          {!!note && note !== status && (
             <T v="caption" color={C.muted} style={styles.status}>
               {note}
             </T>
