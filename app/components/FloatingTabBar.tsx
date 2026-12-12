@@ -1,200 +1,156 @@
 import * as Haptics from 'expo-haptics'
-import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs'
+import { House, Newspaper, Search, UserRound } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Circle, Path, Rect } from 'react-native-svg'
+import { StyleSheet, Text, View } from 'react-native'
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
+import { OttoArt } from '@/components/OttoArt'
+import { PressFeedback } from '@/components/PressFeedback'
 import { C, F } from '@/constants/theme'
 
-const TAB_HEIGHT = 60
-const TAB_INSET = 8
-const MARK_WIDTH = 28
-const OTTO_HEIGHT = 52
-const OTTO_GAP = 16
+const ASK_SIZE = 56
+const PILL_WIDTH = 56
+const BAR_TOP = 12
+const INACTIVE = '#8A8A8E'
 
-// The bar takes up layout space. Scroll content only needs to clear the pill above it.
-export const TAB_SPACE = OTTO_HEIGHT + OTTO_GAP
+export const TAB_SPACE = 104
 
-function TabIcon({ name, color }: { name: string; color: string }) {
-  return (
-    <Svg
-      width={24}
-      height={24}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {name === 'index' && <Path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />}
-      {name === 'discover' && (
-        <>
-          <Circle cx={11} cy={11} r={7} />
-          <Path d="M20 20l-4-4" />
-        </>
-      )}
-      {name === 'news' && (
-        <>
-          <Rect x={4} y={4} width={16} height={16} rx={3} />
-          <Path d="M8 9h8M8 13h8M8 17h5" />
-        </>
-      )}
-      {name === 'profile' && (
-        <>
-          <Circle cx={12} cy={8} r={4} />
-          <Path d="M4 21a8 8 0 0 1 16 0" />
-        </>
-      )}
-    </Svg>
-  )
+export function tabBarHeight(bottomInset: number) {
+  return Math.max(TAB_SPACE, 1 + BAR_TOP + ASK_SIZE + bottomInset)
 }
 
-function ActiveMark({ x }: { x: number }) {
+const ICONS = { index: House, discover: Search, news: Newspaper, profile: UserRound }
+
+function tapFeedback() {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+}
+
+function ActivePill({ x, width }: { x: number; width: number }) {
   const position = useSharedValue(x)
   useEffect(() => {
     position.set(withSpring(x, { damping: 22, stiffness: 280, reduceMotion: ReduceMotion.System }))
   }, [position, x])
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() }] }))
 
-  return <Animated.View pointerEvents="none" style={[styles.mark, style]} />
+  return <Animated.View pointerEvents="none" style={[styles.pill, { width }, style]} />
 }
 
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const router = useRouter()
   const [width, setWidth] = useState(0)
+  const tabWidth = width / state.routes.length
+  const pillWidth = Math.min(PILL_WIDTH, tabWidth)
 
   return (
     <View
       style={[
         styles.bar,
-        { paddingBottom: insets.bottom, paddingLeft: TAB_INSET + insets.left, paddingRight: TAB_INSET + insets.right },
+        {
+          height: tabBarHeight(insets.bottom),
+          paddingBottom: insets.bottom,
+          paddingLeft: 12 + insets.left,
+          paddingRight: 24 + insets.right,
+        },
       ]}
     >
-      <View style={styles.tabs} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <View
+        accessibilityRole="tablist"
+        style={styles.tabs}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      >
+        {width > 0 && <ActivePill x={(state.index + 0.5) * tabWidth - pillWidth / 2} width={pillWidth} />}
         {state.routes.map((route, index) => {
           const focused = state.index === index
-          const color = focused ? C.primary : C.tertiary
+          const color = focused ? C.text : INACTIVE
           const label = descriptors[route.key].options.title ?? route.name
+          const Icon = ICONS[route.name as keyof typeof ICONS]
           return (
-            <Pressable
+            <PressFeedback
               key={route.key}
+              haptic={false}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+                tapFeedback()
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
                 if (!focused && !event.defaultPrevented) navigateToTab(route.key)
               }}
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected: focused }}
-              style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
+              style={styles.tab}
             >
-              <TabIcon name={route.name} color={color} />
-              <Text numberOfLines={1} style={[styles.label, { color }]}>
+              <View style={styles.icon}>{Icon && <Icon size={24} color={color} strokeWidth={2.2} />}</View>
+              <Text numberOfLines={1} style={[styles.label, { color, fontFamily: focused ? F.black : F.bold }]}>
                 {label}
               </Text>
-            </Pressable>
+            </PressFeedback>
           )
         })}
-        {width > 0 && <ActiveMark x={((state.index + 0.5) * width) / state.routes.length - MARK_WIDTH / 2} />}
       </View>
+      <PressFeedback
+        haptic={false}
+        scale
+        onPress={() => {
+          tapFeedback()
+          router.push('/call')
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Ask Otto"
+        style={styles.ask}
+      >
+        <OttoArt pose="head" size={ASK_SIZE} />
+      </PressFeedback>
     </View>
-  )
-}
-
-export function AskOtto() {
-  const router = useRouter()
-  const insets = useSafeAreaInsets()
-  const scale = useSharedValue(1)
-  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }))
-
-  return (
-    <Pressable
-      onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
-        router.push('/call')
-      }}
-      onPressIn={() => scale.set(withTiming(0.96, { duration: 80, reduceMotion: ReduceMotion.System }))}
-      onPressOut={() => scale.set(withTiming(1, { duration: 120, reduceMotion: ReduceMotion.System }))}
-      accessibilityRole="button"
-      accessibilityLabel="Ask Otto"
-      style={{ position: 'absolute', right: 24 + insets.right, bottom: TAB_HEIGHT + insets.bottom + OTTO_GAP }}
-    >
-      <Animated.View style={[styles.otto, pressStyle]}>
-        <Image
-          source={require('@/assets/brand/otto_head.svg')}
-          style={styles.ottoHead}
-          contentFit="contain"
-          accessible={false}
-        />
-        <Text style={styles.ottoLabel}>Ask Otto</Text>
-      </Animated.View>
-    </Pressable>
   )
 }
 
 const styles = StyleSheet.create({
   bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
     backgroundColor: C.bg,
     borderTopWidth: 1,
-    borderTopColor: C.borderSky,
+    borderTopColor: C.fill,
+    paddingTop: BAR_TOP,
   },
   tabs: {
+    flex: 1,
     flexDirection: 'row',
-    height: TAB_HEIGHT - 1,
+    paddingTop: 2,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
-    paddingTop: 12,
     gap: 4,
   },
-  tabPressed: {
-    opacity: 0.6,
+  icon: {
+    height: 32,
+    justifyContent: 'center',
   },
   label: {
-    fontFamily: F.bold,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 16,
+    includeFontPadding: false,
   },
-  mark: {
+  pill: {
     position: 'absolute',
-    top: -1,
+    top: 2,
     left: 0,
-    width: MARK_WIDTH,
-    height: 4,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
-    backgroundColor: C.accent,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: C.fill,
   },
-  otto: {
-    height: OTTO_HEIGHT,
-    borderRadius: OTTO_HEIGHT / 2,
-    backgroundColor: C.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingLeft: 6,
-    paddingRight: 20,
-    boxShadow: '0 8px 20px rgba(19, 35, 61, 0.18)',
-  },
-  ottoHead: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: C.bg,
-  },
-  ottoLabel: {
-    color: C.onPrimary,
-    fontFamily: F.bold,
-    fontSize: 15,
+  ask: {
+    width: ASK_SIZE,
+    height: ASK_SIZE,
+    borderRadius: ASK_SIZE / 2,
+    overflow: 'hidden',
+    backgroundColor: C.sky,
   },
 })

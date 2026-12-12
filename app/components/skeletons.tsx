@@ -183,31 +183,33 @@ export function TranscriptSkeleton() {
   )
 }
 
-/** Home balance, action pills and asset cards. */
 export function HomeSkeleton() {
   return (
     <Shimmer>
       <View
         style={{
           height: BALANCE_CARD_HEIGHT,
-          backgroundColor: C.surfaceSky,
-          borderRadius: 32,
-          paddingTop: 28,
+          backgroundColor: C.group,
+          borderRadius: 40,
+          paddingTop: 40,
           paddingHorizontal: 24,
-          gap: 12,
+          alignItems: 'center',
+          gap: 4,
         }}
       >
-        <Bone w={72} h={16} r={8} base={C.surfaceSkyLight} />
-        <Bone w={152} h={44} r={12} base={C.surfaceSkyLight} />
-        <Bone w={180} h={16} r={8} base={C.surfaceSkyLight} />
+        <Bone w={152} h={56} r={12} base={C.fill} />
+        <Bone w={180} h={24} r={8} base={C.fill} />
       </View>
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-        <Bone h={48} r={24} style={{ flex: 1 }} />
-        <Bone h={48} r={24} style={{ flex: 1 }} />
+        <Bone h={56} r={28} base={C.fill} style={{ flex: 1 }} />
+        <Bone h={56} r={28} base={C.fill} style={{ flex: 1 }} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 54 }}>
+      <View style={{ marginTop: 24 }}>
+        <View style={{ height: 24, justifyContent: 'center' }}>
+          <Bone w={100} h={14} r={6} />
+        </View>
         {[0, 1, 2].map((i) => (
-          <Bone key={i} h={170} r={22} style={{ flex: 1 }} />
+          <AssetRowBones key={i} />
         ))}
       </View>
     </Shimmer>

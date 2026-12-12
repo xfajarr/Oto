@@ -51,7 +51,15 @@ export function CoinGeckoBadge({
         }}
       >
         {caption && (
-          <Text style={{ fontFamily: F.body, fontSize: 12, color: variant === 'dark' ? C.darkMuted : C.muted }}>
+          <Text
+            style={{
+              fontFamily: F.body,
+              fontSize: 12,
+              lineHeight: 16,
+              includeFontPadding: false,
+              color: variant === 'dark' ? C.darkMuted : C.muted,
+            }}
+          >
             {caption}
           </Text>
         )}

@@ -9,7 +9,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated'
-import { Otter } from '@/components/Otter'
+import { OttoArt } from '@/components/OttoArt'
 import { T } from '@/components/ui'
 import { C } from '@/constants/theme'
 
@@ -27,8 +27,7 @@ export function useSlow(active: boolean, ms = 600) {
   return active && slow
 }
 
-/** Still water line under Otto (no expanding pulse). */
-function Ripple({ width, dark, opacity }: { width: number; dark: boolean; opacity: number }) {
+function Ripple({ width, dark }: { width: number; dark: boolean }) {
   return (
     <View
       style={{
@@ -38,14 +37,12 @@ function Ripple({ width, dark, opacity }: { width: number; dark: boolean; opacit
         height: 16,
         borderRadius: 8,
         borderWidth: 2,
-        opacity,
-        borderColor: dark ? C.darkAccent : C.primary,
+        borderColor: dark ? C.darkLine : C.fill,
       }}
     />
   )
 }
 
-/** Otto floating on water: gentle bob, soft ripples underneath, optional caption. */
 export function OttoLoader({
   caption,
   dark = false,
@@ -81,10 +78,10 @@ export function OttoLoader({
       style={{ alignItems: 'center', gap: 12 }}
     >
       <View style={{ width: 160, height: size + 24, alignItems: 'center', justifyContent: 'flex-end' }}>
-        <Ripple width={150} dark={dark} opacity={0.2} />
-        <Ripple width={100} dark={dark} opacity={0.45} />
+        <Ripple width={150} dark={dark} />
+        <Ripple width={100} dark={dark} />
         <Animated.View style={[{ marginBottom: 8 }, bob]}>
-          <Otter size={size} phones={phones} rock />
+          <OttoArt size={size} pose={phones ? 'listen' : 'sleep'} />
         </Animated.View>
       </View>
       {caption && (

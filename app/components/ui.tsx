@@ -486,7 +486,17 @@ export function Enter({ i = 0, children }: { i?: number; children: ReactNode }) 
 }
 
 /** Compact error: small otter, one plain sentence, Try again. */
-export function ErrorRow({ message, onRetry, dark }: { message: string; onRetry: () => void; dark?: boolean }) {
+export function ErrorRow({
+  message,
+  onRetry,
+  dark,
+  art,
+}: {
+  message: string
+  onRetry: () => void
+  dark?: boolean
+  art?: ReactNode
+}) {
   return (
     <View
       style={{
@@ -500,7 +510,9 @@ export function ErrorRow({ message, onRetry, dark }: { message: string; onRetry:
         padding: 12,
       }}
     >
-      <Image source={require('@/assets/brand/otto_head.svg')} style={{ width: 40, height: 40 }} accessible={false} />
+      {art ?? (
+        <Image source={require('@/assets/brand/otto_head.svg')} style={{ width: 40, height: 40 }} accessible={false} />
+      )}
       <T v="caption" color={dark ? C.darkText : C.text} style={{ flex: 1 }}>
         {message}
       </T>

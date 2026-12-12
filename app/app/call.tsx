@@ -11,7 +11,7 @@ import * as Speech from 'expo-speech'
 import { StatusBar } from 'expo-status-bar'
 import { Mic, MicOff, MessageSquareText, PhoneOff, X } from 'lucide-react-native'
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
-import { ScrollView, useWindowDimensions, View } from 'react-native'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, {
   cancelAnimation,
   FadeInUp,
@@ -23,18 +23,20 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ListeningOtto } from '@/components/ListeningOtto'
+import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
+import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Attribution, IconButton, T } from '@/components/ui'
+import { IconButton, T } from '@/components/ui'
 import { C } from '@/constants/theme'
-import { callTurn, heldIds, type CallTurn } from '@/lib/api'
+import { callTurn, heldIds, usingSamples, type CallTurn } from '@/lib/api'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
 import { DEVICE_VOICE, useRadioVoice } from '@/lib/voices'
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
 
+const ORB_SIZE = 168
 const GREETING = "Hi, it's Otto. Ask me anything about today's news."
 const SUGGESTIONS = ["What's new with Nvidia?", 'Why is the market down?', 'What is a tokenized stock?']
 const MAX_MS = 30_000 // hard cap per question; keeps uploads small
@@ -48,9 +50,8 @@ type Vad = { start: number; firstVoice: number; lastVoice: number }
 export default function Call() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { width, height } = useWindowDimensions()
+  const { height } = useWindowDimensions()
   const compact = height - insets.top - insets.bottom < 700
-  const orbSize = Math.min(260, width - 48, compact ? 196 : 260)
   const reduced = useReducedMotion()
   const wallet = useSeekerWallet()
   const { data: portfolio } = usePortfolio(wallet.account?.address)
@@ -335,6 +336,7 @@ export default function Call() {
   const ss = String(secs % 60).padStart(2, '0')
   const lastOtto = [...turns].reverse().find((t) => t.role === 'otto')?.text ?? GREETING
   const thinking = phase === 'thinking'
+  const showSuggestions = turns.length <= 1 && !showCaptions
   const caption = thinking ? heard : lastOtto
   const status =
     muted && phase === 'idle'
@@ -356,22 +358,18 @@ export default function Call() {
           : 'Talk to Otto'
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.darkBg, paddingTop: insets.top }}>
-      <StatusBar style="light" />
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <StatusBar style="dark" />
       <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingHorizontal: 24,
-          paddingBottom: Math.max(insets.bottom, compact ? 16 : 24),
-        }}
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, compact ? 16 : 24) }]}
       >
-        <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <IconButton icon={X} label="Close" onPress={hangUp} bg={C.darkSurface} color={C.darkText} />
-          <View style={{ alignItems: 'center' }}>
-            <T v="bodyB" color={C.darkText} style={{ fontSize: 16 }}>
+        <View style={styles.header}>
+          <IconButton icon={X} label="Close" onPress={hangUp} bg={C.fill} />
+          <View style={styles.centered}>
+            <T v="bodyB" style={styles.buttonText}>
               Otto
             </T>
-            <T v="caption" color={C.darkMuted} style={{ fontVariant: ['tabular-nums'] }}>{`${mm}:${ss}`}</T>
+            <T v="caption" color={C.muted} style={styles.timer}>{`${mm}:${ss}`}</T>
           </View>
           <View style={{ width: 44 }} />
         </View>
@@ -381,35 +379,38 @@ export default function Call() {
           disabled={thinking}
           accessibilityRole="button"
           accessibilityLabel={orbLabel}
-          style={{ alignSelf: 'center', marginTop: compact ? 16 : 40 }}
+          style={[styles.orbButton, compact && { marginTop: 16 }]}
         >
-          <ListeningOtto size={orbSize} ringStyle={ringStyle} />
+          <Animated.View pointerEvents="none" style={[styles.ring, ringStyle]} />
+          <View style={styles.orb}>
+            <OttoArt pose="listen" size={ORB_SIZE} />
+          </View>
         </PressFeedback>
 
-        <View style={{ alignItems: 'center', gap: 8, marginTop: compact ? 16 : 32 }}>
+        <View style={styles.statusBlock}>
           {!!caption && (
             <T
-              v="h2"
+              v="h1"
               numberOfLines={5}
-              color={thinking ? C.darkMuted : C.darkText}
-              style={{ textAlign: 'center', fontSize: 22, lineHeight: 31 }}
+              textBreakStrategy="balanced"
+              color={thinking ? C.muted : C.text}
+              style={styles.title}
             >
-              {`“${caption}”`}
+              {caption === GREETING ? caption : `“${caption}”`}
             </T>
           )}
-          <T color={C.darkMuted} style={{ textAlign: 'center', fontSize: 14 }}>
+          <T color={C.muted} style={styles.status}>
             {status}
           </T>
           {!!note && (
-            <T v="caption" color={C.darkMuted} style={{ textAlign: 'center' }}>
+            <T v="caption" color={C.muted} style={styles.status}>
               {note}
             </T>
           )}
         </View>
 
-        <View style={{ flex: 1, minHeight: 16 }} />
-        {turns.length <= 1 && !showCaptions && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+        {showSuggestions && (
+          <View style={[styles.suggestions, compact && { marginTop: 24 }]}>
             {SUGGESTIONS.map((q) => (
               <PressFeedback
                 key={q}
@@ -425,15 +426,9 @@ export default function Call() {
                   ask({ text: q })
                 }}
                 accessibilityRole="button"
-                style={{
-                  minHeight: 44,
-                  justifyContent: 'center',
-                  borderRadius: 22,
-                  paddingHorizontal: 16,
-                  backgroundColor: C.darkSurface,
-                }}
+                style={styles.suggestion}
               >
-                <T v="captionB" color={C.darkText} style={{ fontSize: 14 }}>
+                <T v="bodyB" color={C.label} style={styles.buttonText}>
                   {q}
                 </T>
               </PressFeedback>
@@ -442,9 +437,7 @@ export default function Call() {
         )}
 
         {showCaptions && (
-          <View
-            style={{ maxHeight: compact ? 156 : 208, borderRadius: 24, backgroundColor: C.darkSurface, padding: 12 }}
-          >
+          <View style={[styles.transcript, { maxHeight: compact ? 156 : 208 }]}>
             <ScrollView
               ref={scroll}
               nestedScrollEnabled
@@ -455,62 +448,151 @@ export default function Call() {
                 <Animated.View
                   key={i}
                   entering={FadeInUp.duration(200).reduceMotion(ReduceMotion.System)}
-                  style={{
-                    alignSelf: t.role === 'user' ? 'flex-end' : 'flex-start',
-                    maxWidth: '90%',
-                    backgroundColor: t.role === 'user' ? C.darkLine : C.darkBg,
-                    borderRadius: 24,
-                    paddingVertical: 8,
-                    paddingHorizontal: 12,
-                  }}
+                  style={[styles.bubble, t.role === 'user' ? styles.userBubble : styles.ottoBubble]}
                 >
-                  <T color={C.darkText}>{t.text}</T>
+                  <T>{t.text}</T>
                 </Animated.View>
               ))}
             </ScrollView>
           </View>
         )}
 
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'center',
-            alignItems: 'center',
-            gap: 36,
-            marginTop: compact ? 16 : 28,
-          }}
-        >
+        {!showSuggestions && <View style={styles.spacer} />}
+        <View style={[styles.controls, compact && { marginTop: 24 }]}>
           <IconButton
             icon={muted ? MicOff : Mic}
             onPress={onMute}
             label={muted ? 'Unmute microphone' : 'Mute microphone'}
-            size={56}
-            bg={muted ? C.darkLine : C.darkSurface}
-            color={C.darkText}
+            size={64}
+            bg={C.fill}
+            color={muted ? C.muted : C.text}
           />
-          <IconButton
-            icon={PhoneOff}
-            onPress={hangUp}
-            label="End call"
-            size={72}
-            radius={24}
-            bg={C.accent}
-            color={C.darkText}
-          />
+          <IconButton icon={PhoneOff} onPress={hangUp} label="End call" size={64} bg={C.down} color={C.onPrimary} />
           <IconButton
             icon={MessageSquareText}
             onPress={() => setShowCaptions((v) => !v)}
             label={showCaptions ? 'Hide transcript' : 'Show transcript'}
-            size={56}
-            bg={showCaptions ? C.darkLine : C.darkSurface}
-            color={C.darkText}
+            size={64}
+            bg={C.fill}
+            color={showCaptions ? C.muted : C.text}
           />
         </View>
-        <T v="caption" color={C.darkMuted} style={{ textAlign: 'center', marginTop: 20 }}>
-          Otto shares the news, never advice.
-        </T>
-        <Attribution pill caption="Data provided by" />
+        <View style={[styles.footer, compact && { marginTop: 24 }]}>
+          <T v="caption" color={C.muted} style={styles.status}>
+            Otto shares the news, never advice.
+          </T>
+          {!usingSamples() && <CoinGeckoBadge caption="Data by" height={16} />}
+        </View>
       </ScrollView>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+  },
+  header: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  centered: {
+    alignItems: 'center',
+  },
+  timer: {
+    fontVariant: ['tabular-nums'],
+  },
+  orbButton: {
+    alignSelf: 'center',
+    marginTop: 28,
+  },
+  ring: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: ORB_SIZE / 2,
+    borderWidth: 1.5,
+    borderColor: C.fill,
+  },
+  orb: {
+    width: ORB_SIZE,
+    height: ORB_SIZE,
+    borderRadius: ORB_SIZE / 2,
+    backgroundColor: C.sky,
+    overflow: 'hidden',
+  },
+  statusBlock: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 24,
+    marginHorizontal: 8,
+  },
+  title: {
+    textAlign: 'center',
+    fontSize: 26,
+    lineHeight: 34,
+    includeFontPadding: false,
+  },
+  status: {
+    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 20,
+    includeFontPadding: false,
+  },
+  suggestions: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 36,
+  },
+  suggestion: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderRadius: 24,
+    paddingHorizontal: 24,
+    backgroundColor: C.fill,
+  },
+  buttonText: {
+    fontSize: 16,
+    lineHeight: 24,
+    includeFontPadding: false,
+    textAlign: 'center',
+  },
+  transcript: {
+    marginTop: 16,
+    borderRadius: 24,
+    backgroundColor: C.group,
+    padding: 12,
+  },
+  bubble: {
+    maxWidth: '90%',
+    borderRadius: 24,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  userBubble: {
+    alignSelf: 'flex-end',
+    backgroundColor: C.fill,
+  },
+  ottoBubble: {
+    alignSelf: 'flex-start',
+    backgroundColor: C.bg,
+  },
+  spacer: {
+    flex: 1,
+  },
+  controls: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 24,
+    marginTop: 48,
+  },
+  footer: {
+    marginTop: 40,
+  },
+})

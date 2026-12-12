@@ -1,3 +1,6 @@
+import { Nunito_600SemiBold } from '@expo-google-fonts/nunito/600SemiBold'
+import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold'
+import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold'
 import { useFonts } from 'expo-font'
 import { useCallback, useState } from 'react'
 import { Stack } from 'expo-router'
@@ -48,9 +51,9 @@ function RootStack() {
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    [F.body]: require('@/assets/fonts/ZenMaruGothic-Medium.ttf'),
-    [F.bold]: require('@/assets/fonts/ZenMaruGothic-Bold.ttf'),
-    [F.black]: require('@/assets/fonts/ZenMaruGothic-Black.ttf'),
+    [F.body]: Nunito_600SemiBold,
+    [F.bold]: Nunito_700Bold,
+    [F.black]: Nunito_800ExtraBold,
   })
   const [splash, setSplash] = useState(true)
   const hideSplash = useCallback(() => setSplash(false), [])
