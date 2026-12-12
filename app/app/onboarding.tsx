@@ -133,7 +133,7 @@ export default function Onboarding() {
                   borderRadius: 40,
                   backgroundColor: C.sky,
                   alignItems: 'center',
-                  justifyContent: p.pose === 'listen' ? 'flex-end' : 'center',
+                  justifyContent: p.pose === 'sleep' ? 'center' : 'flex-end',
                   overflow: 'hidden',
                 }}
               >

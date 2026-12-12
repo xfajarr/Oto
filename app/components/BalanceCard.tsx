@@ -81,5 +81,5 @@ const styles = StyleSheet.create({
   },
   // The PNGs have transparent margins around the poses.
   listening: { bottom: -56 },
-  sleeping: { bottom: -45 },
+  sleeping: { bottom: -12 },
 })
