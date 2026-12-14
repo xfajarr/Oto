@@ -1,4 +1,4 @@
-import { keepPreviousData, type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { SAMPLE_ASSETS, sampleChart, sampleDigest, SAMPLE_NEWS, sampleBrief, sampleDetail } from './fixtures'
 
@@ -137,6 +137,32 @@ export async function api<T>(path: string): Promise<T> {
   return res.json() as Promise<T>
 }
 
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const base = process.env.EXPO_PUBLIC_API_URL
+  if (!base) throw new Error('sponsor_unavailable')
+  const res = await fetch(base.replace(/\/$/, '') + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  if (!res.ok) throw Object.assign(new Error(String(json.message ?? json.error ?? `Request failed (${res.status})`)), { reason: json.error })
+  return json as T
+}
+
+/** Gasless buys: Oto's server pays the SOL fee, so USDC alone is enough (server/src/index.ts, /v1/buy/*). */
+export const useSponsor = () =>
+  useQuery({
+    queryKey: ['sponsor'],
+    queryFn: () => api<{ available: boolean; minUsd?: number; maxUsd?: number }>('/v1/buy/sponsor'),
+    enabled: !usingSamples(),
+    staleTime: 5 * 60_000,
+  })
+export type BuyOrder = { requestId: string; transaction: string; outAmount: string; priceImpact: number | null }
+export const buyOrder = (b: { taker: string; assetId: string; usd: number }) => post<BuyOrder>('/v1/buy/order', b)
+export const buyExecute = (b: { requestId: string; signedTransaction: string }) =>
+  post<{ status: 'Success' | 'Failed'; signature: string | null; error: string | null }>('/v1/buy/execute', b)
+
 const q = (ids: string[]) => (ids.length ? `?ids=${ids.join(',')}` : '')
 
 export const useAssets = () =>
@@ -152,6 +178,17 @@ export const useAsset = (id: string) =>
     queryKey: ['asset', id],
     queryFn: () => api<{ asset: AssetDetail }>(`/v1/assets/${id}`).then((r) => r.asset),
   })
+
+/** Week of hourly prices for each id, from the same cache the asset page fills (`sparkline7d`). */
+export const useWeekPrices = (ids: string[]) =>
+  useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['asset', id],
+      queryFn: () => api<{ asset: AssetDetail }>(`/v1/assets/${id}`).then((r) => r.asset),
+      staleTime: 10 * 60_000,
+    })),
+    combine: (results) => Object.fromEntries(results.flatMap((r) => (r.data ? [[r.data.id, r.data.sparkline7d]] : []))),
+  }) as Record<string, number[]>
 
 export const useChart = (id: string, tf: Timeframe) =>
   useQuery({
@@ -191,6 +228,14 @@ export const lineAudioUrl = (ids: string[], slot: number | undefined, i: number,
     `voice=${encodeURIComponent(voice)}`,
   ]
   return `${base.replace(/\/$/, '')}/v1/brief/line?${params.filter(Boolean).join('&')}`
+}
+
+/** Absolute URL of one headline voiced by the server (found by its id among the news for these ids); null on samples. */
+export const newsLineUrl = (ids: string[], id: string, voice: string) => {
+  const base = process.env.EXPO_PUBLIC_API_URL
+  if (!base) return null
+  const params = [ids.length ? `ids=${ids.join(',')}` : '', `id=${encodeURIComponent(id)}`, `voice=${encodeURIComponent(voice)}`]
+  return `${base.replace(/\/$/, '')}/v1/news/line?${params.filter(Boolean).join('&')}`
 }
 
 export const useBrief = (ids: string[], enabled = true) =>

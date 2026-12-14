@@ -2,9 +2,11 @@ import { DappIdentity, SeekerConnect, StoredAuthorization } from '@solana-mobile
 import { Address, getBase58Decoder, signature as toSignature } from '@solana/kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Client, createDefaultClient, SolanaCluster } from '@wallet-ui/react-native-kit'
-import { toUint8Array } from 'js-base64'
+import { fromUint8Array, toUint8Array } from 'js-base64'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { confirmSignature, type TxOutcome } from '@/lib/confirm'
+import { isWalletCancel } from '@/lib/wallet-error'
+import { walletLog } from '@/lib/wallet-log'
 
 export interface SeekerWalletAccount {
   address: Address
@@ -22,6 +24,8 @@ export interface SeekerWalletContextValue {
   identity: DappIdentity
   /** Signs and sends a prebuilt serialized transaction (base64), e.g. from Jupiter. Returns the base58 signature. */
   sendSerializedTransaction: (base64Transaction: string) => Promise<string>
+  /** Signs a prebuilt serialized transaction (base64) without sending it; returns it signed, base64. */
+  signSerializedTransaction: (base64Transaction: string) => Promise<string>
   signMessages: (message: Uint8Array) => Promise<Uint8Array>
 }
 
@@ -71,27 +75,92 @@ export function SeekerWalletProvider({
       account,
       chain,
       client,
+      // Sign-In-With-Solana: one wallet prompt connects and proves the wallet is yours, so there is no separate
+      // verify step. A wallet without sign-in gets a plain connect.
       async connect() {
-        const next = await (await seeker()).connect()
-        await setAuthorization(next)
-        return toAccount(next)!
+        const s = await seeker()
+        walletLog(`connect: start as ${identity.name} (${identity.uri}) on ${chain}`)
+        walletLog('connect: wallet', await s.walletAvailability().catch((e) => e))
+        let signedIn: string | null = null
+        try {
+          signedIn = (await s.signIn({ statement: 'Sign in to Oto. Free, and it moves no funds.' })).address
+          walletLog('sign-in: ok', signedIn.slice(0, 4) + '…' + signedIn.slice(-4))
+        } catch (e) {
+          walletLog('sign-in: failed', e)
+          if (isWalletCancel(e)) throw e
+        }
+        try {
+          const restored = signedIn ? await s.restore() : null
+          walletLog('restore:', restored ? 'authorization kept' : 'none')
+          const next = restored ?? (await s.connect())
+          walletLog('connect: ok', next.accounts.length + ' account(s)')
+          await setAuthorization(next)
+          return toAccount(next)!
+        } catch (e) {
+          walletLog('connect: failed', e)
+          throw e
+        }
       },
       confirmTransaction: (sig) =>
         confirmSignature(async () => (await client.rpc.getSignatureStatuses([toSignature(sig)]).send()).value[0]),
       async disconnect() {
+        walletLog('disconnect')
         await (await seeker()).disconnect()
         await setAuthorization(null)
       },
       identity,
       async sendSerializedTransaction(base64Transaction) {
         connected()
-        const [signature] = await (await seeker()).signAndSendTransactions([toUint8Array(base64Transaction)])
-        return getBase58Decoder().decode(signature)
+        walletLog('send: start')
+        try {
+          const [signature] = await (await seeker()).signAndSendTransactions([toUint8Array(base64Transaction)])
+          const sig = getBase58Decoder().decode(signature)
+          walletLog('send: ok', sig.slice(0, 8) + '…')
+          return sig
+        } catch (e) {
+          walletLog('send: failed', e)
+          throw e
+        }
+      },
+      async signSerializedTransaction(base64Transaction) {
+        connected()
+        const s = await seeker()
+        const sign = async () => fromUint8Array((await s.signTransactions([toUint8Array(base64Transaction)]))[0])
+        walletLog('sign tx: start')
+        try {
+          const signed = await sign()
+          walletLog('sign tx: ok')
+          return signed
+        } catch (e) {
+          walletLog('sign tx: failed', e)
+          // A stale session (made under another identity, or one the wallet no longer honours) is declined without
+          // a prompt: forget it, connect afresh (the wallet asks), and sign once more.
+          if ((e as { code?: unknown })?.code !== 'authorization-declined') throw e
+          await s.disconnect()
+          const next = await s.connect()
+          await setAuthorization(next)
+          walletLog('sign tx: reconnected, retrying')
+          try {
+            const signed = await sign()
+            walletLog('sign tx: ok after reconnect')
+            return signed
+          } catch (e2) {
+            walletLog('sign tx: failed after reconnect', e2)
+            throw e2
+          }
+        }
       },
       async signMessages(message) {
         const { address } = connected()
-        const [signed] = await (await seeker()).signMessages([address], [message])
-        return signed
+        walletLog('sign message: start')
+        try {
+          const [signed] = await (await seeker()).signMessages([address], [message])
+          walletLog('sign message: ok')
+          return signed
+        } catch (e) {
+          walletLog('sign message: failed', e)
+          throw e
+        }
       },
     }
   }, [authorization, chain, client, identity, queryClient, queryKey])

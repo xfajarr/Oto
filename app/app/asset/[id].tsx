@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isXStock, XStocksMark } from '@/components/AssetFacts'
+import { HeadlinePlayer, useHeadline } from '@/components/HeadlinePlayer'
 import { NewsRow } from '@/components/NewsRow'
 import { PressFeedback } from '@/components/PressFeedback'
 import { PRICE_CHART_HEIGHT, PriceChart } from '@/components/PriceChart'
@@ -18,7 +19,7 @@ import {
   NewsListSkeleton,
 } from '@/components/skeletons'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Attribution, Enter, ErrorRow, I, Logo, T, compact, usd } from '@/components/ui'
+import { Attribution, Enter, ErrorRow, I, Logo, Parts, T, compact, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useAsset, useChart, useNews, usePrices } from '@/lib/api'
 import { LIVE_WINDOW, ottoTake, type Range, TF_PHRASE } from '@/lib/take'
@@ -39,6 +40,7 @@ export default function AssetScreen() {
   const news = (nq.data ?? []).filter(
     (n) => n.assetId === id && nq.dataUpdatedAt - Date.parse(n.publishedAt) < NEWS_MAX_AGE_MS,
   )
+  const headline = useHeadline([id], news.slice(0, 4))
   // Keep the portfolio cache warm for Buy while viewing an asset.
   usePortfolio(wallet.account?.address)
   const [tf, setTf] = useState<Range>('1W')
@@ -159,9 +161,7 @@ export default function AssetScreen() {
                       <T v="h2" style={styles.name} numberOfLines={1}>
                         {name}
                       </T>
-                      <T color={C.muted} style={styles.subtitle} numberOfLines={1}>
-                        {[a.symbol, a.blurb].filter(Boolean).join(' · ')}
-                      </T>
+                      <Parts v="body" parts={[a.symbol, a.blurb]} textStyle={styles.subtitle} />
                     </View>
                   </>
                 )}
@@ -275,18 +275,19 @@ export default function AssetScreen() {
                     ) : (
                       news.slice(0, 4).map((n, i) => (
                         <Enter key={n.id} i={i}>
-                          <NewsRow item={n} asset={a} />
+                          <NewsRow item={n} asset={a} listening={headline.stateOf(n)} onListen={headline.toggle} />
                         </Enter>
                       ))
                     )}
                   </View>
-                  <Attribution note="Live price and holders: GeckoTerminal. Stock price: Jupiter." />
+                  <Attribution />
                 </View>
               </>
             )}
           </ScrollView>
           {a && (
             <View style={[styles.footer, { paddingBottom: bottom + 6 }]}>
+              <HeadlinePlayer now={headline.now} onStop={headline.stop} />
               <Enter>
                 <PressFeedback onPress={() => router.push(`/buy/${id}`)} accessibilityRole="button" style={styles.buy}>
                   <T v="bodyB" color={C.onPrimary} style={styles.buyLabel}>
@@ -423,7 +424,7 @@ const styles = StyleSheet.create({
   liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.up },
   change: { fontSize: 16, lineHeight: 24, includeFontPadding: false, fontVariant: ['tabular-nums'] },
-  chart: { marginTop: 16 },
+  chart: { marginTop: 16, paddingHorizontal: 16 },
   emptyChart: { height: PRICE_CHART_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   ranges: { marginTop: 12 },
   details: { marginTop: 32, gap: 24 },
@@ -436,7 +437,7 @@ const styles = StyleSheet.create({
   readMoreLabel: { fontSize: 16, lineHeight: 24, includeFontPadding: false },
   facts: { marginTop: 12 },
   news: { gap: 8 },
-  footer: { borderTopWidth: 1, borderTopColor: C.fill, paddingTop: 12, paddingHorizontal: 24 },
+  footer: { paddingTop: 12, paddingHorizontal: 24, gap: 12 },
   buy: { height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   buyLabel: { fontSize: 18, lineHeight: 24, includeFontPadding: false },
 })

@@ -41,6 +41,7 @@ interface Holding { assetId: string; amount: number; valueUsd: number }
 | GET | `/v1/news?ids=a,b` | `{ items: NewsItem[], attribution }` ids omitted = all markets |
 | GET | `/v1/brief?ids=a,b` | `{ date, slot, segments: { label, assetId: string \| null, lines: string[] }[], attribution }` (`slot` = UTC hour, `floor(epoch ms / 3600000)`) |
 | GET | `/v1/brief/line?ids=a,b&slot=<slot>&i=<n>&voice=<id>` | `audio/mpeg` of line `n` (0-based, across segments) of that brief. 404 if `slot` is not the current or previous hour, or `n` is out of range |
+| GET | `/v1/news/line?ids=a,b&id=<story id>&voice=<id>` | `audio/mpeg` of one headline ("<title>. From <outlet>."), found by its id (the article URL) in `/v1/news` for those ids or in any list the server served in the last day. 404 `no_such_story` otherwise; never speaks text from the request |
 | GET | `/v1/audio/:hash` | `audio/mpeg` of a clip the server already synthesized (Call replies); never synthesizes, 404 when not cached |
 | GET | `/v1/portfolio/:wallet` | `{ totalUsd, holdings: Holding[], usdc, sol, slot, skr: { amount, priceUsd }, attribution }` (SKR = Seeker token, not in `totalUsd`) |
 
@@ -139,7 +140,7 @@ User-approved voice list (order = display order):
 ## Cost limits (2026-12-11)
 - No route speaks caller text: Radio lines come from `/v1/brief/line` (server-written lines only), previews speak a fixed line, Call replies are synthesized by `POST /v1/call` and replayed by hash. `/v1/tts`, `/v1/brief/audio` and `/v1/weekend-tape` are removed.
 - `ids` is normalized everywhere: known universe ids only, deduped, sorted, at most 10. Every cache key is built from that list.
-- News is cached per asset (`news1:<id>`, 10 min) and composed per request; onchain prices are cached per mint (10 s). CoinGecko calls are bounded by the universe size, not by how many id sets callers send.
+- News is stored in KV (`news:v1`) by the cron every 15 minutes (minute 7, 22, 37, 52): the general list plus the 10 curated assets, with article pictures reused from the last round. Requests read it (per data center cache `news2:<id>`, 10 min) and call CoinGecko only for other assets or when the store is over 30 minutes old; onchain prices are cached per mint (10 s). CoinGecko calls are bounded by the universe size, not by how many id sets callers send.
 - `RL_AI` (30/min per IP) is spent once per request, only when the request pays for AI: every `POST /v1/call`, and a digest/brief build or a TTS synthesis on a cache miss. Cache hits only count against `RL_API` (120/min).
 - `/v1/portfolio/:wallet?fresh=1` reads the chain at most every 5 s per wallet.
 - KV writes (free plan 1,000/day): the cron writes last-known-good markets/prices/multipliers every 15 min (288/day), the universe is written when it is refetched (every 6 h), the default brief and the hour mark once an hour (48/day), and pre-voiced lines only when KV lacks that clip (about 150-480/day). About 500 typical, under 850 worst case.

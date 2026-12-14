@@ -11,7 +11,8 @@ import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Sheet } from '@/components/Sheet'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { IconButton, T } from '@/components/ui'
+import { SOLANA_LOGO } from '@/components/HomeAssetRow'
+import { IconButton, Logo, T } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 
 const QR = 216
@@ -91,18 +92,16 @@ function AddressQR({ value }: { value: string }) {
 }
 
 // Emphasize the first and last groups for checking the address on the sender's screen.
+/** The whole address with no gaps (it is copied as one piece); the first and last four stand out for checking. */
 function GroupedAddress({ address }: { address: string }) {
-  const groups = address.match(/.{1,4}/g) ?? []
+  const head = address.slice(0, 4)
+  const tail = address.length > 8 ? address.slice(-4) : ''
+  const middle = address.slice(4, address.length - tail.length)
   return (
-    <Text style={{ textAlign: 'center', fontFamily: F.bold, fontSize: 16, lineHeight: 26, letterSpacing: 0.6 }}>
-      {groups.map((g, i) => {
-        const key = i === 0 || i === groups.length - 1
-        return (
-          <Text key={i} style={{ color: key ? C.text : C.muted, fontFamily: F.bold }}>
-            {g + (i < groups.length - 1 ? '  ' : '')}
-          </Text>
-        )
-      })}
+    <Text style={{ flex: 1, fontFamily: F.bold, fontSize: 15, lineHeight: 22, color: C.muted }}>
+      <Text style={{ color: C.text }}>{head}</Text>
+      {middle}
+      <Text style={{ color: C.text }}>{tail}</Text>
     </Text>
   )
 }
@@ -176,6 +175,7 @@ export default function Receive() {
                     height: 28,
                   }}
                 >
+                  <Logo asset={{ kind: 'etf', symbol: 'SOL', logoUrl: SOLANA_LOGO }} size={16} />
                   <T v="captionB" color={C.primary}>
                     Solana network
                   </T>
@@ -186,8 +186,17 @@ export default function Receive() {
                 onPress={copy}
                 accessibilityRole="button"
                 accessibilityLabel={`Wallet address ${address}. Tap to copy`}
-                style={{ backgroundColor: C.fill, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16 }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  backgroundColor: C.fill,
+                  borderRadius: 24,
+                  paddingVertical: 12,
+                  paddingHorizontal: 16,
+                }}
               >
+                <Logo asset={{ kind: 'etf', symbol: 'SOL', logoUrl: SOLANA_LOGO }} size={32} />
                 <GroupedAddress address={address} />
               </PressFeedback>
 

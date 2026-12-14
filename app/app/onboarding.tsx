@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
-import { Image } from 'expo-image'
 import { type ComponentRef, useRef, useState } from 'react'
 import { ScrollView, useWindowDimensions, View } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
@@ -88,17 +87,11 @@ export default function Onboarding() {
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           paddingHorizontal: 24,
           height: 64,
         }}
       >
-        <Image
-          source={require('@/assets/brand/enso.svg')}
-          contentFit="contain"
-          style={{ width: 40, height: 40 }}
-          accessibilityLabel="Oto"
-        />
         {!last && (
           <PressFeedback
             onPress={done}

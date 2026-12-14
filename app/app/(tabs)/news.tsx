@@ -1,17 +1,17 @@
 import { useRouter } from 'expo-router'
-import * as WebBrowser from 'expo-web-browser'
 import { Play } from 'lucide-react-native'
 import { type ReactNode, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
-import { NewsImage, NewsRow } from '@/components/NewsRow'
+import { HeadlinePlayer, useHeadline } from '@/components/HeadlinePlayer'
+import { NewsImage, NewsRow, openArticle } from '@/components/NewsRow'
 import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Bone, Shimmer } from '@/components/Skeleton'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { NewsListSkeleton } from '@/components/skeletons'
-import { ago, Attribution, Change, Chip, Enter, ErrorRow, I, Logo, Screen, T } from '@/components/ui'
+import { ago, Attribution, Change, ChipGroup, Enter, ErrorRow, I, Logo, Parts, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { type Breaking, heldIds, type NewsItem, useAssets, useDigest, useNews, useRefresh } from '@/lib/api'
 import { type Bucket, bucketOf } from '@/lib/time'
@@ -22,6 +22,7 @@ const FEEDS = [
   { key: 'mine', label: 'For you' },
   { key: 'all', label: 'All markets' },
 ] as const
+const PLAYER_SPACE = 72 // the headline player's height plus its gap, so the last story scrolls clear of it
 const RADIO_BG = '#EAF4FD' // C.sky at ~15%, dark text stays readable on it
 
 type Story = { key: string; text: string; url?: string; breaking?: Breaking; source?: string; imageUrl?: string | null }
@@ -70,6 +71,11 @@ export default function News() {
     }
     return BUCKETS.filter((b) => g.get(b)?.length).map((b) => [b, g.get(b)!] as const)
   }, [items, dataUpdatedAt])
+  // Next and previous follow the list as it is shown.
+  const headline = useHeadline(
+    ids,
+    groups.flatMap(([, list]) => list),
+  )
 
   // The story's source article: its picture, outlet and asset.
   const sourceOf = (s: Story): NewsItem | undefined =>
@@ -82,9 +88,7 @@ export default function News() {
     if (assetId) return () => router.push(`/asset/${assetId}`)
     const url = s.url
     if (url)
-      return () => {
-        void WebBrowser.openBrowserAsync(url)
-      }
+      return () => openArticle(router, { url, source: s.source ?? sourceOf(s)?.source })
   }
   const [lead, ...more] = stories
 
@@ -92,7 +96,15 @@ export default function News() {
     <Screen
       onRefresh={refresh.onRefresh}
       refreshing={refresh.refreshing}
-      contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight(bottom) + 2 }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: tabBarHeight(bottom) + 2 + (headline.now ? PLAYER_SPACE : 0) },
+      ]}
+      footer={
+        <View style={[styles.player, { paddingBottom: tabBarHeight(bottom) + 8 }]}>
+          <HeadlinePlayer now={headline.now} onStop={headline.stop} />
+        </View>
+      }
     >
       <View style={styles.head}>
         <View style={styles.titleRow}>
@@ -102,9 +114,7 @@ export default function News() {
         </View>
         <Enter>
           <View accessibilityRole="tablist" style={styles.feeds}>
-            {FEEDS.map((feed) => (
-              <Chip key={feed.key} label={feed.label} on={tab === feed.key} onPress={() => setTab(feed.key)} />
-            ))}
+            <ChipGroup options={FEEDS} value={tab} onChange={setTab} />
           </View>
         </Enter>
         {tab === 'mine' && held.length === 0 && (
@@ -184,9 +194,7 @@ export default function News() {
                     <T v="caption" color={C.muted}>{`last ${s.breaking.windowHours}h`}</T>
                   </View>
                 ) : (
-                  <T v="caption" color={C.muted} numberOfLines={1}>
-                    {['TL;DR', item?.source ?? s.source].filter(Boolean).join(' · ')}
-                  </T>
+                  <Parts parts={['TL;DR', item?.source ?? s.source]} />
                 )}
               </View>
               <NewsImage
@@ -221,7 +229,12 @@ export default function News() {
           {list.map((n, i) => (
             <Enter key={n.id} i={i}>
               {i > 0 && <View style={styles.divider} />}
-              <NewsRow item={n} asset={assets.find((a) => a.id === n.assetId)} />
+              <NewsRow
+                item={n}
+                asset={assets.find((a) => a.id === n.assetId)}
+                listening={headline.stateOf(n)}
+                onListen={headline.toggle}
+              />
             </Enter>
           ))}
         </View>
@@ -235,7 +248,7 @@ function Hero({ story, item, onPress }: { story: Story; item?: NewsItem; onPress
   const byline = story.breaking
     ? (story.breaking.headline?.title ?? 'Tap to see the chart')
     : item
-      ? [item.source, ago(item.publishedAt)].filter(Boolean).join(' · ')
+      ? null
       : story.source
   const picture = item?.imageUrl ?? story.imageUrl
   const body: ReactNode = (
@@ -249,6 +262,7 @@ function Hero({ story, item, onPress }: { story: Story; item?: NewsItem; onPress
         <T v="h2" numberOfLines={4} style={styles.heroTitle}>
           {story.text}
         </T>
+        {!story.breaking && item && <Parts parts={[item.source, ago(item.publishedAt)]} />}
         {!!byline && (
           <T v="caption" color={C.muted} numberOfLines={2}>
             {byline}
@@ -278,6 +292,7 @@ function Badge({ label, strong = false }: { label: string; strong?: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  player: { paddingHorizontal: 16 },
   content: { paddingTop: 0, gap: 24 },
   head: { gap: 12 },
   titleRow: { height: 56, justifyContent: 'center' },

@@ -13,6 +13,12 @@ vi.mock('expo-router', () => ({
   useNavigation: () => ({ isFocused: () => route.focused }),
 }))
 
+// The test preset predates the v3 hooks: the drag gesture is a no-op here and the detector just renders its child.
+vi.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: { children: unknown }) => children,
+  usePanGesture: () => ({}),
+}))
+
 vi.mock('react-native-worklets', () => ({
   scheduleOnRN: (callback: () => void) => callback(),
 }))

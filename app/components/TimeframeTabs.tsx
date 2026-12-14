@@ -44,17 +44,18 @@ export function TimeframeTabs<K extends string>({
 }
 
 const styles = StyleSheet.create({
+  // Same 24pt edges as the text and the chart above; the ranges spread across that width.
   row: {
     flexGrow: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
+    justifyContent: 'space-between',
+    gap: 4,
+    paddingHorizontal: 24,
   },
   pill: {
     height: 32,
     borderRadius: 16,
-    paddingHorizontal: 14,
+    paddingHorizontal: 11,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

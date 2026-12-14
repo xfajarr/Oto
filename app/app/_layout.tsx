@@ -33,6 +33,7 @@ function RootStack() {
         />
         <Stack.Screen name="voice-lab" />
         <Stack.Screen name="voices" />
+        <Stack.Screen name="article" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="radio" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="call" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
         <Stack.Screen
@@ -68,7 +69,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AppProviders>
-        <StatusBar style={splash ? 'light' : 'dark'} />
+        <StatusBar style="dark" />
         <RootStack />
         <SampleBanner />
         {splash && <Splash onDone={hideSplash} />}

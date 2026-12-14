@@ -11,7 +11,6 @@ import {
   FileText,
   Info,
   LogOut,
-  ShieldCheck,
   type LucideIcon,
   Mic,
   DollarSign,
@@ -37,7 +36,7 @@ import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
 import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { useRadioVoice } from '@/lib/voices'
-import { isWalletCancel } from '@/lib/wallet-error'
+import { walletLogLines } from '@/lib/wallet-log'
 
 const HOW = [
   'Otto reads you a one-minute Morning Radio about what you own.',
@@ -154,7 +153,6 @@ export default function Profile() {
   const [dev, setDev] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
   const [showHow, setShowHow] = useState(false)
-  const [verify, setVerify] = useState<'idle' | 'busy' | 'done' | 'cancelled' | 'failed'>('idle')
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const sol = portfolio?.sol
@@ -168,22 +166,6 @@ export default function Profile() {
     setTimeout(() => setCopied(false), 1500)
   }
 
-  // Signing a message verifies the wallet without requiring funds.
-  const verifyWallet = async () => {
-    if (!address || verify === 'busy') return
-    setVerify('busy')
-    try {
-      await wallet.signMessages(new TextEncoder().encode(`Verify my wallet for Oto\n${address}`))
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-      setVerify('done')
-    } catch (e) {
-      const cancel = isWalletCancel(e)
-      Haptics.notificationAsync(
-        cancel ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Error,
-      ).catch(() => {})
-      setVerify(cancel ? 'cancelled' : 'failed')
-    }
-  }
 
   return (
     <Screen contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight(bottom) + 2 }]}>
@@ -213,28 +195,6 @@ export default function Profile() {
       {!!address && (
         <Rows title="Wallet">
           <Row icon={Plus} iconColor={C.up} label="Add funds" onPress={() => router.push('/receive')} />
-          <Row
-            icon={verify === 'done' ? Check : ShieldCheck}
-            iconColor={WALLET_ICON}
-            label="Verify wallet"
-            sub={
-              verify === 'done'
-                ? 'Signed. Your wallet works with Oto.'
-                : verify === 'cancelled'
-                  ? 'Cancelled. Tap to try again.'
-                  : verify === 'failed'
-                    ? "Couldn't reach your wallet. Tap to try again."
-                    : 'Sign a free message. No funds needed.'
-            }
-            pill={
-              verify === 'busy'
-                ? { text: 'Waiting…', tone: 'info' }
-                : verify === 'done'
-                  ? { text: 'Verified', tone: 'good' }
-                  : undefined
-            }
-            onPress={verifyWallet}
-          />
           {!!portfolio?.skr?.amount && (
             <Row
               icon={Smartphone}
@@ -334,8 +294,16 @@ export default function Profile() {
             />
           </>
         )}
-        {__DEV__ && (
-          <Row icon={Code} label="Developer" pill={{ text: dev ? 'Hide' : 'Show' }} onPress={() => setDev((v) => !v)} />
+        <Row icon={Code} label="Developer" pill={{ text: dev ? 'Hide' : 'Show' }} onPress={() => setDev((v) => !v)} />
+        {dev && (
+          // Every wallet step and error since the app opened; also in release builds, where there is no console.
+          <Row
+            icon={Code}
+            label="Wallet log"
+            sub={walletLogLines().slice(-6).join('\n') || 'Nothing yet. Connect a wallet to see its steps.'}
+            pill={{ text: 'Copy' }}
+            onPress={() => Clipboard.setString(walletLogLines().join('\n'))}
+          />
         )}
         {__DEV__ && dev && (
           <>

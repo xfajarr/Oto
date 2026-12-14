@@ -1,13 +1,17 @@
 import { Image } from 'expo-image'
-import * as Speech from 'expo-speech'
-import * as WebBrowser from 'expo-web-browser'
-import { Headphones, Newspaper } from 'lucide-react-native'
+import { useRouter } from 'expo-router'
+import { ActivityIndicator, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import { AudioLines, Headphones, Newspaper } from 'lucide-react-native'
 import { type ReactNode, useState } from 'react'
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { PressFeedback } from '@/components/PressFeedback'
 import { C } from '@/constants/theme'
-import { ago, I, Logo, T } from '@/components/ui'
+import { ago, I, Logo, Parts, T } from '@/components/ui'
+import type { Listening } from '@/components/HeadlinePlayer'
 import type { Asset, NewsItem } from '@/lib/api'
+
+/** Opens a news article on its own page inside the app. */
+export const openArticle = (router: ReturnType<typeof useRouter>, n: { url: string; source?: string }) =>
+  router.push({ pathname: '/article', params: { url: n.url, source: n.source ?? '' } })
 
 /** Article picture that fades in; the fallback shows while it loads and stays if it never does. */
 export function NewsImage({
@@ -41,13 +45,26 @@ export function NewsImage({
   )
 }
 
-export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
+export function NewsRow({
+  item,
+  asset,
+  listening,
+  onListen,
+}: {
+  item: NewsItem
+  asset?: Asset
+  /** This headline's state in the headline player; null when another one (or none) is playing. */
+  listening?: Listening | null
+  /** Plays or stops this headline; without it there is no listen button. */
+  onListen?: (item: NewsItem) => void
+}) {
+  const router = useRouter()
   return (
     <PressFeedback
       style={styles.row}
       accessibilityRole="link"
       accessibilityLabel={`Open story: ${item.title}`}
-      onPress={() => WebBrowser.openBrowserAsync(item.url)}
+      onPress={() => openArticle(router, item)}
     >
       <View style={styles.copy}>
         <T v="bodyB" numberOfLines={3} style={styles.title}>
@@ -55,21 +72,23 @@ export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
         </T>
         <View style={styles.byline}>
           {asset && <Logo asset={asset} size={18} />}
-          <T v="caption" color={C.muted} numberOfLines={1} style={styles.source}>
-            {[item.source, ago(item.publishedAt)].filter(Boolean).join(' · ')}
-          </T>
-          <PressFeedback
-            onPress={() => {
-              Speech.stop()
-              Speech.speak(item.title, { language: 'en-US' })
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Listen to this headline"
-            hitSlop={10}
-            style={styles.listen}
-          >
-            <I icon={Headphones} size={16} color={C.muted} />
-          </PressFeedback>
+          <Parts parts={[item.source, ago(item.publishedAt)]} style={styles.source} />
+          {onListen && (
+            <PressFeedback
+              onPress={() => onListen(item)}
+              accessibilityRole="button"
+              accessibilityLabel={listening ? 'Stop reading this headline' : 'Listen to this headline'}
+              accessibilityState={{ busy: listening === 'loading' }}
+              hitSlop={10}
+              style={[styles.listen, listening && styles.listenOn]}
+            >
+              {listening === 'loading' ? (
+                <ActivityIndicator size="small" color={C.text} />
+              ) : (
+                <I icon={listening ? AudioLines : Headphones} size={16} color={listening ? C.text : C.muted} />
+              )}
+            </PressFeedback>
+          )}
         </View>
       </View>
       <NewsImage
@@ -91,5 +110,6 @@ const styles = StyleSheet.create({
   byline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   source: { flex: 1 },
   listen: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  listenOn: { backgroundColor: C.sky },
   thumb: { width: NEWS_THUMB, height: NEWS_THUMB, borderRadius: 16 },
 })

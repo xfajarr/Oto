@@ -346,7 +346,7 @@ export default function Call() {
         : thinking
           ? 'Otto is thinking…'
           : phase === 'speaking'
-            ? 'Otto is talking · tap to interrupt'
+            ? 'Otto is talking. Tap to interrupt'
             : 'Tap the mic to talk'
   const orbLabel =
     phase === 'listening'

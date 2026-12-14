@@ -88,7 +88,7 @@ the Oto backend with the CoinGecko Pro key, are cached, and are shown with CoinG
   Store.
 - **Seeker Connect.** Users connect their Seeker wallet from onboarding. Buys are signed
   in the wallet: Jupiter builds the swap, and the app hands the serialized transaction to
-  `signAndSendTransactions`. You can also sign a free message from the You tab to verify the wallet. Keys never leave the wallet.
+  `signAndSendTransactions`. You can also sign a free message from your profile to verify the wallet. Keys never leave the wallet.
 - **Mobile-first features.** Voice brief and voice calls with the microphone, haptics throughout, a QR code to add
   funds, and deep links.
 

@@ -5,6 +5,42 @@ import { Logo, T, usd } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import type { Asset, Holding } from '@/lib/api'
 
+export const USDC_LOGO = 'https://coin-images.coingecko.com/coins/images/6319/large/usdc.png'
+export const SOLANA_LOGO = 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png'
+
+/** The wallet's USDC, listed first: it is the cash every buy is paid from. Tapping it opens Receive to add more. */
+export function UsdcRow({ amount }: { amount: number }) {
+  const router = useRouter()
+  const value = usd(amount)
+  const units = `${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`
+  return (
+    <PressFeedback
+      onPress={() => router.push('/receive')}
+      accessibilityRole="button"
+      accessibilityLabel={`USDC, ${value}, ready to invest`}
+      style={styles.row}
+    >
+      <Logo asset={{ kind: 'etf', symbol: 'USDC', logoUrl: USDC_LOGO }} size={LOGO} />
+      <View style={styles.identity}>
+        <T v="bodyB" numberOfLines={1} style={[styles.mainText, styles.name]}>
+          USDC
+        </T>
+        <T v="caption" color={C.muted} numberOfLines={1}>
+          Ready to invest
+        </T>
+      </View>
+      <View style={styles.value}>
+        <T numberOfLines={1} adjustsFontSizeToFit style={[styles.mainText, styles.number, styles.price]}>
+          {value}
+        </T>
+        <T v="caption" color={C.muted} numberOfLines={1} adjustsFontSizeToFit style={[styles.amount, styles.number]}>
+          {units}
+        </T>
+      </View>
+    </PressFeedback>
+  )
+}
+
 export function HomeAssetRow({ asset, holding }: { asset: Asset; holding?: Holding }) {
   const router = useRouter()
   const name = asset.name.replace(' xStock', '')
@@ -26,7 +62,7 @@ export function HomeAssetRow({ asset, holding }: { asset: Asset; holding?: Holdi
       accessibilityLabel={`${name}, ${price}, ${units}, ${changeLabel}`}
       style={styles.row}
     >
-      <Logo asset={asset} size={48} />
+      <Logo asset={asset} size={LOGO} />
       <View style={styles.identity}>
         <T v="bodyB" numberOfLines={1} style={[styles.mainText, styles.name]}>
           {name}
@@ -47,12 +83,16 @@ export function HomeAssetRow({ asset, holding }: { asset: Asset; holding?: Holdi
   )
 }
 
+// Rows read as groups when the space between them is clearly larger than the space inside them:
+// a taller row with a smaller logo, and the value and amount stacked tight on the right.
+const LOGO = 40
+
 const styles = StyleSheet.create({
   row: {
-    height: 72,
+    height: 80,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
   identity: {
     flex: 1,
@@ -65,7 +105,7 @@ const styles = StyleSheet.create({
   },
   mainText: {
     fontSize: 16,
-    lineHeight: 24,
+    lineHeight: 20,
     includeFontPadding: false,
   },
   value: {
@@ -77,7 +117,7 @@ const styles = StyleSheet.create({
   },
   amount: {
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 18,
     includeFontPadding: false,
   },
   number: {

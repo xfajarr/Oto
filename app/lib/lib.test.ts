@@ -7,6 +7,7 @@ import { chunkText, rankVoices } from './voice-rank'
 import { outToTokens, quoteDrift, tooMuchImpact, usdToUsdcUnits, USDC_MINT, type Quote } from './jupiter'
 import { confirmSignature, type SignatureStatus } from './confirm'
 import { todayLine } from './today'
+import { weekSeries } from './week'
 import { heldIds, lineAudioUrl, type PortfolioResponse } from './api'
 
 import { ottoTake, rangeDelta } from './take'
@@ -259,13 +260,27 @@ describe('brief ids and line audio', () => {
   })
 })
 
+describe('weekSeries', () => {
+  it('adds each stock at its hourly price, newest points aligned, plus cash', () => {
+    const a = { amount: 2, spark: [9, 10, 11] }
+    const b = { amount: 1, spark: [5, 6] } // shorter history: only the last two points line up
+    expect(weekSeries([a, b], 100)).toEqual([100 + 20 + 5, 100 + 22 + 6])
+  })
+  it('is empty without stocks to draw, even with cash', () => {
+    expect(weekSeries([], 5)).toEqual([])
+    expect(weekSeries([{ amount: 1, spark: [1] }], 5)).toEqual([])
+    expect(weekSeries([{ amount: 0, spark: [1, 2] }], 5)).toEqual([])
+  })
+})
+
 describe('todayLine', () => {
   it('signs dollars and percent', () => {
     expect(todayLine(98.77, -1.23)).toBe('−$1.23 (−1.2%) today')
     expect(todayLine(101, 1)).toBe('+$1.00 (+1.0%) today')
   })
-  it('keeps the percent sign when the dollar move rounds to zero', () => {
-    expect(todayLine(1, -0.002)).toBe('−0.2% today')
+  it('keeps the percent sign when the dollar move rounds to zero, and shows a flat day in dollars too', () => {
+    expect(todayLine(1, -0.002)).toBe('$0.00 (−0.2%) today')
+    expect(todayLine(2, 0)).toBe('$0.00 (0.0%) today')
   })
   it('shows a dash when the change is unknown', () => {
     expect(todayLine(1, NaN)).toBe('— today')
