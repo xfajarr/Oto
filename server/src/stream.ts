@@ -47,8 +47,10 @@ export class PriceStream {
     if (this.clients.size) return
     clearInterval(this.keepalive)
     this.keepalive = undefined
-    this.upstream?.close()
+    // Nobody is watching: close on purpose. Cleared first, so its close event is not taken for a lost connection.
+    const up = this.upstream
     this.upstream = null
+    up?.close()
     this.ready = false
     this.subscribed.clear()
   }
@@ -66,8 +68,8 @@ export class PriceStream {
       this.upstream = ws
       this.retries = 0
       ws.addEventListener('message', (e) => this.onUpstream(String(e.data)))
-      ws.addEventListener('close', () => this.lost('closed'))
-      ws.addEventListener('error', () => this.lost('error'))
+      ws.addEventListener('close', () => this.upstream === ws && this.lost('closed'))
+      ws.addEventListener('error', () => this.upstream === ws && this.lost('error'))
     } catch (e) {
       this.lost((e as Error).message)
     } finally {
