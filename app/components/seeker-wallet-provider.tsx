@@ -5,8 +5,8 @@ import { Client, createDefaultClient, SolanaCluster } from '@wallet-ui/react-nat
 import { toUint8Array } from 'js-base64'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { confirmSignature, type TxOutcome } from '@/lib/confirm'
-import { markVerified, walletErrorText } from '@/lib/verified'
 import { isWalletCancel } from '@/lib/wallet-error'
+import { walletLog } from '@/lib/wallet-log'
 
 export interface SeekerWalletAccount {
   address: Address
@@ -77,35 +77,60 @@ export function SeekerWalletProvider({
       // verify step. A wallet without sign-in gets a plain connect.
       async connect() {
         const s = await seeker()
+        walletLog(`connect: start as ${identity.name} (${identity.uri}) on ${chain}`)
+        walletLog('connect: wallet', await s.walletAvailability().catch((e) => e))
         let signedIn: string | null = null
         try {
           signedIn = (await s.signIn({ statement: 'Sign in to Oto. Free, and it moves no funds.' })).address
+          walletLog('sign-in: ok', signedIn.slice(0, 4) + '…' + signedIn.slice(-4))
         } catch (e) {
-          console.warn('wallet sign-in:', walletErrorText(e))
+          walletLog('sign-in: failed', e)
           if (isWalletCancel(e)) throw e
         }
-        const next = (signedIn && (await s.restore())) || (await s.connect())
-        await setAuthorization(next)
-        if (signedIn) await markVerified(queryClient, signedIn)
-        return toAccount(next)!
+        try {
+          const restored = signedIn ? await s.restore() : null
+          walletLog('restore:', restored ? 'authorization kept' : 'none')
+          const next = restored ?? (await s.connect())
+          walletLog('connect: ok', next.accounts.length + ' account(s)')
+          await setAuthorization(next)
+          return toAccount(next)!
+        } catch (e) {
+          walletLog('connect: failed', e)
+          throw e
+        }
       },
       confirmTransaction: (sig) =>
         confirmSignature(async () => (await client.rpc.getSignatureStatuses([toSignature(sig)]).send()).value[0]),
       async disconnect() {
+        walletLog('disconnect')
         await (await seeker()).disconnect()
         await setAuthorization(null)
-        await markVerified(queryClient, null)
       },
       identity,
       async sendSerializedTransaction(base64Transaction) {
         connected()
-        const [signature] = await (await seeker()).signAndSendTransactions([toUint8Array(base64Transaction)])
-        return getBase58Decoder().decode(signature)
+        walletLog('send: start')
+        try {
+          const [signature] = await (await seeker()).signAndSendTransactions([toUint8Array(base64Transaction)])
+          const sig = getBase58Decoder().decode(signature)
+          walletLog('send: ok', sig.slice(0, 8) + '…')
+          return sig
+        } catch (e) {
+          walletLog('send: failed', e)
+          throw e
+        }
       },
       async signMessages(message) {
         const { address } = connected()
-        const [signed] = await (await seeker()).signMessages([address], [message])
-        return signed
+        walletLog('sign message: start')
+        try {
+          const [signed] = await (await seeker()).signMessages([address], [message])
+          walletLog('sign message: ok')
+          return signed
+        } catch (e) {
+          walletLog('sign message: failed', e)
+          throw e
+        }
       },
     }
   }, [authorization, chain, client, identity, queryClient, queryKey])
