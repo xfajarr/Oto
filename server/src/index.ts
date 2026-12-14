@@ -2,10 +2,11 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
 import { base58Decode, cosign, feePayer, fromB64, parseTx, sameBytes, toB64 } from './sponsor'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, dedupeNews, type Segment } from './lib'
+export { PriceStream } from './stream'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
-type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string; FEE_PAYER_SECRET?: string }
+type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string; FEE_PAYER_SECRET?: string; PRICES?: DurableObjectNamespace }
 const CG = 'https://pro-api.coingecko.com/api/v3'
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
@@ -221,8 +222,8 @@ app.get('/v1/prices', async c => {
   for (const a of assets) {
     const agg = snap[a.id]
     const o = onchain[a.mint]
-    const ui = o?.price > 0 ? o.price / multiplierOf(j, a) : 0
-    if (ui > 0 && o.reserve >= 250_000 && agg && Math.abs(ui / agg.usd - 1) <= 0.02) out[a.id] = { price: ui, updatedAt: o.at, source: 'onchain' }
+    const ui = o ? trustedOnchain(o.price, multiplierOf(j, a), o.reserve, agg?.usd) : null
+    if (ui) out[a.id] = { price: ui, updatedAt: o.at, source: 'onchain' }
     else if (agg) out[a.id] = { price: agg.usd, updatedAt: agg.updatedAt, source: 'coingecko' }
   }
   return c.json({ prices: out, at: new Date().toISOString(), attribution: ATTRIBUTION })
@@ -549,6 +550,19 @@ async function voiceBrief(c: any) {
   }
 }
 
+// Live prices over a WebSocket (src/stream.ts): /v1/stream?ids=a,b upgrades to a socket that receives
+// { id, price, at, source } whenever CoinGecko pushes a trusted onchain price for one of those assets.
+app.get('/v1/stream', async c => {
+  if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') return c.json({ error: 'websocket_required' }, 426)
+  if (!c.env.PRICES) return c.json({ error: 'stream_unavailable' }, 503)
+  const picked = await pick(c, c.req.query('ids'))
+  if (!picked.length) return c.json({ error: 'ids_required' }, 400)
+  const [snap, j] = await Promise.all([snapshot(c), jup(c)])
+  const assets = picked.map(a => ({ id: a.id, mint: a.mint, mult: multiplierOf(j, a), agg: snap[a.id]?.usd }))
+  const stub = c.env.PRICES.get(c.env.PRICES.idFromName('prices'))
+  return stub.fetch('https://stream.oto/connect', { headers: { Upgrade: 'websocket', 'x-assets': JSON.stringify(assets) } })
+})
+
 // Gasless buys: Oto's fee payer (FEE_PAYER_SECRET) pays the SOL fees and rent, so USDC alone buys from $1.
 // The server orders from Jupiter Swap V2 with itself as payer and keeps the message; the payer signs only that exact
 // message once the user's wallet has signed it. Daily caps keep the payer's SOL from being drained.
@@ -617,16 +631,29 @@ app.post('/v1/buy/execute', async c => {
   const body = (await c.req.json().catch(() => null)) as { requestId?: unknown; signedTransaction?: unknown } | null
   const requestId = String(body?.requestId ?? '')
   const hit = requestId ? await (caches as any).default.match(orderCache(requestId)) : undefined
-  if (!hit) return c.json({ error: 'order_expired' }, 404)
+  if (!hit) {
+    console.warn('buy execute rejected: order_expired', requestId.slice(0, 8))
+    return c.json({ error: 'order_expired' }, 404)
+  }
   const order = (await hit.json()) as { message: string; taker: string }
   let parsed: ReturnType<typeof parseTx>, tx: Uint8Array
   try {
     tx = fromB64(String(body?.signedTransaction ?? ''))
     parsed = parseTx(tx)
-  } catch { return c.json({ error: 'invalid_transaction' }, 400) }
-  if (!sameBytes(parsed.message, fromB64(order.message))) return c.json({ error: 'transaction_changed' }, 400)
+  } catch {
+    console.warn('buy execute rejected: invalid_transaction', requestId.slice(0, 8))
+    return c.json({ error: 'invalid_transaction' }, 400)
+  }
+  if (!sameBytes(parsed.message, fromB64(order.message))) {
+    // The wallet changed what it signed (added instructions, a new blockhash...): the payer must not sign that.
+    console.warn('buy execute rejected: transaction_changed', requestId.slice(0, 8), `sent ${parsed.message.length} bytes, ordered ${fromB64(order.message).length}`)
+    return c.json({ error: 'transaction_changed' }, 400)
+  }
   const takerSlot = parsed.signers.indexOf(order.taker)
-  if (takerSlot < 0 || parsed.signature(takerSlot).every(b => b === 0)) return c.json({ error: 'not_signed' }, 400)
+  if (takerSlot < 0 || parsed.signature(takerSlot).every(b => b === 0)) {
+    console.warn('buy execute rejected: not_signed', requestId.slice(0, 8))
+    return c.json({ error: 'not_signed' }, 400)
+  }
   await sponsorLimit(c, order.taker)
   const signed = await cosign(tx, await feePayer(c.env.FEE_PAYER_SECRET))
   await (caches as any).default.delete(orderCache(requestId))
@@ -636,6 +663,7 @@ app.post('/v1/buy/execute', async c => {
     body: JSON.stringify({ signedTransaction: toB64(signed), requestId }),
   })
   const out: any = await r.json().catch(() => null)
+  console.log('buy execute:', out?.status, out?.code ?? '', out?.signature?.slice(0, 12) ?? '')
   if (out?.status === 'Success') await countSponsored(c, order.taker)
   else console.error('buy execute:', r.status, out?.code, out?.error)
   return c.json({ status: out?.status ?? 'Failed', signature: out?.signature ?? null, code: out?.code ?? null, error: out?.error ?? null }, r.ok ? 200 : 502)

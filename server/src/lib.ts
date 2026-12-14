@@ -37,6 +37,16 @@ export function mergeTold(all: Told, items: NewsItem[], now: number, keepMs = 86
   for (const n of items) next[n.id] = { title: n.title, source: n.source, at: now }
   return Object.fromEntries(Object.entries(next).filter(([, v]) => now - v.at < keepMs).sort((a, b) => b[1].at - a[1].at).slice(0, max))
 }
+/**
+ * An onchain price as Oto shows it: the pool price over the Token-2022 multiplier, trusted only when the pools are
+ * deep (>= $250k total reserve) and it agrees with CoinGecko's aggregated price within 2%. Null otherwise.
+ * Shared by /v1/prices (REST) and the live stream.
+ */
+export function trustedOnchain(price: number, multiplier: number, reserve: number, aggregated: number | undefined): number | null {
+  const ui = price > 0 && multiplier > 0 ? price / multiplier : 0
+  return ui > 0 && reserve >= 250_000 && aggregated && Math.abs(ui / aggregated - 1) <= 0.02 ? ui : null
+}
+
 /** What Otto says for one headline: the title as a sentence, then its outlet. */
 export const newsLine = (n: Pick<NewsItem, 'title' | 'source'>) => {
   const title = n.title.trim().replace(/[\s.…]+$/, '')

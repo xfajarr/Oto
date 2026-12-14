@@ -2,7 +2,7 @@ import { usePortfolio } from '@/lib/use-portfolio'
 import * as WebBrowser from 'expo-web-browser'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { type ReactNode, useEffect, useState } from 'react'
-import { ScrollView, useWindowDimensions, View } from 'react-native'
+import { AppState, ScrollView, useWindowDimensions, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import Animated, { FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -32,9 +32,40 @@ import {
   tooMuchImpact,
 } from '@/lib/jupiter'
 import { isWalletCancel } from '@/lib/wallet-error'
+import { walletLog } from '@/lib/wallet-log'
 
 const PRESETS = [5, 10, 25, 50]
 const MIN_USD = 1
+
+/**
+ * The wallet hands the signed transaction back while it is still on screen, and Android can hold a background app's
+ * network: wait (up to 15 s) for Oto to be in front, then send, with two retries if the request never got out.
+ */
+async function executeWhenBack(body: { requestId: string; signedTransaction: string }) {
+  if (AppState.currentState !== 'active')
+    await new Promise<void>((resolve) => {
+      const sub = AppState.addEventListener('change', (s) => {
+        if (s !== 'active') return
+        sub.remove()
+        resolve()
+      })
+      setTimeout(() => {
+        sub.remove()
+        resolve()
+      }, 15_000)
+    })
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await buyExecute(body)
+    } catch (e) {
+      // A fetch that never reached the server is a TypeError ("Network request failed"); the server's own
+      // refusals come back as ordinary errors and are not retried.
+      if (!(e instanceof TypeError) || attempt >= 2) throw e
+      walletLog('buy: execute network error, retrying', e.message)
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)))
+    }
+  }
+}
 
 export function friendlyError(e: unknown): string {
   const m = String((e as Error)?.message ?? e).toLowerCase()
@@ -135,7 +166,9 @@ export default function Buy() {
       let units: number
       if (sponsored) {
         // Gasless: the server orders with Oto as fee payer; the wallet only signs, and Jupiter sends it.
+        walletLog(`buy: order ${a.symbol} $${amount}`)
         const order = await buyOrder({ taker: account.address, assetId: a.id, usd: amount })
+        walletLog('buy: order ok', `${order.requestId.slice(0, 8)} out=${order.outAmount} impact=${order.priceImpact}`)
         units = outToTokens(order.outAmount, a.decimals)
         const floor = (BigInt(quote.raw.outAmount) * BigInt(10_000 - SLIPPAGE_BPS)) / BigInt(10_000)
         const impact = Math.abs(order.priceImpact ?? 0) / 100 > MAX_PRICE_IMPACT
@@ -147,7 +180,9 @@ export default function Buy() {
           return
         }
         const signed = await wallet.signSerializedTransaction(order.transaction)
-        const result = await buyExecute({ requestId: order.requestId, signedTransaction: signed })
+        walletLog('buy: execute start', `${signed.length} chars, app ${AppState.currentState}`)
+        const result = await executeWhenBack({ requestId: order.requestId, signedTransaction: signed })
+        walletLog('buy: execute', `${result.status} ${result.signature?.slice(0, 8) ?? ''} ${result.error ?? ''}`)
         if (result.status !== 'Success' || !result.signature) {
           setFailed('The trade did not go through, so your USDC stayed in your wallet. Please try again.')
           return
@@ -198,6 +233,8 @@ export default function Buy() {
       qc.invalidateQueries({ queryKey: ['activity'] })
       setPhase('done')
     } catch (e) {
+      // The friendly screen hides the cause; the wallet log (You > Developer) and logcat keep it.
+      walletLog('buy: failed', e instanceof Error ? `${e.name}: ${e.message}` : String(e))
       if (isWalletCancel(e)) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
         setCancelled(true)

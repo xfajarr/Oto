@@ -22,6 +22,7 @@ import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Attribution, Enter, ErrorRow, I, Logo, Parts, T, compact, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useAsset, useChart, useNews, usePrices } from '@/lib/api'
+import { useLivePrice } from '@/lib/live'
 import { LIVE_WINDOW, ottoTake, type Range, TF_PHRASE } from '@/lib/take'
 import { usePortfolio } from '@/lib/use-portfolio'
 
@@ -49,8 +50,10 @@ export default function AssetScreen() {
   const cq = useChart(id, live ? '1D' : tf)
   const { data: chart, isLoading: chartLoading, isError: chartError } = cq
   const chartBusy = cq.isFetching
-  const pq = usePrices([id], live ? 5_000 : 10_000)
-  const tick = pq.data?.prices[id]
+  // The stream pushes each trade; polling backs it up, and slows down while the stream is connected.
+  const stream = useLivePrice(id)
+  const pq = usePrices([id], stream.connected ? 30_000 : live ? 5_000 : 10_000)
+  const tick = stream.tick ?? pq.data?.prices[id]
   // Let the live badge expire even when no new prices arrive.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -59,7 +62,8 @@ export default function AssetScreen() {
   }, [])
   const tickAt = tick ? Date.parse(tick.updatedAt) : NaN
   const ageMs = tick && !Number.isNaN(tickAt) ? Math.max(0, Math.max(now, pq.dataUpdatedAt) - tickAt) : Infinity
-  const fresh = ageMs < 30_000
+  // A connected stream is live even between trades: no trade means the price has not moved.
+  const fresh = (stream.connected && !!stream.tick) || ageMs < 30_000
   const price = tick?.price ?? a?.priceUsd ?? 0
   const ageText =
     ageMs === Infinity

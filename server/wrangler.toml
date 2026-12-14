@@ -40,3 +40,18 @@ id = "708448ab4fe04e1fad244263156a7176"
 
 [triggers]
 crons = ["* * * * *"]
+
+# Live prices: one Durable Object holds the CoinGecko WebSocket and fans updates out to phones (src/stream.ts).
+[[durable_objects.bindings]]
+name = "PRICES"
+class_name = "PriceStream"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PriceStream"]
+
+# Workers Logs: keeps console output and each request's line (dashboard > Worker > Logs), so a failure can be read
+# afterwards instead of only while `wrangler tail` runs. invocation_logs needs enabled = true to have any effect.
+[observability.logs]
+enabled = true
+invocation_logs = true
