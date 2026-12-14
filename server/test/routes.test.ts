@@ -126,6 +126,31 @@ describe('routes', () => {
     expect(Object.keys(mergeTold(old, [n('new')], NOW))).toEqual(['new', 'kept'])
     expect(Object.keys(mergeTold(old, [n('a'), n('b')], NOW, day, 2))).toEqual(['a', 'b'])
   })
+  it('serves news the cron stored instead of calling CoinGecko', async () => {
+    const story = { id: 'https://news.test/s', assetId: null, title: 'Stored story', source: 'Wire', url: 'https://news.test/s', publishedAt: new Date(NOW).toISOString() }
+    kv.set('news:v1', JSON.stringify({ at: NOW - 60_000, general: [story], assets: {} }))
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    const r = await get('/v1/news')
+    expect(r.status).toBe(200)
+    expect(((await r.json()) as any).items.map((n: any) => n.title)).toEqual(['Stored story'])
+    expect(fetch).not.toHaveBeenCalled()
+    fetch.mockRestore()
+  })
+  it('the news round reuses last round\'s pictures instead of fetching the article again', async () => {
+    const row = { title: 'Same story', url: 'https://news.test/same', source_name: 'Wire', posted_at: NOW / 1000 }
+    kv.set('news:v1', JSON.stringify({ at: NOW - 900_000, general: [{ id: row.url, assetId: null, title: row.title, source: 'Wire', url: row.url, publishedAt: '', imageUrl: 'https://img.test/a.png' }], assets: {} }))
+    const urls: string[] = []
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (u: any) => {
+      urls.push(String(u))
+      return Response.json(String(u).includes('/news') ? [row] : {})
+    })
+    const when = Date.UTC(2026, 11, 11, 9, 7)
+    await (worker as any).scheduled({ scheduledTime: when }, env(), { waitUntil() {} })
+    const stored = JSON.parse(kv.get('news:v1')!)
+    expect(stored.general[0].imageUrl).toBe('https://img.test/a.png')
+    expect(urls.some(u => u.startsWith('https://news.test/'))).toBe(false)
+    fetch.mockRestore()
+  })
   it('reads a headline as a sentence with its outlet', () => {
     const n = { id: 'x', assetId: null, title: ' Gold hits a record… ', source: 'Wire', url: 'x', publishedAt: '' }
     expect(newsLine(n)).toBe('Gold hits a record. From Wire.')

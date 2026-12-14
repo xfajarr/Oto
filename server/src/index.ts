@@ -228,10 +228,35 @@ app.get('/v1/prices', async c => {
 })
 
 // News is cached per asset and composed per request, so a new id set never costs more CoinGecko calls.
+// The cron fetches news from CoinGecko every NEWS_EVERY_MIN minutes and stores it in KV (general + CURATED), so
+// requests in any data center read the stored lists instead of calling CoinGecko. Other assets (a wallet's other
+// stocks) and a store older than two rounds fall back to CoinGecko, cached per data center like before.
+const NEWS_KEY = 'news:v1'
+const NEWS_EVERY_MIN = 15
+type NewsStore = { at: number; general: NewsItem[]; assets: Record<string, NewsItem[]> }
+type Pictures = Map<string, string | null | undefined>
+const fetchGeneral = async (c: any, known?: Pictures) =>
+  withImages(relevantFirst(dedupeNews(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))), 8, known)
+const fetchAsset = async (c: any, a: Curated, known?: Pictures) =>
+  withImages(parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id), 2, known)
+async function storedNews(c: any): Promise<NewsStore | null> {
+  const s: NewsStore | null = await c.env?.OTO_KV?.get(NEWS_KEY, 'json').catch(() => null)
+  return s && Date.now() - s.at < 2 * NEWS_EVERY_MIN * 60_000 ? s : null
+}
 const generalNews = (c: any) => cached<NewsItem[]>(c, 'news2:*', 600, async () =>
-  remember(c, await withImages(relevantFirst(dedupeNews(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))), 8)))
+  remember(c, (await storedNews(c))?.general ?? await fetchGeneral(c)))
 const assetNews = (c: any, a: Curated) => cached<NewsItem[]>(c, 'news2:' + a.id, 600, async () =>
-  remember(c, await withImages(parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id), 2)))
+  remember(c, (await storedNews(c))?.assets[a.id] ?? await fetchAsset(c, a)))
+// Pictures found last round are reused, so an article's page is fetched once, not every round.
+async function storeNews(c: any) {
+  const kv: Kv | undefined = c.env.OTO_KV
+  if (!kv) return
+  const prev: NewsStore | null = await kv.get(NEWS_KEY, 'json').catch(() => null)
+  const known: Pictures = new Map([...(prev?.general ?? []), ...Object.values(prev?.assets ?? {}).flat()].map(n => [n.id, n.imageUrl]))
+  const [general, ...lists] = await Promise.all([fetchGeneral(c, known), ...CURATED.map(a => fetchAsset(c, a, known))])
+  await kv.put(NEWS_KEY, JSON.stringify({ at: Date.now(), general, assets: Object.fromEntries(CURATED.map((a, i) => [a.id, lists[i]])) }))
+  console.log(`news stored: ${general.length} general, ${lists.flat().length} for ${CURATED.length} assets`)
+}
 
 // Headlines the server listed in the last day, by id, so a story on a phone's older list can still be voiced
 // after it drops off the live one. ponytail: one blob per data center and last write wins on a race; a lost
@@ -247,9 +272,10 @@ function remember(c: any, items: NewsItem[]) {
 }
 // Rows CoinGecko sends without an image borrow the article's og:image.
 // ponytail: capped per list (8 general, 2 per asset) to stay under the Worker's subrequest limit; raise on a paid plan.
-async function withImages(items: NewsItem[], max: number): Promise<NewsItem[]> {
+async function withImages(items: NewsItem[], max: number, known?: Pictures): Promise<NewsItem[]> {
   let left = max
   return Promise.all(items.map(async n => {
+    if (!n.imageUrl && known?.get(n.id)) return { ...n, imageUrl: known.get(n.id) }
     if (n.imageUrl || logoOnly(n.source) || left-- <= 0) return n
     try {
       const r = await fetch(n.url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; OtoBot/1.0)' }, signal: AbortSignal.timeout(2500) })
@@ -497,9 +523,12 @@ app.get('/v1/portfolio/:wallet', async c => {
 // copy only every LKG_EVERY_MIN minutes; the Cache API is per data center, so the cron can't warm it for users elsewhere.
 const LKG_EVERY_MIN = 15
 async function scheduled(event: { scheduledTime: number }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
-  const lkgWrite = new Date(event.scheduledTime).getUTCMinutes() % LKG_EVERY_MIN === 0
+  const minute = new Date(event.scheduledTime).getUTCMinutes()
+  const lkgWrite = minute % LKG_EVERY_MIN === 0
   const c = { env, executionCtx: ctx, cron: true, lkgWrite }
-  await Promise.allSettled([markets(c), snapshot(c), jup(c), voiceBrief(c)])
+  // News on its own minute, away from the LKG writes, to keep each run's subrequests low.
+  const newsRound = minute % NEWS_EVERY_MIN === 7
+  await Promise.allSettled([markets(c), snapshot(c), jup(c), voiceBrief(c), ...(newsRound ? [storeNews(c).catch(e => console.error('news store:', (e as Error).message))] : [])])
 }
 
 // Voice the default (no wallet) brief once an hour so Morning Radio starts on a cache hit, not a cold synthesis.
