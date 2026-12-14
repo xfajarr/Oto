@@ -67,7 +67,7 @@ export default function Home() {
     return (
       <Screen scroll={false}>
         <View style={[styles.loader, { paddingBottom: bottomSpace }]}>
-          <OttoLoader caption="Otto is fetching your assets…" />
+          <OttoLoader caption="One moment, Otto's checking your wallet…" />
         </View>
       </Screen>
     )
