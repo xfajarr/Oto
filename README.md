@@ -204,11 +204,19 @@ Without `EXPO_PUBLIC_API_URL` the app runs on bundled sample data.
 
 ### 3. Deploy the backend
 
-Merging to `main` deploys it: `.github/workflows/server.yml` typechecks and tests `server/`, then runs
-`wrangler deploy` and checks `/health`. Pull requests that touch `server/` or `app/` run the same checks without deploying.
-The workflow needs two repository secrets: `CLOUDFLARE_API_TOKEN` (a token from the "Edit Cloudflare Workers"
-template, scoped to the account and the `pangotrade.xyz` zone) and `CLOUDFLARE_ACCOUNT_ID`.
-To redeploy without a code change, run the `server` workflow from the Actions tab.
+Merging to `main` deploys it, through Cloudflare Workers Builds (Worker `oto-api` > Settings > Builds):
+
+| Setting | Value |
+|---|---|
+| Git repository / branch | `xfajarr/Oto` / `main` |
+| Root directory | `server` |
+| Build command | `pnpm exec tsc --noEmit && pnpm test` (dependencies install first, with the pnpm in `packageManager`) |
+| Deploy command | `npx wrangler deploy` |
+| Build watch paths | include `server/*` |
+| Builds for non-production branches | off (`preview_urls = false`) |
+
+A failing typecheck or test stops the deploy. Build logs are under the Worker's Deployments tab, and
+"Retry build" there redeploys without a code change.
 
 By hand, and for secrets (deploys never change them):
 
