@@ -1,9 +1,8 @@
-import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { Play, Plus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { BalanceCard } from '@/components/BalanceCard'
+import { BalanceCard, HOME_HEADER_HEIGHT, HOME_SIDE } from '@/components/BalanceCard'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
 import { tabBarHeight } from '@/components/FloatingTabBar'
 import { HomeAssetRow } from '@/components/HomeAssetRow'
@@ -80,19 +79,13 @@ export default function Home() {
       refreshing={refresh.refreshing}
     >
       <View style={styles.header}>
-        <Image
-          source={require('@/assets/brand/enso.svg')}
-          style={styles.logo}
-          contentFit="contain"
-          accessibilityLabel="Oto"
-        />
         <PressFeedback
           onPress={() => router.navigate('/profile')}
           accessibilityRole="button"
           accessibilityLabel="Profile"
           style={styles.profile}
         >
-          <UserRound size={24} color={C.text} />
+          <UserRound size={24} fill="#8A8A8E" strokeWidth={0} />
         </PressFeedback>
       </View>
 
@@ -158,18 +151,12 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingTop: 0,
-    paddingHorizontal: 24,
+    paddingHorizontal: HOME_SIDE,
     gap: 0,
   },
   header: {
-    height: 56,
+    height: HOME_HEADER_HEIGHT,
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  logo: {
-    width: 40,
-    height: 40,
   },
   profile: {
     width: 44,
