@@ -204,6 +204,14 @@ Without `EXPO_PUBLIC_API_URL` the app runs on bundled sample data.
 
 ### 3. Deploy the backend
 
+Merging to `main` deploys it: `.github/workflows/server.yml` typechecks and tests `server/`, then runs
+`wrangler deploy` and checks `/health`. Pull requests that touch `server/` or `app/` run the same checks without deploying.
+The workflow needs two repository secrets: `CLOUDFLARE_API_TOKEN` (a token from the "Edit Cloudflare Workers"
+template, scoped to the account and the `pangotrade.xyz` zone) and `CLOUDFLARE_ACCOUNT_ID`.
+To redeploy without a code change, run the `server` workflow from the Actions tab.
+
+By hand, and for secrets (deploys never change them):
+
 ```bash
 cd server
 pnpm exec wrangler deploy        # serves on the custom domain in wrangler.toml
