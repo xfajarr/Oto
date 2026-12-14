@@ -47,13 +47,6 @@ const PILL_COLOR = { muted: C.muted, good: C.up, warn: C.down, info: C.label }
 const WALLET_ICON = C.label
 const ACTIVITY_ICON = '#4196E6'
 
-/** "2 buys, 1 sale", or "Nothing yet". */
-function activitySub(items: { type: 'buy' | 'sell' }[]) {
-  if (!items.length) return 'Nothing yet'
-  const n = (type: 'buy' | 'sell') => items.filter((i) => i.type === type).length
-  const part = (count: number, word: string) => (count ? `${count} ${word}${count === 1 ? '' : 's'}` : '')
-  return [part(n('buy'), 'buy'), part(n('sell'), 'sale')].filter(Boolean).join(', ')
-}
 const RADIO_ICON = '#9A6A44'
 const ABOUT_ICON = C.muted
 
@@ -214,7 +207,6 @@ export default function Profile() {
           icon={History}
           iconColor={ACTIVITY_ICON}
           label="Your activity"
-          sub={activitySub(activity)}
           pill={{ text: String(activity.length), tone: activity.length ? 'info' : 'muted' }}
           onPress={() => router.push('/activity')}
         />

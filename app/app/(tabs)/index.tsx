@@ -13,9 +13,8 @@ import { HomeSkeleton } from '@/components/skeletons'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Enter, ErrorRow, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
-import { useAssets, useRefresh, usingSamples, useWeekPrices } from '@/lib/api'
+import { useAssets, useBalanceWeek, useRefresh, usingSamples } from '@/lib/api'
 import { usePortfolio } from '@/lib/use-portfolio'
-import { weekSeries } from '@/lib/week'
 
 function HomeAction({
   icon: Icon,
@@ -63,11 +62,7 @@ export default function Home() {
   // USDC counts toward the balance and leads the list; under a cent is dust and stays hidden.
   const usdc = portfolio?.usdc ?? 0
   const hasUsdc = usdc >= 0.01
-  const weekPrices = useWeekPrices(holdings.map((h) => h.assetId))
-  const week = weekSeries(
-    holdings.map((h) => ({ amount: h.amount, spark: weekPrices[h.assetId] ?? [] })),
-    hasUsdc ? usdc : 0,
-  )
+  const balanceWeek = useBalanceWeek(wallet.account?.address).data
   const hasHoldings = holdings.length > 0 || hasUsdc
 
   const connect = () => wallet.connect().catch(() => {})
@@ -110,7 +105,9 @@ export default function Home() {
             total={(portfolio?.totalUsd ?? 0) + (hasUsdc ? usdc : 0)}
             changeUsd={changeUsd}
             hasHoldings={hasHoldings}
-            week={week}
+            week={balanceWeek?.points ?? []}
+            weekStart={balanceWeek?.start}
+            weekStep={balanceWeek?.stepMs}
           />
 
           <View style={styles.actions}>

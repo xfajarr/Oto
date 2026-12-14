@@ -47,7 +47,7 @@ export function trustedOnchain(price: number, multiplier: number, reserve: numbe
   return ui > 0 && reserve >= 250_000 && aggregated && Math.abs(ui / aggregated - 1) <= 0.02 ? ui : null
 }
 
-export type Trade = { type: 'buy' | 'sell'; assetId: string; symbol: string; name: string; usd: number; signature: string; at: number }
+export type Trade = { type: 'buy' | 'sell'; assetId: string; symbol: string; name: string; amount: number; usd: number; signature: string; at: number }
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 
 /**
@@ -74,9 +74,39 @@ export function parseTrade(tx: any, wallet: string, assetsByMint: Map<string, { 
     const type = change > 0 && usdc < 0 ? 'buy' : change < 0 && usdc > 0 ? 'sell' : null
     if (!type) continue
     const signature = tx.transaction?.signatures?.[0] ?? ''
-    return { type, assetId: asset.id, symbol: asset.symbol, name: asset.name, usd: Math.abs(usdc), signature, at: Number(tx.blockTime) * 1000 }
+    return { type, assetId: asset.id, symbol: asset.symbol, name: asset.name, amount: Math.abs(change), usd: Math.abs(usdc), signature, at: Number(tx.blockTime) * 1000 }
   }
   return null
+}
+
+/**
+ * The wallet's balance hour by hour over the past week, worked back from now: today's holdings and USDC, undoing
+ * every trade made after each hour (a buy after it means the tokens were not there yet and the USDC still was), each
+ * holding valued at that hour's price. Price series are hourly and end now. Empty when no asset is involved.
+ */
+export function balanceWeek(
+  now: number,
+  current: { usdc: number; holdings: Record<string, number> },
+  trades: { type: 'buy' | 'sell'; assetId: string; amount: number; usd: number; at: number }[],
+  prices: Record<string, number[]>,
+): { start: number; points: number[] } {
+  const HOUR = 3_600_000
+  const ids = [...new Set([...Object.keys(current.holdings), ...trades.map(t => t.assetId)])].filter(id => (prices[id]?.length ?? 0) > 1)
+  if (!ids.length) return { start: now, points: [] }
+  const n = Math.min(...ids.map(id => prices[id].length))
+  const points = Array.from({ length: n }, (_, k) => {
+    const t = now - (n - 1 - k) * HOUR
+    let cash = current.usdc
+    const amounts: Record<string, number> = Object.fromEntries(ids.map(id => [id, current.holdings[id] ?? 0]))
+    for (const tr of trades) {
+      if (tr.at <= t) continue
+      const sign = tr.type === 'buy' ? 1 : -1
+      if (tr.assetId in amounts) amounts[tr.assetId] -= sign * tr.amount
+      cash += sign * tr.usd
+    }
+    return ids.reduce((sum, id) => sum + Math.max(0, amounts[id]) * prices[id][prices[id].length - n + k], Math.max(0, cash))
+  })
+  return { start: now - (n - 1) * HOUR, points }
 }
 
 /** What Otto says for one headline: the title as a sentence, then its outlet. */

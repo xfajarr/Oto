@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURATED } from '../src/assets'
-import { briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, parseTrade, trustedOnchain, ttsCacheUrl } from '../src/lib'
+import { balanceWeek, briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, parseTrade, trustedOnchain, ttsCacheUrl } from '../src/lib'
 import worker from '../src/index'
 
 describe('request bounds', () => {
@@ -42,7 +42,7 @@ describe('parseTrade', () => {
   const wallet = 'BSo2LX7cd3o8kw1mYG7wpjPY2sBq12xTyooc2kAmM3VT'
   const assets = new Map([['XsYzw7Anthropic', { id: 'anthropic-xstock', symbol: 'ANTx', name: 'Anthropic xStock' }]])
   it('reads a buy from the wallet\'s own balances', () => {
-    expect(parseTrade(buy, wallet, assets)).toEqual({ type: 'buy', assetId: 'anthropic-xstock', symbol: 'ANTx', name: 'Anthropic xStock', usd: 2, signature: '4eyFM5', at: 1797268019000 })
+    expect(parseTrade(buy, wallet, assets)).toEqual({ type: 'buy', assetId: 'anthropic-xstock', symbol: 'ANTx', name: 'Anthropic xStock', amount: 0.01571744, usd: 2, signature: '4eyFM5', at: 1797268019000 })
   })
   it('reads the reverse as a sale, and ignores other wallets, failures and unknown tokens', () => {
     const swap = (rows: any[]) => rows.map((r) => ({ ...r }))
@@ -51,6 +51,22 @@ describe('parseTrade', () => {
     expect(parseTrade(buy, '7GyhUnKw2NAjTv9NmpAT3H6VXg7cFHzKA3TFnpiXEAFC', assets)).toBeNull()
     expect(parseTrade({ ...buy, meta: { ...buy.meta, err: { InstructionError: [0, 'x'] } } }, wallet, assets)).toBeNull()
     expect(parseTrade(buy, wallet, new Map())).toBeNull()
+  })
+})
+
+describe('balanceWeek', () => {
+  const H = 3_600_000
+  const now = 100 * H
+  it('is cash before a buy and the holding at each hour\'s price after it', () => {
+    // Held 0.016 ANTx now, bought for $2 two hours ago, no USDC left; ANTx was 120, 125, 130 at the last three hours.
+    const week = balanceWeek(now, { usdc: 0, holdings: { ant: 0.016 } }, [{ type: 'buy', assetId: 'ant', amount: 0.016, usd: 2, at: now - 1.5 * H }], { ant: [120, 125, 130] })
+    expect(week.start).toBe(now - 2 * H)
+    expect(week.points).toEqual([2, 0.016 * 125, 0.016 * 130])
+  })
+  it('puts sold tokens back before the sale, and is empty with nothing priced', () => {
+    const week = balanceWeek(now, { usdc: 5, holdings: {} }, [{ type: 'sell', assetId: 'x', amount: 1, usd: 5, at: now - 0.5 * H }], { x: [4, 5] })
+    expect(week.points).toEqual([4, 5]) // one token at $4 an hour ago, $5 cash now
+    expect(balanceWeek(now, { usdc: 5, holdings: {} }, [], {}).points).toEqual([])
   })
 })
 
