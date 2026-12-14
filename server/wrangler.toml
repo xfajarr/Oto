@@ -3,7 +3,8 @@ main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
 # Public URL: custom domain only; the account workers.dev URLs are off.
-routes = [{ pattern = "oto-api.pangotrade.xyz", custom_domain = true }]
+# oto.pangotrade.xyz serves the landing page (public/index.html); the API answers on both.
+routes = [{ pattern = "oto-api.pangotrade.xyz", custom_domain = true }, { pattern = "oto.pangotrade.xyz", custom_domain = true }]
 workers_dev = false
 preview_urls = false
 
