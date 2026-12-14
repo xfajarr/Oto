@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oto: calm news for the stocks you own</title>
+<meta name="description" content="Oto reads you the news about your tokenized stocks, answers questions out loud, and lets you buy from $2 with USDC while it pays the network fee. Android app for Solana Seeker.">
+<meta property="og:title" content="Oto: calm news for the stocks you own">
+<meta property="og:description" content="A one-minute Morning Radio about what you own, a voice call with Otto, and gasless buys of 100+ tokenized stocks on Solana.">
+<meta property="og:image" content="https://oto.pangotrade.xyz/icon.png">
+<meta property="og:url" content="https://oto.pangotrade.xyz/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/landing/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* Colors and type are the app's own (app/constants/theme.ts): white, ink, sky, Nunito. */
+  :root {
+    --bg: #fff; --ink: #1e1e1e; --muted: #6b6b70; --label: #48484c;
+    --fill: #f0f0f0; --group: #f7f7f7; --sky: #7fbff0; --sky-soft: #e8f3fc; --up: #23802b;
+    --radius: 28px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-family: Nunito, system-ui, sans-serif; font-weight: 600; color: var(--ink); background: var(--bg); line-height: 1.5; }
+  img { display: block; max-width: 100%; height: auto; }
+  a { color: inherit; }
+  .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+
+  /* Header */
+  header { padding: 20px 0; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 900; font-size: 22px; }
+  .brand img { width: 40px; height: 40px; border-radius: 12px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 28px;
+    border-radius: 999px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 800; font-size: 17px; }
+  .btn:hover { background: #000; }
+  .btn:focus-visible, a:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+  .btn.small { min-height: 44px; padding: 0 20px; font-size: 15px; }
+  .btn svg { width: 20px; height: 20px; }
+
+  /* Hero: the app's sky balance card, with the real Home screen in it */
+  .hero { display: grid; gap: 40px; align-items: center; padding: 32px 0 72px; }
+  .hero h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.04; font-weight: 900; letter-spacing: -0.02em; }
+  .hero p.lead { margin-top: 20px; font-size: 19px; color: var(--label); max-width: 34ch; }
+  .cta { margin-top: 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .cta small { font-size: 14px; color: var(--muted); }
+  .stage { position: relative; background: var(--sky); border-radius: 40px; padding: 48px 24px 0; overflow: hidden;
+    display: flex; justify-content: center; min-height: 520px; }
+  .stage .phone { width: min(300px, 70%); margin-bottom: -120px; }
+  .stage .otto { position: absolute; left: -12px; bottom: -8px; width: 38%; max-width: 210px; }
+
+  .phone { border: 10px solid var(--ink); border-radius: 44px; overflow: hidden; background: var(--ink); }
+  .phone img { border-radius: 34px; }
+
+  /* Features: one per block, alternating sides, each with the real screen */
+  section.feature { padding: 72px 0; border-top: 1px solid var(--fill); }
+  .feature .wrap { display: grid; gap: 40px; align-items: center; }
+  .kicker { font-weight: 800; font-size: 15px; color: var(--muted); }
+  .feature h2 { margin-top: 8px; font-size: clamp(30px, 4vw, 44px); line-height: 1.1; font-weight: 900; letter-spacing: -0.01em; }
+  .feature p { margin-top: 16px; font-size: 18px; color: var(--label); max-width: 40ch; }
+  .facts { margin-top: 24px; display: grid; gap: 10px; padding: 0; list-style: none; }
+  .facts li { display: flex; gap: 12px; align-items: baseline; font-size: 16px; }
+  .facts li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sky); transform: translateY(-2px); }
+  .shots { display: flex; justify-content: center; gap: 20px; }
+  .shots .phone { width: min(280px, 46%); }
+  .shots .phone.single { width: min(300px, 72%); }
+  .shots .phone.lower { margin-top: 56px; }
+
+  /* What you own: plain, honest, not hidden in the footer */
+  .own { padding: 72px 0; }
+  .own .box { background: var(--group); border-radius: var(--radius); padding: clamp(28px, 5vw, 56px); display: grid; gap: 28px; }
+  .own h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; font-weight: 900; }
+  .own dl { display: grid; gap: 20px; }
+  .own dt { font-weight: 800; font-size: 17px; }
+  .own dd { margin-top: 4px; color: var(--label); font-size: 16px; max-width: 60ch; }
+
+  /* Last call to download */
+  .end { padding: 24px 0 88px; text-align: center; }
+  .end .wrap { display: flex; flex-direction: column; align-items: center; }
+  .end img { width: 180px; }
+  .end h2 { margin-top: 12px; font-size: clamp(30px, 4vw, 44px); font-weight: 900; line-height: 1.1; }
+  .end p { margin-top: 12px; color: var(--label); font-size: 18px; }
+  .end .btn { margin-top: 28px; }
+  .end small { margin-top: 12px; color: var(--muted); font-size: 14px; }
+
+  footer { border-top: 1px solid var(--fill); padding: 28px 0 40px; font-size: 14px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+  footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+  footer a { text-decoration: none; font-weight: 700; color: var(--label); }
+  footer a:hover { color: var(--ink); }
+
+  @media (min-width: 900px) {
+    .hero { grid-template-columns: 1fr 1fr; padding-top: 48px; }
+    .feature .wrap { grid-template-columns: 1fr 1fr; }
+    .feature.flip .text { order: 2; }
+    .own .box { grid-template-columns: 1fr 1.4fr; align-items: start; }
+  }
+  @media (max-width: 899px) {
+    .stage { min-height: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Oto home"><img src="/icon.png" alt="" width="40" height="40">Oto</a>
+    <a class="btn small" href="https://github.com/xfajarr/Oto/releases/latest/download/oto.apk">Download</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>Calm news for the stocks you own.</h1>
+      <p class="lead">Otto the otter reads you what happened to your tokenized stocks, answers your questions out loud, and lets you buy more without paying gas.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/xfajarr/Oto/releases/latest/download/oto.apk">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+          Download for Android
+        </a>
+        <small>Free APK for Android. Built for the Solana Seeker phone.</small>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="phone"><img src="/landing/home.webp" width="540" height="1206" alt="Oto's Home screen: a $2.00 balance with a week of history, Anthropic held, and a row to add another stock."></div>
+      <img class="otto" src="/landing/otto-bag.webp" width="480" height="480" alt="">
+    </div>
+  </div>
+
+  <section class="feature" aria-labelledby="radio">
+    <div class="wrap">
+      <div class="text">
+        <div class="kicker">Morning Radio</div>
+        <h2 id="radio">One minute, read to you.</h2>
+        <p>Otto picks today's news about what you hold and reads it in about a minute, in a voice you choose. Skip, go back, or read the full transcript.</p>
+        <ul class="facts">
+          <li>Headlines and prices from CoinGecko, summarized in plain words</li>
+          <li>Tap any headline to hear it, or open the article inside the app</li>
+          <li>Facts only: Otto never says buy, sell or hold</li>
+        </ul>
+      </div>
+      <div class="shots">
+        <div class="phone"><img src="/landing/news.webp" width="540" height="1206" loading="lazy" alt="News screen with the Morning Radio card and today's top story."></div>
+        <div class="phone lower"><img src="/landing/radio.webp" width="540" height="1206" loading="lazy" alt="Morning Radio playing: Otto with headphones, line 3 of 12, playback controls and a transcript button."></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="feature flip" aria-labelledby="call">
+    <div class="wrap">
+      <div class="text">
+        <div class="kicker">Call Otto</div>
+        <h2 id="call">Ask out loud. Get two sentences back.</h2>
+        <p>Tap the otter and talk. Otto answers from today's news in a couple of spoken sentences, then listens again. When it does not know, it says so.</p>
+        <ul class="facts">
+          <li>Hands-free: it hears when you stop talking</li>
+          <li>Answers start playing within a few seconds</li>
+          <li>No predictions and no advice, ever</li>
+        </ul>
+      </div>
+      <div class="shots">
+        <div class="phone single"><img src="/landing/call.webp" width="540" height="1206" loading="lazy" alt="A call with Otto. Otto says: Today's brief doesn't say why U.S. stocks turned lower. It notes Meta and Microsoft fell, while Tesla rose."></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="feature" aria-labelledby="buy">
+    <div class="wrap">
+      <div class="text">
+        <div class="kicker">Buy</div>
+        <h2 id="buy">From $2. The network fee is on us.</h2>
+        <p>Pick from 100+ tokenized stocks, funds and gold, pay with USDC, and approve in your wallet. Oto covers the Solana fee for buys from $2, up to 10 a day.</p>
+        <ul class="facts">
+          <li>Swaps route through Jupiter</li>
+          <li>Your keys stay in your wallet; Oto never holds your money</li>
+          <li>Sell any time, in part or all of it</li>
+        </ul>
+      </div>
+      <div class="shots">
+        <div class="phone"><img src="/landing/asset.webp" width="540" height="1206" loading="lazy" alt="Anthropic token page: $127.42, up 10.3% this past week, a price chart and what the company does."></div>
+        <div class="phone lower"><img src="/landing/buy.webp" width="540" height="1206" loading="lazy" alt="Buy sheet: pay $10 in USDC, get about 0.0785 ANTx, network fee free because Oto pays, routed by Jupiter."></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="own" aria-labelledby="own">
+    <div class="wrap">
+      <div class="box">
+        <h2 id="own">What you actually own</h2>
+        <dl>
+          <div>
+            <dt>A token that follows a share price</dt>
+            <dd>Stocks in Oto are xStocks: tracker certificates issued by Backed that follow a company's share price on Solana. You do not own the share itself and get no voting rights.</dd>
+          </div>
+          <div>
+            <dt>Open around the clock</dt>
+            <dd>The tokens trade 24/7, even when Wall Street is closed, so prices can move on weekends. Access can be limited depending on where you live.</dd>
+          </div>
+          <div>
+            <dt>News, not advice</dt>
+            <dd>Oto shares news and data only. Nothing in the app is a recommendation to buy, sell or hold.</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="end" aria-labelledby="get">
+    <div class="wrap">
+      <img src="/landing/otto-happy.webp" width="480" height="480" loading="lazy" alt="">
+      <h2 id="get">Say hi to Otto.</h2>
+      <p>Connect your Seeker wallet and get your first Morning Radio.</p>
+      <a class="btn" href="https://github.com/xfajarr/Oto/releases/latest/download/oto.apk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+        Download for Android
+      </a>
+      <small>Latest release on GitHub. Open the APK on your phone to install.</small>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Prices and news by <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a>. Swaps by <a href="https://jup.ag" rel="noopener">Jupiter</a>. Not financial advice.</span>
+    <nav aria-label="Links">
+      <a href="https://github.com/xfajarr/Oto" rel="noopener">GitHub</a>
+      <a href="https://github.com/xfajarr/Oto/releases" rel="noopener">Releases</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>
