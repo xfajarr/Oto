@@ -116,7 +116,7 @@ export default function Home() {
           </View>
 
           <View style={styles.holdings}>
-            {wallet.account && pq.isError && (
+            {wallet.account && pq.isError && !portfolio && (
               <ErrorRow
                 message="We couldn't load your assets."
                 onRetry={() => pq.refetch()}

@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
   readMoreLabel: { fontSize: 16, lineHeight: 24, includeFontPadding: false },
   facts: { marginTop: 12 },
   news: { gap: 8 },
-  footer: { borderTopWidth: 1, borderTopColor: C.fill, paddingTop: 12, paddingHorizontal: 24, gap: 12 },
+  footer: { paddingTop: 12, paddingHorizontal: 24, gap: 12 },
   buy: { height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   buyLabel: { fontSize: 18, lineHeight: 24, includeFontPadding: false },
 })

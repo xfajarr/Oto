@@ -15,6 +15,7 @@ import { QuoteBone } from '@/components/skeletons'
 import { AmountRuler, RollingAmount } from '@/components/AmountRuler'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/Button'
+import { USDC_LOGO } from '@/components/HomeAssetRow'
 import { Attribution, IconButton, Logo, Parts, PrimaryButton, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
@@ -304,20 +305,7 @@ export default function Buy() {
                   gap: 8,
                 }}
               >
-                <View
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: 12,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: C.fill,
-                  }}
-                >
-                  <T v="captionB" color={C.primary}>
-                    $
-                  </T>
-                </View>
+                <Logo asset={{ kind: 'etf', symbol: 'USDC', logoUrl: USDC_LOGO }} size={24} />
                 <T v="bodyB">USDC</T>
               </View>
             </View>

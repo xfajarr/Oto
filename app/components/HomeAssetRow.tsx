@@ -5,7 +5,8 @@ import { Logo, T, usd } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import type { Asset, Holding } from '@/lib/api'
 
-const USDC_LOGO = 'https://coin-images.coingecko.com/coins/images/6319/large/usdc.png'
+export const USDC_LOGO = 'https://coin-images.coingecko.com/coins/images/6319/large/usdc.png'
+export const SOLANA_LOGO = 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png'
 
 /** The wallet's USDC, listed first: it is the cash every buy is paid from. Tapping it opens Receive to add more. */
 export function UsdcRow({ amount }: { amount: number }) {
