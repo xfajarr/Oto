@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BalanceCard, HOME_HEADER_HEIGHT, HOME_SIDE } from '@/components/BalanceCard'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
 import { tabBarHeight } from '@/components/FloatingTabBar'
-import { HomeAssetRow, UsdcRow } from '@/components/HomeAssetRow'
+import { AddAssetRow, HomeAssetRow, UsdcRow } from '@/components/HomeAssetRow'
 import { OttoArt } from '@/components/OttoArt'
 import { OttoLoader, useSlow } from '@/components/OttoLoader'
 import { PressFeedback } from '@/components/PressFeedback'
@@ -155,6 +155,9 @@ export default function Home() {
                   <HomeAssetRow asset={asset} />
                 </Enter>
               ))}
+            <Enter i={(holdings.length || suggestions.length) + 1}>
+              <AddAssetRow count={assets.length} first={!holdings.length} />
+            </Enter>
           </View>
         </>
       )}
