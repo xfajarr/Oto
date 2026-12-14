@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { fetchWithin } from './jupiter'
 import { calmDays, ActivityItem } from './activity'
 import { api, Asset, AssetDetail, ChartResponse } from './api'
 import { ago, bucketOf } from './time'
@@ -284,5 +285,21 @@ describe('todayLine', () => {
   })
   it('shows a dash when the change is unknown', () => {
     expect(todayLine(1, NaN)).toBe('— today')
+  })
+})
+
+describe('fetchWithin', () => {
+  it('gives up with the failure code when a request hangs', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted')))),
+    )
+    const pending = fetchWithin('https://lite-api.jup.ag/swap/v1/quote', {}, 10_000, 'quote_failed')
+    vi.advanceTimersByTime(10_000)
+    await expect(pending).rejects.toThrow('quote_failed')
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 })
