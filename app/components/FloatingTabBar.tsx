@@ -1,12 +1,12 @@
 import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs'
-import { House, Newspaper, Search, UserRound } from 'lucide-react-native'
 import { type ReactNode, useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated'
 import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
+import { TabIcon, isTab } from '@/components/TabIcons'
 import { GLIDE } from '@/components/ui'
 import { scheduleOnRN } from 'react-native-worklets'
 import { C, F } from '@/constants/theme'
@@ -24,7 +24,6 @@ export function tabBarHeight(bottomInset: number) {
   return BAR_HEIGHT + BAR_GAP * 2 + bottomInset
 }
 
-const ICONS = { index: House, discover: Search, news: Newspaper, profile: UserRound }
 
 function tapFeedback() {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
@@ -36,7 +35,13 @@ function ActivePill({ pos, tabWidth, width }: { pos: SharedValue<number>; tabWid
   return <Animated.View pointerEvents="none" style={[styles.pill, { width }, style]} />
 }
 
-/** The active look fades in as the pill arrives, instead of switching when navigation lands. */
+/** Otto's tab icon: its colour follows the sliding pill, and it gives its small motion once the tab opens. */
+function TabGlyph({ pos, index, name, focused }: { pos: SharedValue<number>; index: number; name: string; focused: boolean }) {
+  const on = useDerivedValue(() => Math.max(0, 1 - Math.abs(pos.get() - index)))
+  return <View style={styles.icon}>{isTab(name) && <TabIcon name={name} focused={focused} on={on} />}</View>
+}
+
+/** The active label fades in as the pill arrives, instead of switching when navigation lands. */
 function Lit({ pos, index, children }: { pos: SharedValue<number>; index: number; children: ReactNode }) {
   const style = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(pos.get() - index)) }))
   return <Animated.View style={[StyleSheet.absoluteFill, styles.tabFace, style]}>{children}</Animated.View>
@@ -74,7 +79,6 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
         {state.routes.map((route, index) => {
           const focused = state.index === index
           const label = descriptors[route.key].options.title ?? route.name
-          const Icon = ICONS[route.name as keyof typeof ICONS]
           return (
             <PressFeedback
               key={route.key}
@@ -92,17 +96,18 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
               style={styles.tab}
             >
               <View style={styles.tabFace}>
-                <View style={styles.icon}>{Icon && <Icon size={24} color={INACTIVE} strokeWidth={2.2} />}</View>
-                <Text numberOfLines={1} style={[styles.label, { color: INACTIVE, fontFamily: F.bold }]}>
-                  {label}
-                </Text>
+                <TabGlyph pos={pos} index={index} name={route.name} focused={focused} />
+                <View>
+                  <Text numberOfLines={1} style={[styles.label, { color: INACTIVE, fontFamily: F.bold }]}>
+                    {label}
+                  </Text>
+                  <Lit pos={pos} index={index}>
+                    <Text numberOfLines={1} style={[styles.label, { color: C.text, fontFamily: F.black }]}>
+                      {label}
+                    </Text>
+                  </Lit>
+                </View>
               </View>
-              <Lit pos={pos} index={index}>
-                <View style={styles.icon}>{Icon && <Icon size={24} color={C.text} strokeWidth={2.2} />}</View>
-                <Text numberOfLines={1} style={[styles.label, { color: C.text, fontFamily: F.black }]}>
-                  {label}
-                </Text>
-              </Lit>
             </PressFeedback>
           )
         })}

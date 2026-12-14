@@ -69,7 +69,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AppProviders>
-        <StatusBar style={splash ? 'light' : 'dark'} />
+        <StatusBar style="dark" />
         <RootStack />
         <SampleBanner />
         {splash && <Splash onDone={hideSplash} />}
