@@ -54,15 +54,15 @@ export default function Home() {
     const asset = assets.find((x) => x.id === h.assetId)
     return asset ? [{ ...h, asset }] : []
   })
-  const changeUsd = holdings.reduce(
-    (n, h) => n + (h.valueUsd - h.valueUsd / (1 + (h.asset.change24hPct ?? 0) / 100)),
-    0,
-  )
   const suggestions = assets.slice(0, 3)
   // USDC counts toward the balance and leads the list; under a cent is dust and stays hidden.
   const usdc = portfolio?.usdc ?? 0
   const hasUsdc = usdc >= 0.01
   const balanceWeek = useBalanceWeek(wallet.account?.address).data
+  // The wallet's own change over the last 24 hours (hourly points), so a buy or sale is not counted as a gain or loss.
+  const points = balanceWeek?.points ?? []
+  const total = (portfolio?.totalUsd ?? 0) + (hasUsdc ? usdc : 0)
+  const changeUsd = points.length > 1 ? total - points[Math.max(0, points.length - 25)] : 0
   const hasHoldings = holdings.length > 0 || hasUsdc
 
   const connect = () => wallet.connect().catch(() => {})
@@ -102,7 +102,7 @@ export default function Home() {
         <>
           <BalanceCard
             connected={!!wallet.account}
-            total={(portfolio?.totalUsd ?? 0) + (hasUsdc ? usdc : 0)}
+            total={total}
             changeUsd={changeUsd}
             hasHoldings={hasHoldings}
             week={balanceWeek?.points ?? []}

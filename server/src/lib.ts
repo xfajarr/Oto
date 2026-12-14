@@ -3,6 +3,15 @@ import { CURATED } from './assets'
 export const ATTRIBUTION = 'Data by CoinGecko'
 
 export type Market = { priceUsd: number; change24hPct: number | null; sparkline: number[]; logoUrl: string | null; marketCapUsd: number | null; volume24hUsd: number | null }
+/**
+ * Percent change from the hourly point 24 h back (or the oldest one, for a token younger than a day) to `price`.
+ * null without at least two points.
+ */
+export function changeFromLine(price: number, line: number[]): number | null {
+  const back = line[Math.max(0, line.length - 25)]
+  return line.length > 1 && back > 0 ? (price / back - 1) * 100 : null
+}
+
 // /coins/markets?sparkline=true rows
 export function parseMarkets(rows: any[]): Record<string, Market> {
   const out: Record<string, Market> = {}
@@ -10,7 +19,8 @@ export function parseMarkets(rows: any[]): Record<string, Market> {
     if (typeof r?.current_price !== 'number') continue
     out[r.id] = {
       priceUsd: r.current_price,
-      change24hPct: r.price_change_percentage_24h ?? null, // null = CoinGecko has no 24h change; the app shows a dash
+      // CoinGecko leaves the 24h change empty for many thin xStocks: work it out from the hourly 7-day line instead.
+      change24hPct: r.price_change_percentage_24h ?? changeFromLine(r.current_price, r.sparkline_in_7d?.price ?? []),
       sparkline: r.sparkline_in_7d?.price ?? [],
       logoUrl: r.image ?? null, // /coins/markets `image` is the coin's large logo
       marketCapUsd: r.market_cap ?? null, volume24hUsd: r.total_volume ?? null,

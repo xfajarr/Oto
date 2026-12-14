@@ -80,9 +80,9 @@ export default function Activity() {
                       {`${sold ? 'Sold' : 'Bought'} at ${new Date(a.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`}
                     </T>
                   </View>
-                  {/* Cash in for a sale, cash out for a buy. */}
-                  <T v="bodyB" color={sold ? C.up : C.text}>
-                    {`${sold ? '+' : '−'}${usd(a.usd)}`}
+                  {/* Read as the position: a buy adds to it (green +), a sale takes from it (red −). */}
+                  <T v="bodyB" color={sold ? C.down : C.up}>
+                    {`${sold ? '−' : '+'}${usd(a.usd)}`}
                   </T>
                 </PressFeedback>
               </Enter>
