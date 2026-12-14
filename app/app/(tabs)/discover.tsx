@@ -1,10 +1,11 @@
 import { useFocusEffect } from 'expo-router'
-import { Search } from 'lucide-react-native'
+import { Search, X } from 'lucide-react-native'
 import { useCallback, useDeferredValue, useState } from 'react'
 import { FlatList, Keyboard, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
 import { HomeAssetRow } from '@/components/HomeAssetRow'
+import { PressFeedback } from '@/components/PressFeedback'
 import { AssetListSkeleton } from '@/components/skeletons'
 import { Attribution, ChipGroup, Enter, ErrorRow, I, Screen, T } from '@/components/ui'
 import { C, F } from '@/constants/theme'
@@ -49,6 +50,17 @@ export default function Discover() {
             placeholderTextColor={C.muted}
             style={styles.input}
           />
+          {query.length > 0 && (
+            <PressFeedback
+              onPress={() => setQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={10}
+              style={styles.clear}
+            >
+              <I icon={X} size={14} color={C.onPrimary} />
+            </PressFeedback>
+          )}
         </View>
         <ScrollView
           horizontal
@@ -117,6 +129,14 @@ const styles = StyleSheet.create({
     height: 48,
   },
   input: { flex: 1, fontFamily: F.body, fontSize: 16, color: C.text, padding: 0 },
+  clear: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: C.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   filters: { gap: 8, paddingHorizontal: 24 },
   filterScroll: { flexGrow: 0, marginHorizontal: -24 },
   attribution: { paddingTop: 8 },

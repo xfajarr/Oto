@@ -3,12 +3,12 @@ import { useFocusEffect, useRouter } from 'expo-router'
 import * as Speech from 'expo-speech'
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react-native'
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Modal, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, {
   cancelAnimation,
   Easing,
   ReduceMotion,
-  SlideInDown,
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -17,8 +17,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { scheduleOnRN } from 'react-native-worklets'
 import { NewsImage, openArticle } from '@/components/NewsRow'
 import { PressFeedback } from '@/components/PressFeedback'
+import { useDragToClose } from '@/components/Sheet'
 import { ago, I, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { newsLineUrl, type NewsItem } from '@/lib/api'
@@ -285,15 +287,35 @@ function HeadlineSheet({
   onStop: () => void
 }) {
   const { bottom } = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
   const router = useRouter()
   const paused = now.state === 'paused' || now.state === 'ended'
+  // Slides up to open; closing (tap outside, Back, pull down, Stop) slides it back down, then hides it.
+  const p = useSharedValue(0)
+  const drag = useSharedValue(0)
+  useEffect(() => {
+    if (!visible) return
+    drag.set(0)
+    p.set(withTiming(1, OPEN))
+  }, [visible, p, drag])
+  const close = (then?: () => void) => {
+    const done = () => {
+      onClose()
+      then?.()
+    }
+    p.set(withTiming(0, SHUT, (finished) => finished && scheduleOnRN(done)))
+  }
+  const pan = useDragToClose(drag, () => close())
+  const backdrop = useAnimatedStyle(() => ({ opacity: p.get() * (1 - Math.min(1, drag.get() / height)) }))
+  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - p.get()) * height + drag.get() }] }))
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <PressFeedback haptic={false} onPress={onClose} accessibilityLabel="Close" style={styles.backdrop} />
-      <Animated.View
-        entering={SlideInDown.duration(260).easing(Easing.out(Easing.cubic))}
-        style={[styles.sheet, { paddingBottom: bottom + 12 }]}
-      >
+    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={() => close()}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+      <Animated.View style={[styles.backdrop, backdrop]}>
+        <PressFeedback haptic={false} onPress={() => close()} accessibilityLabel="Close" style={{ flex: 1 }} />
+      </Animated.View>
+      <GestureDetector gesture={pan}>
+      <Animated.View style={[styles.sheet, { paddingBottom: bottom + 12 }, sheet]}>
         <View style={styles.grabber} />
         <T v="captionB" color={C.muted} accessibilityLiveRegion="polite">
           {caption(now)}
@@ -309,10 +331,7 @@ function HeadlineSheet({
           </T>
         </View>
         <PressFeedback
-          onPress={() => {
-            onClose()
-            openArticle(router, now.item)
-          }}
+          onPress={() => close(() => openArticle(router, now.item))}
           accessibilityRole="link"
           style={styles.read}
         >
@@ -338,10 +357,7 @@ function HeadlineSheet({
           <Round icon={SkipForward} label="Next headline" onPress={now.next} size={52} bg={C.fill} color={C.text} />
         </View>
         <PressFeedback
-          onPress={() => {
-            onClose()
-            onStop()
-          }}
+          onPress={() => close(onStop)}
           accessibilityRole="button"
           style={styles.stopText}
         >
@@ -350,10 +366,14 @@ function HeadlineSheet({
           </T>
         </PressFeedback>
       </Animated.View>
+      </GestureDetector>
+      </GestureHandlerRootView>
     </Modal>
   )
 }
 
+const OPEN = { duration: 280, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }
+const SHUT = { duration: 220, easing: Easing.in(Easing.cubic), reduceMotion: ReduceMotion.System }
 const CAPTION = 'rgba(255, 255, 255, 0.72)'
 const ON_DARK = 'rgba(255, 255, 255, 0.14)'
 
