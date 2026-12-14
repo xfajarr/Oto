@@ -137,6 +137,32 @@ export async function api<T>(path: string): Promise<T> {
   return res.json() as Promise<T>
 }
 
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const base = process.env.EXPO_PUBLIC_API_URL
+  if (!base) throw new Error('sponsor_unavailable')
+  const res = await fetch(base.replace(/\/$/, '') + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  if (!res.ok) throw Object.assign(new Error(String(json.message ?? json.error ?? `Request failed (${res.status})`)), { reason: json.error })
+  return json as T
+}
+
+/** Gasless buys: Oto's server pays the SOL fee, so USDC alone is enough (server/src/index.ts, /v1/buy/*). */
+export const useSponsor = () =>
+  useQuery({
+    queryKey: ['sponsor'],
+    queryFn: () => api<{ available: boolean; minUsd?: number; maxUsd?: number }>('/v1/buy/sponsor'),
+    enabled: !usingSamples(),
+    staleTime: 5 * 60_000,
+  })
+export type BuyOrder = { requestId: string; transaction: string; outAmount: string; priceImpact: number | null }
+export const buyOrder = (b: { taker: string; assetId: string; usd: number }) => post<BuyOrder>('/v1/buy/order', b)
+export const buyExecute = (b: { requestId: string; signedTransaction: string }) =>
+  post<{ status: 'Success' | 'Failed'; signature: string | null; error: string | null }>('/v1/buy/execute', b)
+
 const q = (ids: string[]) => (ids.length ? `?ids=${ids.join(',')}` : '')
 
 export const useAssets = () =>

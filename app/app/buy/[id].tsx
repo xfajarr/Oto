@@ -20,8 +20,17 @@ import { Attribution, IconButton, Logo, Parts, PrimaryButton, T, usd } from '@/c
 import { C } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
 import { simulateBuy, useDemoBuy } from '@/lib/demo'
-import { refreshPortfolioSoon, useAsset, usePrices } from '@/lib/api'
-import { getQuote, getSwapTransaction, outToTokens, type Quote, quoteDrift, tooMuchImpact } from '@/lib/jupiter'
+import { buyExecute, buyOrder, refreshPortfolioSoon, useAsset, usePrices, useSponsor } from '@/lib/api'
+import {
+  getQuote,
+  getSwapTransaction,
+  MAX_PRICE_IMPACT,
+  outToTokens,
+  type Quote,
+  quoteDrift,
+  SLIPPAGE_BPS,
+  tooMuchImpact,
+} from '@/lib/jupiter'
 import { isWalletCancel } from '@/lib/wallet-error'
 
 const PRESETS = [5, 10, 25, 50]
@@ -35,6 +44,7 @@ export function friendlyError(e: unknown): string {
   // 0x1771 = Jupiter's SlippageToleranceExceeded
   if (/slippage|0x1771/.test(m)) return 'The price moved before your trade went through. Please try again.'
   if (/insufficient|0x1\b/.test(m)) return 'Not enough USDC in your wallet for this trade.'
+  if (/free buys are used up/.test(m)) return String((e as Error).message)
   return 'Something went wrong. Please try again.'
 }
 
@@ -66,6 +76,9 @@ export default function Buy() {
   const { data: demo = 'off' } = useDemoBuy()
   const valid = amount >= MIN_USD
   const multiplier = a?.multiplier ?? 1
+  // Oto pays the SOL network fee for buys within its range, so USDC alone is enough.
+  const sponsor = useSponsor().data
+  const sponsored = !!sponsor?.available && amount >= (sponsor.minUsd ?? MIN_USD) && amount <= (sponsor.maxUsd ?? 250)
 
   const key = `${id}:${amount}`
   const quote = quoteState?.key === key ? quoteState : null
@@ -112,22 +125,46 @@ export default function Buy() {
         throw new Error(
           `You have ${portfolio.usdc.toFixed(2)} USDC but this needs ${amount}. Add USDC or pick a smaller amount.`,
         )
-      if (portfolio && portfolio.sol < 0.005)
+      if (!sponsored && portfolio && portfolio.sol < 0.005)
         throw new Error('You need a little SOL (about $1) in your wallet to pay the network fee.')
       const account = wallet.account ?? (await wallet.connect())
-      // Quotes go stale fast: re-quote, and sign only if it is still the trade the sheet shows.
-      const fresh = await getQuote(a.mint, amount)
-      const drift = quoteDrift(fresh, quote.raw, a.mint, amount)
-      if (drift === 'mismatch') throw new Error('quote_mismatch')
-      const units = outToTokens(fresh.outAmount, a.decimals)
-      setQuote({ key, units, raw: fresh })
-      if (drift) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
-        if (drift === 'moved') setMovedKey(key)
-        return
+      let sig: string
+      let units: number
+      if (sponsored) {
+        // Gasless: the server orders with Oto as fee payer; the wallet only signs, and Jupiter sends it.
+        const order = await buyOrder({ taker: account.address, assetId: a.id, usd: amount })
+        units = outToTokens(order.outAmount, a.decimals)
+        const floor = (BigInt(quote.raw.outAmount) * BigInt(10_000 - SLIPPAGE_BPS)) / BigInt(10_000)
+        const impact = Math.abs(order.priceImpact ?? 0) / 100 > MAX_PRICE_IMPACT
+        if (impact || BigInt(order.outAmount) < floor) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
+          setQuote({ key, units, raw: { ...quote.raw, outAmount: order.outAmount } })
+          if (!impact) setMovedKey(key)
+          else setError('The price would move too much for this amount. Try a smaller one.')
+          return
+        }
+        const signed = await wallet.signSerializedTransaction(order.transaction)
+        const result = await buyExecute({ requestId: order.requestId, signedTransaction: signed })
+        if (result.status !== 'Success' || !result.signature) {
+          setFailed('The trade did not go through, so your USDC stayed in your wallet. Please try again.')
+          return
+        }
+        sig = result.signature
+      } else {
+        // Quotes go stale fast: re-quote, and sign only if it is still the trade the sheet shows.
+        const fresh = await getQuote(a.mint, amount)
+        const drift = quoteDrift(fresh, quote.raw, a.mint, amount)
+        if (drift === 'mismatch') throw new Error('quote_mismatch')
+        units = outToTokens(fresh.outAmount, a.decimals)
+        setQuote({ key, units, raw: fresh })
+        if (drift) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
+          if (drift === 'moved') setMovedKey(key)
+          return
+        }
+        const tx = await getSwapTransaction(fresh, account.address)
+        sig = await wallet.sendSerializedTransaction(tx)
       }
-      const tx = await getSwapTransaction(fresh, account.address)
-      const sig = await wallet.sendSerializedTransaction(tx)
       setReceipt({ price, units })
       setSignature(sig)
       setPhase('confirming')
@@ -217,7 +254,7 @@ export default function Buy() {
         <QuoteBone />
       ),
     ],
-    ['Network fee', 'Paid in SOL'],
+    ['Network fee', sponsored ? 'Free, Oto pays' : 'Paid in SOL'],
     ['Route', 'Jupiter'],
   ]
   const chip = (on: boolean) =>
@@ -388,7 +425,7 @@ export default function Buy() {
               ))}
             </View>
 
-            {(!portfolio || portfolio.sol < 0.005) && (
+            {!sponsored && (!portfolio || portfolio.sol < 0.005) && (
               <T v="caption" color={C.muted}>
                 You need a little SOL (about $1) in your wallet to pay the network fee.
               </T>

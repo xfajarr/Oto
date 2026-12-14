@@ -2,7 +2,7 @@ import { DappIdentity, SeekerConnect, StoredAuthorization } from '@solana-mobile
 import { Address, getBase58Decoder, signature as toSignature } from '@solana/kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Client, createDefaultClient, SolanaCluster } from '@wallet-ui/react-native-kit'
-import { toUint8Array } from 'js-base64'
+import { fromUint8Array, toUint8Array } from 'js-base64'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { confirmSignature, type TxOutcome } from '@/lib/confirm'
 import { isWalletCancel } from '@/lib/wallet-error'
@@ -24,6 +24,8 @@ export interface SeekerWalletContextValue {
   identity: DappIdentity
   /** Signs and sends a prebuilt serialized transaction (base64), e.g. from Jupiter. Returns the base58 signature. */
   sendSerializedTransaction: (base64Transaction: string) => Promise<string>
+  /** Signs a prebuilt serialized transaction (base64) without sending it; returns it signed, base64. */
+  signSerializedTransaction: (base64Transaction: string) => Promise<string>
   signMessages: (message: Uint8Array) => Promise<Uint8Array>
 }
 
@@ -117,6 +119,18 @@ export function SeekerWalletProvider({
           return sig
         } catch (e) {
           walletLog('send: failed', e)
+          throw e
+        }
+      },
+      async signSerializedTransaction(base64Transaction) {
+        connected()
+        walletLog('sign tx: start')
+        try {
+          const [signed] = await (await seeker()).signTransactions([toUint8Array(base64Transaction)])
+          walletLog('sign tx: ok')
+          return fromUint8Array(signed)
+        } catch (e) {
+          walletLog('sign tx: failed', e)
           throw e
         }
       },

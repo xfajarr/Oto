@@ -552,7 +552,8 @@ async function voiceBrief(c: any) {
 // Gasless buys: Oto's fee payer (FEE_PAYER_SECRET) pays the SOL fees and rent, so USDC alone buys from $1.
 // The server orders from Jupiter Swap V2 with itself as payer and keeps the message; the payer signs only that exact
 // message once the user's wallet has signed it. Daily caps keep the payer's SOL from being drained.
-const BUY_MIN_USD = 1
+// Jupiter builds no order with a taker under about $2 ("Failed to get quotes"); smaller buys pay their own SOL fee.
+const BUY_MIN_USD = 2
 const BUY_MAX_USD = 250
 const SPONSORED_PER_WALLET_DAY = 10
 const SPONSORED_PER_DAY = 200
