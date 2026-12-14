@@ -539,7 +539,8 @@ export function normalizeIds(raw: string | undefined, known: Iterable<string>, m
   const k = new Set(known)
   return [...new Set((raw ?? '').split(',').map(s => s.trim()).filter(s => k.has(s)))].sort().slice(0, max)
 }
-export const briefKey = (ids: string[], slot: number) => `brief2:${ids.join(',')}:${slot}`
+// Bump the prefix when the brief's wording rules change, so briefs cached under the old rules are rebuilt.
+export const briefKey = (ids: string[], slot: number) => `brief3:${ids.join(',')}:${slot}`
 /** A line may be voiced only from the current or the previous hour's brief. */
 export const liveSlot = (slot: number, now: number) => Number.isInteger(slot) && (slot === now || slot === now - 1)
 export const lineAt = (segments: Segment[], i: number): string | null =>
