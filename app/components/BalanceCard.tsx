@@ -18,9 +18,6 @@ import { C, F } from '@/constants/theme'
 import { todayLine } from '@/lib/today'
 
 // The splash lands on this card, so it reads the same numbers.
-// Read only from gesture handlers, never during render.
-const clock = () => Date.now()
-
 export const BALANCE_CARD_HEIGHT = 240
 export const BALANCE_CARD_RADIUS = 40
 export const HOME_HEADER_HEIGHT = 64
@@ -32,31 +29,33 @@ export function BalanceCard({
   changeUsd,
   hasHoldings,
   week = [],
+  weekStart,
+  weekStep = 3_600_000,
 }: {
   connected: boolean
   total: number
   changeUsd: number
   hasHoldings: boolean
-  /** The wallet's value over the past week, oldest first (lib/week.ts). */
+  /** The wallet's own balance over the past week, oldest first (server: /v1/portfolio/:wallet/week). */
   week?: number[]
+  /** Time of week[0] (ms) and the step between points. */
+  weekStart?: number
+  weekStep?: number
 }) {
   // Drag across the card to read the week: the balance and the line under it follow the finger.
-  const [scrub, setScrub] = useState<{ i: number; now: number } | null>(null)
+  const [scrub, setScrub] = useState<{ i: number } | null>(null)
   const { width: screen } = useWindowDimensions()
   const n = week.length
   const pan = useMemo(() => {
     // The card spans the screen less Home's side margins, so the finger's page x maps straight onto the week.
-    const pick = (pageX: number, now: number) =>
-      setScrub({
-        i: Math.round(Math.min(1, Math.max(0, (pageX - HOME_SIDE) / Math.max(1, screen - HOME_SIDE * 2))) * (n - 1)),
-        now,
-      })
+    const pick = (pageX: number) =>
+      setScrub({ i: Math.round(Math.min(1, Math.max(0, (pageX - HOME_SIDE) / Math.max(1, screen - HOME_SIDE * 2))) * (n - 1)) })
     return PanResponder.create({
       // Only a sideways drag reads the line; a vertical one stays with the page's scroll.
       onMoveShouldSetPanResponder: (_, g) => n > 1 && Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderGrant: (e) => {
         Haptics.selectionAsync().catch(() => {})
-        pick(e.nativeEvent.pageX, clock())
+        pick(e.nativeEvent.pageX)
       },
       onPanResponderMove: (e) => setScrub((s) => (s ? { ...s, i: pickIndex(e.nativeEvent.pageX) } : s)),
       onPanResponderRelease: () => setScrub(null),
@@ -70,11 +69,10 @@ export function BalanceCard({
   const reading = scrub !== null && n > 1
   const shown = reading ? week[scrub.i] : total
   const balance = '$' + shown.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  // Points are hourly and end at the moment the drag began.
   const today = reading
-    ? scrub.i === n - 1
+    ? scrub.i === n - 1 || weekStart === undefined
       ? 'Now'
-      : new Date(scrub.now - (n - 1 - scrub.i) * 3_600_000).toLocaleString('en-US', { weekday: 'short', hour: 'numeric' })
+      : new Date(weekStart + scrub.i * weekStep).toLocaleString('en-US', { weekday: 'short', hour: 'numeric' })
     : todayLine(total, changeUsd)
   const listening = connected && total !== 0 && hasHoldings
   const reduced = useReducedMotion()
@@ -123,9 +121,13 @@ const LINE_HEIGHT = 104
  */
 function WeekLine({ points, active }: { points: number[]; active: number | null }) {
   const [width, setWidth] = useState(0)
-  const min = Math.min(...points)
-  const span = Math.max(...points) - min
-  const color = points[points.length - 1] >= points[0] ? C.up : C.down
+  // At least 2% of the balance tall, so a cent's move does not look like a crash.
+  const hi = Math.max(...points)
+  const span = Math.max(hi - Math.min(...points), hi * 0.02)
+  const min = (hi + Math.min(...points)) / 2 - span / 2
+  // Green up, red down; a week that barely moved (under 0.2%) stays neutral instead of flashing red over a cent.
+  const change = points[0] > 0 ? points[points.length - 1] / points[0] - 1 : 0
+  const color = Math.abs(change) < 0.002 ? C.onPrimary : change > 0 ? C.up : C.down
   const at = (i: number) => ({
     x: (i / (points.length - 1)) * width,
     // A flat week sits mid-height instead of dividing by zero.

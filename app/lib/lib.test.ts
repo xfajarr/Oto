@@ -8,7 +8,6 @@ import { chunkText, rankVoices } from './voice-rank'
 import { outToTokens, quoteDrift, tooMuchImpact, usdToUsdcUnits, USDC_MINT, type Quote } from './jupiter'
 import { confirmSignature, type SignatureStatus } from './confirm'
 import { todayLine } from './today'
-import { weekSeries } from './week'
 import { heldIds, lineAudioUrl, type PortfolioResponse } from './api'
 
 import { ottoTake, rangeDelta } from './take'
@@ -258,19 +257,6 @@ describe('brief ids and line audio', () => {
     expect(lineAudioUrl([], undefined, 0, 'aura2:iris')).toBeNull()
     delete process.env.EXPO_PUBLIC_API_URL
     expect(lineAudioUrl([], 42, 0, 'aura2:iris')).toBeNull()
-  })
-})
-
-describe('weekSeries', () => {
-  it('adds each stock at its hourly price, newest points aligned, plus cash', () => {
-    const a = { amount: 2, spark: [9, 10, 11] }
-    const b = { amount: 1, spark: [5, 6] } // shorter history: only the last two points line up
-    expect(weekSeries([a, b], 100)).toEqual([100 + 20 + 5, 100 + 22 + 6])
-  })
-  it('is empty without stocks to draw, even with cash', () => {
-    expect(weekSeries([], 5)).toEqual([])
-    expect(weekSeries([{ amount: 1, spark: [1] }], 5)).toEqual([])
-    expect(weekSeries([{ amount: 0, spark: [1, 2] }], 5)).toEqual([])
   })
 })
 

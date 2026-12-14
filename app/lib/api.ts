@@ -1,4 +1,4 @@
-import { keepPreviousData, type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { SAMPLE_ASSETS, sampleChart, sampleDigest, SAMPLE_NEWS, sampleBrief, sampleDetail } from './fixtures'
 
@@ -189,16 +189,15 @@ export const useAsset = (id: string) =>
     queryFn: () => api<{ asset: AssetDetail }>(`/v1/assets/${id}`).then((r) => r.asset),
   })
 
-/** Week of hourly prices for each id, from the same cache the asset page fills (`sparkline7d`). */
-export const useWeekPrices = (ids: string[]) =>
-  useQueries({
-    queries: ids.map((id) => ({
-      queryKey: ['asset', id],
-      queryFn: () => api<{ asset: AssetDetail }>(`/v1/assets/${id}`).then((r) => r.asset),
-      staleTime: 10 * 60_000,
-    })),
-    combine: (results) => Object.fromEntries(results.flatMap((r) => (r.data ? [[r.data.id, r.data.sparkline7d]] : []))),
-  }) as Record<string, number[]>
+/** The wallet's own balance over the past week, hourly (server: /v1/portfolio/:wallet/week). Empty without assets. */
+export const useBalanceWeek = (wallet?: string) =>
+  useQuery({
+    queryKey: ['balance-week', wallet],
+    queryFn: () => api<{ start: number; stepMs: number; points: number[] }>(`/v1/portfolio/${wallet}/week`),
+    enabled: !!wallet && !usingSamples(),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  })
 
 export const useChart = (id: string, tf: Timeframe) =>
   useQuery({

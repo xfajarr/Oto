@@ -58,3 +58,11 @@ enabled = true # the dashboard's Observability tab stays "disabled" without this
 [observability.logs]
 enabled = true
 invocation_logs = true
+
+# Trade history (D1): every buy and sale read from the chain, so history and the balance chart do not depend on the phone.
+# Schema in migrations/; apply with `wrangler d1 migrations apply oto --remote`.
+[[d1_databases]]
+binding = "DB"
+database_name = "oto"
+database_id = "990fee7a-b113-4075-9b0f-fe55339babe6"
+migrations_dir = "migrations"

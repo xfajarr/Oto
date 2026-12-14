@@ -3,10 +3,10 @@ import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
 import { base58Decode, cosign, feePayer, fromB64, parseTx, sameBytes, toB64 } from './sponsor'
 export { PriceStream } from './stream'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, parseTrade, type Trade, dedupeNews, type Segment } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, parseTrade, balanceWeek, type Trade, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
-type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string; FEE_PAYER_SECRET?: string; PRICES?: DurableObjectNamespace }
+type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string; FEE_PAYER_SECRET?: string; PRICES?: DurableObjectNamespace; DB?: D1Database }
 const CG = 'https://pro-api.coingecko.com/api/v3'
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
@@ -505,14 +505,19 @@ async function jupBalances(key: string | undefined, wallet: string): Promise<Bal
     tokens[mint] = (accts as any[]).reduce((n, x) => n + Number(x.uiAmountString ?? x.uiAmount ?? 0), 0)
   return { tokens, sol: Number(j?.uiAmountString ?? j?.uiAmount ?? 0), slot: null }
 }
-app.get('/v1/portfolio/:wallet', async c => {
-  const wallet = c.req.param('wallet')
-  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return c.json({ error: 'invalid wallet address' }, 400)
+/** The wallet's token balances (UI amounts) and SOL: the RPC, else Jupiter; cached 15 s (5 s when fresh). */
+async function balancesOf(c: any, wallet: string, fresh = false): Promise<Balances> {
   const load = async () => {
     try { return await rpcBalances(c.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com', wallet) }
     catch (e) { console.error('portfolio rpc:', (e as Error).message); return jupBalances(c.env.JUPITER_API_KEY, wallet) }
   }
-  const b = c.req.query('fresh') === '1' ? await cached<Balances>(c, 'balf:' + wallet, 5, load) : await cached<Balances>(c, 'bal:' + wallet, 15, load)
+  return fresh ? cached<Balances>(c, 'balf:' + wallet, 5, load) : cached<Balances>(c, 'bal:' + wallet, 15, load)
+}
+
+app.get('/v1/portfolio/:wallet', async c => {
+  const wallet = c.req.param('wallet')
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return c.json({ error: 'invalid wallet address' }, 400)
+  const b = await balancesOf(c, wallet, c.req.query('fresh') === '1')
   const [snap, m] = await Promise.all([snapshot(c).catch(() => ({} as Snap)), markets(c)])
   const price = (id: string) => snap[id]?.usd ?? m[id]?.priceUsd ?? 0
   const holdings = (await universe(c)).filter(a => b.tokens[a.mint] > 0 && price(a.id) > 0)
@@ -550,12 +555,11 @@ async function voiceBrief(c: any) {
   }
 }
 
-// Buys and sales of known assets in the wallet's recent transactions, read from the chain (so history survives a
-// reinstall and includes trades made outside Oto). Newest first; cached per wallet for 30 s.
-app.get('/v1/activity/:wallet', async c => {
-  const wallet = c.req.param('wallet')
-  if (!isAddress(wallet)) return c.json({ error: 'invalid wallet address' }, 400)
-  const items = await cached<Trade[]>(c, 'activity1:' + wallet, 30, async () => {
+// Trade history lives in D1 (migrations/0001_trades.sql). syncTrades reads the wallet's last 30 transactions from the
+// chain (at most every 30 s per wallet and data center) and stores the buys and sales it recognises; reads come from D1,
+// so history survives a reinstall and covers trades made outside Oto.
+async function chainTrades(c: any, wallet: string): Promise<Trade[]> {
+  return cached<Trade[]>(c, 'activity2:' + wallet, 30, async () => {
     const rpc = c.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com'
     const call = async (body: unknown) => (await fetch(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json() as Promise<any>
     const sigs: any[] = (await call({ jsonrpc: '2.0', id: 1, method: 'getSignaturesForAddress', params: [wallet, { limit: 30 }] }))?.result ?? []
@@ -563,9 +567,41 @@ app.get('/v1/activity/:wallet', async c => {
     if (!ok.length) return []
     const txs: any[] = await call(ok.map((s, id) => ({ jsonrpc: '2.0', id, method: 'getTransaction', params: [s.signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }] })))
     const byMint = new Map((await universe(c)).map(a => [a.mint, { id: a.id, symbol: a.symbol, name: a.name }]))
-    return (Array.isArray(txs) ? txs : []).flatMap(r => { const t = parseTrade(r?.result, wallet, byMint); return t ? [t] : [] }).sort((a, b) => b.at - a.at)
+    const found = (Array.isArray(txs) ? txs : []).flatMap(r => { const t = parseTrade(r?.result, wallet, byMint); return t ? [t] : [] })
+    const db: D1Database | undefined = c.env.DB
+    if (db && found.length)
+      await db.batch(found.map(t => db.prepare('INSERT OR IGNORE INTO trades (signature, wallet, type, asset_id, symbol, name, amount, usd, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(t.signature, wallet, t.type, t.assetId, t.symbol, t.name, t.amount, t.usd, t.at))).catch(e => console.error('trades store:', (e as Error).message))
+    return found
   })
-  return c.json({ items })
+}
+
+/** The wallet's trades since `since` (ms), newest first: from D1 after a chain sync, or straight from the chain without D1. */
+async function tradesOf(c: any, wallet: string, since = 0): Promise<Trade[]> {
+  const fromChain = await chainTrades(c, wallet)
+  const db: D1Database | undefined = c.env.DB
+  if (!db) return fromChain.filter(t => t.at >= since).sort((a, b) => b.at - a.at)
+  const { results } = await db.prepare('SELECT signature, type, asset_id AS assetId, symbol, name, amount, usd, at FROM trades WHERE wallet = ? AND at >= ? ORDER BY at DESC LIMIT 200')
+    .bind(wallet, since).all<Trade>()
+  return results
+}
+
+app.get('/v1/activity/:wallet', async c => {
+  const wallet = c.req.param('wallet')
+  if (!isAddress(wallet)) return c.json({ error: 'invalid wallet address' }, 400)
+  return c.json({ items: await tradesOf(c, wallet) })
+})
+
+// The wallet's own balance over the past week, hour by hour (balanceWeek in src/lib.ts): today's holdings and USDC,
+// with every trade since each hour undone, at that hour's prices. Drives the line on Home's balance card.
+app.get('/v1/portfolio/:wallet/week', async c => {
+  const wallet = c.req.param('wallet')
+  if (!isAddress(wallet)) return c.json({ error: 'invalid wallet address' }, 400)
+  const now = Date.now()
+  const [b, m, u, trades] = await Promise.all([balancesOf(c, wallet), markets(c), universe(c), tradesOf(c, wallet, now - 8 * 86_400_000)])
+  const holdings = Object.fromEntries(u.filter(a => b.tokens[a.mint] > 0).map(a => [a.id, b.tokens[a.mint]]))
+  const prices = Object.fromEntries(Object.entries(m).map(([id, v]) => [id, v.sparkline]))
+  return c.json({ ...balanceWeek(now, { usdc: b.tokens[USDC] ?? 0, holdings }, trades, prices), stepMs: 3_600_000 })
 })
 
 // Live prices over a WebSocket (src/stream.ts): /v1/stream?ids=a,b upgrades to a socket that receives
