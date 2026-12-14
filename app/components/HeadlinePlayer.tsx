@@ -1,66 +1,99 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import { useFocusEffect } from 'expo-router'
 import * as Speech from 'expo-speech'
-import { Headphones, Square } from 'lucide-react-native'
+import * as WebBrowser from 'expo-web-browser'
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react-native'
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated'
+import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native'
+import Animated, {
+  cancelAnimation,
+  Easing,
+  ReduceMotion,
+  SlideInDown,
+  type SharedValue,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { NewsImage } from '@/components/NewsRow'
 import { PressFeedback } from '@/components/PressFeedback'
-import { I, T } from '@/components/ui'
+import { ago, I, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { newsLineUrl, type NewsItem } from '@/lib/api'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
 import { DEVICE_VOICE, useRadioVoice } from '@/lib/voices'
 
-export type Listening = 'loading' | 'playing'
+export type Listening = 'loading' | 'playing' | 'paused' | 'ended'
 
 // Same sentence the server voices (newsLine in server/src/lib.ts).
 const spoken = (n: NewsItem) => `${n.title.trim().replace(/[\s.…]+$/, '')}.${n.source ? ` From ${n.source}.` : ''}`
 
 /**
- * Reads one headline at a time: Otto's voice from the server, or the phone's voice when Otto's is off,
- * unavailable, or slow to start. Stops when the screen loses focus.
+ * Reads one headline of `list` at a time: Otto's voice from the server, or the phone's voice when Otto's is off,
+ * unavailable, or slow to start. Pause, next and previous move within `list`. Stops when the screen loses focus.
  */
-export function useHeadline(ids: string[]) {
+export function useHeadline(ids: string[], list: NewsItem[]) {
   const radioVoice = useRadioVoice()
   const phoneVoice = useVoice().data
   const player = useAudioPlayer(null)
   const status = useAudioPlayerStatus(player)
   const [now, setNow] = useState<{ item: NewsItem; phone: boolean } | null>(null)
+  const [paused, setPaused] = useState(false)
+  // Finished: kept (paused at the end) so an open transcript stays; play reads it again.
+  const [ended, setEnded] = useState(false)
   const url = now && !now.phone && radioVoice.id !== DEVICE_VOICE ? newsLineUrl(ids, now.item.id, radioVoice.id) : null
   const onPhone = !!now && !url
+  const item = now?.item
 
-  const stop = useCallback(() => setNow(null), [])
+  const play = useCallback((n: NewsItem | undefined) => {
+    setPaused(false)
+    setEnded(false)
+    setNow(n ? { item: n, phone: false } : null)
+  }, [])
+  const stop = useCallback(() => play(undefined), [play])
   useFocusEffect(useCallback(() => stop, [stop]))
 
   useEffect(() => {
     if (!url) return
     player.replace({ uri: url })
-    player.play()
-    // A clip that never starts (rate limit, TTS down, offline): the phone reads it instead.
-    const t = setTimeout(() => {
-      if (!player.playing) setNow((n) => n && { ...n, phone: true })
-    }, 10_000)
     return () => {
-      clearTimeout(t)
       try {
         player.pause()
       } catch {}
     }
   }, [player, url])
+  useEffect(() => {
+    if (!url) return
+    try {
+      if (paused) player.pause()
+      else player.play()
+    } catch {}
+    if (paused) return
+    // A clip that never starts (rate limit, TTS down, offline): the phone reads it instead.
+    const t = setTimeout(() => {
+      if (!player.playing) setNow((n) => (n && !n.phone ? { ...n, phone: true } : n))
+    }, 10_000)
+    return () => clearTimeout(t)
+  }, [player, url, paused])
 
   useEffect(() => {
     const sub = player.addListener('playbackStatusUpdate', (s) => {
-      if (s.didJustFinish) setNow(null)
+      if (s.didJustFinish) {
+        setPaused(true)
+        setEnded(true)
+      }
       // Otto's clip failed to load (story gone, TTS down): the phone reads it now instead of after the timeout.
       else if (s.error) setNow((n) => (n && !n.phone ? { ...n, phone: true } : n))
     })
     return () => sub.remove()
   }, [player])
 
-  const item = now?.item
+  // The phone's voice cannot pause on Android, so pausing stops it and resuming reads the headline again.
   useEffect(() => {
-    if (!onPhone || !item) return
+    if (!onPhone || !item || paused) return
     let cancelled = false
     Speech.stop()
     Speech.speak(spoken(item), {
@@ -69,7 +102,9 @@ export function useHeadline(ids: string[]) {
       rate: SPEECH_DEFAULTS.rate,
       pitch: SPEECH_DEFAULTS.pitch,
       onDone: () => {
-        if (!cancelled) setNow(null)
+        if (cancelled) return
+        setPaused(true)
+        setEnded(true)
       },
       onError: () => {
         if (!cancelled) setNow(null)
@@ -79,68 +114,252 @@ export function useHeadline(ids: string[]) {
       cancelled = true
       Speech.stop()
     }
-  }, [onPhone, item, phoneVoice])
+  }, [onPhone, item, phoneVoice, paused])
 
-  const state: Listening | null = !now ? null : onPhone || status.playing ? 'playing' : 'loading'
+  const at = item ? list.findIndex((n) => n.id === item.id) : -1
+  const state: Listening | null = !now
+    ? null
+    : ended
+      ? 'ended'
+      : paused
+        ? 'paused'
+        : onPhone || status.playing
+          ? 'playing'
+          : 'loading'
   return {
-    now: item ? { item, state: state!, byOtto: !onPhone } : null,
+    now: item
+      ? {
+          item,
+          state: state!,
+          byOtto: !onPhone,
+          prev: at > 0 ? () => play(list[at - 1]) : undefined,
+          next: at >= 0 && at < list.length - 1 ? () => play(list[at + 1]) : undefined,
+          togglePause: () => {
+            if (ended) {
+              setEnded(false)
+              if (!onPhone) player.seekTo(0).catch(() => {})
+            }
+            setPaused((p) => !p)
+          },
+        }
+      : null,
     stop,
     /** Plays this headline, or stops it if it is the one playing. */
-    toggle: (n: NewsItem) => setNow((cur) => (cur?.item.id === n.id ? null : { item: n, phone: false })),
-    stateOf: (n: NewsItem) => (item?.id === n.id ? state : null),
+    toggle: (n: NewsItem) => play(item?.id === n.id ? undefined : n),
+    stateOf: (n: NewsItem) => (item?.id === n.id && state !== 'ended' ? state : null),
   }
 }
 
-/** The bar that says which headline is playing, and stops it. */
-export function HeadlinePlayer({ now, onStop }: { now: ReturnType<typeof useHeadline>['now']; onStop: () => void }) {
-  if (!now) return null
-  const caption =
-    now.state === 'loading' ? "Getting Otto's voice…" : now.byOtto ? 'Otto is reading' : 'Your phone is reading'
+type Now = NonNullable<ReturnType<typeof useHeadline>['now']>
+
+const caption = (now: Now) =>
+  now.state === 'loading'
+    ? "Getting Otto's voice…"
+    : now.state === 'paused'
+      ? 'Paused'
+      : now.state === 'ended'
+        ? 'Finished'
+      : now.byOtto
+        ? 'Otto is reading'
+        : 'Your phone is reading'
+
+// Bar heights at rest; the wave scales them while the headline plays and settles when it pauses.
+const MINI_BARS = [8, 14, 20, 12, 16]
+const SHEET_BARS = [8, 16, 28, 20, 12, 32, 22, 10, 18, 36, 22, 14, 26, 16, 30, 12, 22, 34, 18, 10, 26, 16, 28, 20]
+
+function Bar({ h, index, phase, color }: { h: number; index: number; phase: SharedValue<number>; color: string }) {
+  const wave = useAnimatedStyle(() => {
+    const a = phase.get()
+    return { transform: [{ scaleY: 1 + Math.sin(a) * Math.cos(a + index * 0.85) * 0.45 }] }
+  })
+  return <Animated.View style={[{ width: 3, height: h, borderRadius: 2, backgroundColor: color }, wave]} />
+}
+
+/** Rhythm bars: they move only while a headline plays. */
+function Rhythm({ playing, bars, color }: { playing: boolean; bars: number[]; color: string }) {
+  const reduced = useReducedMotion()
+  const phase = useSharedValue(0)
+  useEffect(() => {
+    if (playing && !reduced) {
+      phase.set(withRepeat(withTiming(Math.PI * 2, { duration: 1400, easing: Easing.linear }), -1, false))
+      return () => cancelAnimation(phase)
+    }
+    phase.set(withTiming(0, { duration: 160, reduceMotion: ReduceMotion.System }))
+  }, [phase, playing, reduced])
   return (
-    <Animated.View
-      entering={FadeInDown.duration(220)}
-      exiting={FadeOutDown.duration(160)}
-      style={styles.bar}
-      accessibilityLiveRegion="polite"
+    <View style={styles.rhythm} accessible={false}>
+      {bars.map((h, i) => (
+        <Bar key={i} h={h} index={i} phase={phase} color={color} />
+      ))}
+    </View>
+  )
+}
+
+function Round({
+  icon,
+  label,
+  onPress,
+  size = 40,
+  bg,
+  color,
+}: {
+  icon: typeof Play
+  label: string
+  onPress?: () => void
+  size?: number
+  bg: string
+  color: string
+}) {
+  return (
+    <PressFeedback
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !onPress }}
+      hitSlop={6}
+      style={[
+        styles.round,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: bg, opacity: onPress ? 1 : 0.35 },
+      ]}
     >
-      <View style={styles.icon}>
-        {now.state === 'loading' ? (
-          <ActivityIndicator size="small" color={C.text} />
-        ) : (
-          <I icon={Headphones} size={18} color={C.text} />
-        )}
-      </View>
-      <View style={styles.copy}>
-        <T v="caption" color={CAPTION} numberOfLines={1}>
-          {caption}
-        </T>
-        <T v="bodyB" color={C.onPrimary} numberOfLines={1}>
-          {now.item.title}
-        </T>
-      </View>
+      <I icon={icon} size={size > 60 ? 26 : 18} color={color} fill={color} />
+    </PressFeedback>
+  )
+}
+
+/** The bar that says which headline is playing; tap it for the transcript and every control. */
+export function HeadlinePlayer({ now, onStop }: { now: ReturnType<typeof useHeadline>['now']; onStop: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ended = now?.state === 'ended'
+  useEffect(() => {
+    if (ended && !open) onStop()
+  }, [ended, open, onStop])
+  if (!now) return null
+  const paused = now.state === 'paused' || ended
+  return (
+    <>
       <PressFeedback
-        onPress={onStop}
+        onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel="Stop reading"
-        hitSlop={8}
-        style={styles.stop}
+        accessibilityLabel={`${caption(now)}: ${now.item.title}. Open the transcript`}
+        style={styles.bar}
       >
-        <I icon={Square} size={14} color={C.onPrimary} fill={C.onPrimary} />
+        <View style={styles.icon}>
+          {now.state === 'loading' ? (
+            <ActivityIndicator size="small" color={C.text} />
+          ) : (
+            <Rhythm playing={now.state === 'playing'} bars={MINI_BARS} color={C.text} />
+          )}
+        </View>
+        <View style={styles.copy} accessibilityLiveRegion="polite">
+          <T v="caption" color={CAPTION} numberOfLines={1}>
+            {caption(now)}
+          </T>
+          <T v="bodyB" color={C.onPrimary} numberOfLines={1}>
+            {now.item.title}
+          </T>
+        </View>
+        <Round
+          icon={paused ? Play : Pause}
+          label={paused ? 'Resume' : 'Pause'}
+          onPress={now.togglePause}
+          bg={ON_DARK}
+          color={C.onPrimary}
+        />
+        <Round icon={SkipForward} label="Next headline" onPress={now.next} bg={ON_DARK} color={C.onPrimary} />
       </PressFeedback>
-    </Animated.View>
+      <HeadlineSheet now={now} visible={open} onClose={() => setOpen(false)} onStop={onStop} />
+    </>
+  )
+}
+
+function HeadlineSheet({
+  now,
+  visible,
+  onClose,
+  onStop,
+}: {
+  now: Now
+  visible: boolean
+  onClose: () => void
+  onStop: () => void
+}) {
+  const { bottom } = useSafeAreaInsets()
+  const paused = now.state === 'paused' || now.state === 'ended'
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <PressFeedback haptic={false} onPress={onClose} accessibilityLabel="Close" style={styles.backdrop} />
+      <Animated.View
+        entering={SlideInDown.duration(260).easing(Easing.out(Easing.cubic))}
+        style={[styles.sheet, { paddingBottom: bottom + 12 }]}
+      >
+        <View style={styles.grabber} />
+        <T v="captionB" color={C.muted} accessibilityLiveRegion="polite">
+          {caption(now)}
+        </T>
+        {!!now.item.imageUrl && <NewsImage uri={now.item.imageUrl} style={styles.picture} />}
+        <View style={styles.transcript}>
+          <T v="captionB" color={C.muted}>
+            Transcript
+          </T>
+          <T v="h2">{spoken(now.item)}</T>
+          <T v="caption" color={C.muted}>
+            {ago(now.item.publishedAt)}
+          </T>
+        </View>
+        <PressFeedback
+          onPress={() => WebBrowser.openBrowserAsync(now.item.url)}
+          accessibilityRole="link"
+          style={styles.read}
+        >
+          <T v="bodyB">Read article</T>
+        </PressFeedback>
+        <View style={styles.sheetRhythm}>
+          {now.state === 'loading' ? (
+            <ActivityIndicator color={C.text} />
+          ) : (
+            <Rhythm playing={now.state === 'playing'} bars={SHEET_BARS} color={C.text} />
+          )}
+        </View>
+        <View style={styles.controls}>
+          <Round icon={SkipBack} label="Previous headline" onPress={now.prev} size={52} bg={C.fill} color={C.text} />
+          <Round
+            icon={paused ? Play : Pause}
+            label={paused ? 'Resume' : 'Pause'}
+            onPress={now.togglePause}
+            size={68}
+            bg={C.primary}
+            color={C.onPrimary}
+          />
+          <Round icon={SkipForward} label="Next headline" onPress={now.next} size={52} bg={C.fill} color={C.text} />
+        </View>
+        <PressFeedback
+          onPress={() => {
+            onClose()
+            onStop()
+          }}
+          accessibilityRole="button"
+          style={styles.stopText}
+        >
+          <T v="bodyB" color={C.muted}>
+            Stop reading
+          </T>
+        </PressFeedback>
+      </Animated.View>
+    </Modal>
   )
 }
 
 const CAPTION = 'rgba(255, 255, 255, 0.72)'
+const ON_DARK = 'rgba(255, 255, 255, 0.14)'
 
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    paddingLeft: 10,
-    paddingRight: 12,
+    gap: 10,
+    padding: 10,
     borderRadius: 24,
     backgroundColor: C.primary,
     boxShadow: '0 6px 18px rgba(0, 0, 0, 0.16)',
@@ -154,12 +373,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   copy: { flex: 1, gap: 1 },
-  stop: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  round: { alignItems: 'center', justifyContent: 'center' },
+  rhythm: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0, 0, 0, 0.32)' },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    gap: 16,
+    paddingTop: 10,
+    paddingHorizontal: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: C.bg,
+  },
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.fill },
+  picture: { width: '100%', aspectRatio: 16 / 9, borderRadius: 20 },
+  transcript: { gap: 6 },
+  read: {
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: C.fill,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  sheetRhythm: { height: 40, alignItems: 'center', justifyContent: 'center' },
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 28 },
+  stopText: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
 })

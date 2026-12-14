@@ -41,7 +41,6 @@ export default function News() {
   const nq = useNews(ids)
   const { data: items = [], isLoading, isError, dataUpdatedAt } = nq
   const refresh = useRefresh()
-  const headline = useHeadline(ids)
 
   const stories = useMemo<Story[]>(() => {
     const d = dq.data
@@ -73,6 +72,11 @@ export default function News() {
     }
     return BUCKETS.filter((b) => g.get(b)?.length).map((b) => [b, g.get(b)!] as const)
   }, [items, dataUpdatedAt])
+  // Next and previous follow the list as it is shown.
+  const headline = useHeadline(
+    ids,
+    groups.flatMap(([, list]) => list),
+  )
 
   // The story's source article: its picture, outlet and asset.
   const sourceOf = (s: Story): NewsItem | undefined =>

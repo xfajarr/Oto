@@ -36,11 +36,11 @@ export default function AssetScreen() {
   const aq = useAsset(id)
   const { data: a, isLoading, isError } = aq
   const nq = useNews([id])
-  const headline = useHeadline([id])
   // A general or old headline can read like current news about this asset.
   const news = (nq.data ?? []).filter(
     (n) => n.assetId === id && nq.dataUpdatedAt - Date.parse(n.publishedAt) < NEWS_MAX_AGE_MS,
   )
+  const headline = useHeadline([id], news.slice(0, 4))
   // Keep the portfolio cache warm for Buy while viewing an asset.
   usePortfolio(wallet.account?.address)
   const [tf, setTf] = useState<Range>('1W')
