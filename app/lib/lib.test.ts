@@ -6,6 +6,7 @@ import { resolveVoiceId } from './voices-resolve'
 import { chunkText, rankVoices } from './voice-rank'
 import { outToTokens, quoteDrift, tooMuchImpact, usdToUsdcUnits, USDC_MINT, type Quote } from './jupiter'
 import { confirmSignature, type SignatureStatus } from './confirm'
+import { todayLine } from './today'
 import { heldIds, lineAudioUrl, type PortfolioResponse } from './api'
 
 import { ottoTake, rangeDelta } from './take'
@@ -255,5 +256,18 @@ describe('brief ids and line audio', () => {
     expect(lineAudioUrl([], undefined, 0, 'aura2:iris')).toBeNull()
     delete process.env.EXPO_PUBLIC_API_URL
     expect(lineAudioUrl([], 42, 0, 'aura2:iris')).toBeNull()
+  })
+})
+
+describe('todayLine', () => {
+  it('signs dollars and percent', () => {
+    expect(todayLine(98.77, -1.23)).toBe('−$1.23 (−1.2%) today')
+    expect(todayLine(101, 1)).toBe('+$1.00 (+1.0%) today')
+  })
+  it('keeps the percent sign when the dollar move rounds to zero', () => {
+    expect(todayLine(1, -0.002)).toBe('−0.2% today')
+  })
+  it('shows a dash when the change is unknown', () => {
+    expect(todayLine(1, NaN)).toBe('— today')
   })
 })

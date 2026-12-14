@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { OttoArt } from '@/components/OttoArt'
 import { Enter } from '@/components/ui'
 import { C, F } from '@/constants/theme'
+import { todayLine } from '@/lib/today'
 
 export const BALANCE_CARD_HEIGHT = 240
 
@@ -17,12 +18,7 @@ export function BalanceCard({
   hasHoldings: boolean
 }) {
   const balance = '$' + total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const previous = total - changeUsd
-  const changePct = previous > 0 ? (changeUsd / previous) * 100 : 0
-  const sign = Math.abs(changeUsd) >= 0.005 ? (changeUsd < 0 ? '−' : '+') : ''
-  const today = Number.isFinite(changeUsd)
-    ? `${sign}$${Math.abs(changeUsd).toFixed(2)} (${sign}${Math.abs(changePct).toFixed(1)}%) today`
-    : '— today'
+  const today = todayLine(total, changeUsd)
   const listening = connected && total !== 0 && hasHoldings
 
   return (

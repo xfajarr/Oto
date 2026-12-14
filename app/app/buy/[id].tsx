@@ -402,9 +402,11 @@ export default function Buy() {
               ))}
             </View>
 
-            <T v="caption" color={C.muted}>
-              You need a little SOL (about $1) in your wallet to pay the network fee.
-            </T>
+            {(!portfolio || portfolio.sol < 0.005) && (
+              <T v="caption" color={C.muted}>
+                You need a little SOL (about $1) in your wallet to pay the network fee.
+              </T>
+            )}
             {!!quoteError && (
               <Animated.View
                 entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}

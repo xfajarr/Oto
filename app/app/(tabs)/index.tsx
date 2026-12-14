@@ -113,7 +113,7 @@ export default function Home() {
             ) : (
               <HomeAction icon={Wallet} label="Connect wallet" onPress={connect} />
             )}
-            <HomeAction icon={Play} label="Today’s brief" onPress={() => router.push('/radio')} play />
+            <HomeAction icon={Play} label="Radio" onPress={() => router.push('/radio')} play />
           </View>
 
           <View style={styles.holdings}>

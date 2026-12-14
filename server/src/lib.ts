@@ -27,10 +27,13 @@ export function toIso(v: unknown): string {
 
 export type NewsItem = { id: string; assetId: string | null; title: string; source: string; url: string; publishedAt: string; imageUrl?: string | null }
 const httpsUrl = (u: unknown) => (typeof u === 'string' && /^https:\/\/\S+$/.test(u) ? u : null)
+// ponytail: outlets whose every picture is their own logo; add one when it shows up as a repeated thumbnail.
+const LOGO_ONLY = new Set(['Lookonchain', 'PANews (EN)'])
+export const logoOnly = (source: string) => LOGO_ONLY.has(source)
 // /news rows
 export function parseNews(rows: any[], assetId: string | null): NewsItem[] {
   return (rows ?? []).filter(r => r?.title && r?.url).map(r => ({
-    id: r.url, assetId, title: r.title, source: r.source_name ?? '', url: r.url, publishedAt: toIso(r.posted_at), imageUrl: httpsUrl(r.image),
+    id: r.url, assetId, title: r.title, source: r.source_name ?? '', url: r.url, publishedAt: toIso(r.posted_at), imageUrl: logoOnly(r.source_name ?? '') ? null : httpsUrl(r.image),
   }))
 }
 /** An article's og:image (or twitter:image), in either attribute order. */
