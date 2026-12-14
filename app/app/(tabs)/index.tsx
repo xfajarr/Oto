@@ -1,4 +1,3 @@
-import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { Play, Plus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
@@ -80,12 +79,9 @@ export default function Home() {
       refreshing={refresh.refreshing}
     >
       <View style={styles.header}>
-        <Image
-          source={require('@/assets/brand/enso.svg')}
-          style={styles.logo}
-          contentFit="contain"
-          accessibilityLabel="Oto"
-        />
+        <T v="h1" accessibilityRole="header" style={styles.title}>
+          Home
+        </T>
         <PressFeedback
           onPress={() => router.navigate('/profile')}
           accessibilityRole="button"
@@ -167,10 +163,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  logo: {
-    width: 40,
-    height: 40,
-  },
+  title: { fontSize: 28, lineHeight: 36, includeFontPadding: false },
   profile: {
     width: 44,
     height: 44,

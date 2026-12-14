@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import Animated, {
   Easing,
+  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -9,6 +10,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated'
+import Svg, { Ellipse } from 'react-native-svg'
 import { OttoArt } from '@/components/OttoArt'
 import { T } from '@/components/ui'
 import { C } from '@/constants/theme'
@@ -27,19 +29,18 @@ export function useSlow(active: boolean, ms = 600) {
   return active && slow
 }
 
-function Ripple({ width }: { width: number }) {
+// A water ring that grows out from under Otto and fades; `delay` staggers the second ring.
+function Ripple({ t, delay }: { t: SharedValue<number>; delay: number }) {
+  const style = useAnimatedStyle(() => {
+    const p = (t.get() + delay) % 1
+    return { opacity: 0.8 * (1 - p), transform: [{ scale: 0.4 + 0.6 * p }] }
+  })
   return (
-    <View
-      style={{
-        position: 'absolute',
-        bottom: 0,
-        width,
-        height: 16,
-        borderRadius: 8,
-        borderWidth: 2,
-        borderColor: C.fill,
-      }}
-    />
+    <Animated.View style={[{ position: 'absolute', bottom: 0 }, style]}>
+      <Svg width={180} height={28}>
+        <Ellipse cx={90} cy={14} rx={88} ry={12} stroke={C.sky} strokeWidth={2} fill="none" />
+      </Svg>
+    </Animated.View>
   )
 }
 
@@ -68,6 +69,12 @@ export function OttoLoader({
     )
   }, [reduced, y])
   const bob = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }))
+  // Ripples run only while the loader is on screen.
+  const t = useSharedValue(reduced ? 0.5 : 0)
+  useEffect(() => {
+    if (reduced) return
+    t.set(withRepeat(withTiming(1, { duration: 2400, easing: Easing.linear }), -1, false))
+  }, [reduced, t])
   return (
     <View
       accessible
@@ -75,9 +82,9 @@ export function OttoLoader({
       accessibilityLabel={caption ?? 'Loading'}
       style={{ alignItems: 'center', gap: 12 }}
     >
-      <View style={{ width: 160, height: size + 24, alignItems: 'center', justifyContent: 'flex-end' }}>
-        <Ripple width={150} />
-        <Ripple width={100} />
+      <View style={{ width: 180, height: size + 24, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <Ripple t={t} delay={0} />
+        {!reduced && <Ripple t={t} delay={0.5} />}
         <Animated.View style={[{ marginBottom: 8 }, bob]}>
           <OttoArt size={size} pose={phones ? 'listen' : 'sleep'} />
         </Animated.View>
