@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURATED } from '../src/assets'
-import { briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, ttsCacheUrl } from '../src/lib'
+import { briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, trustedOnchain, ttsCacheUrl } from '../src/lib'
 import worker from '../src/index'
 
 describe('request bounds', () => {
@@ -33,6 +33,16 @@ describe('request bounds', () => {
     expect(lineAt(segs, -1)).toBeNull()
     expect(lineAt(segs, 1.5)).toBeNull()
     expect(lineAt(segs, NaN)).toBeNull()
+  })
+})
+
+describe('trustedOnchain', () => {
+  it('divides by the multiplier and trusts only deep pools that agree with the aggregate', () => {
+    expect(trustedOnchain(200, 2, 300_000, 101)).toBe(100)
+    expect(trustedOnchain(200, 2, 100_000, 100)).toBeNull() // shallow pools
+    expect(trustedOnchain(200, 2, 300_000, 90)).toBeNull() // 11% off the aggregate
+    expect(trustedOnchain(200, 2, 300_000, undefined)).toBeNull()
+    expect(trustedOnchain(0, 1, 300_000, 100)).toBeNull()
   })
 })
 
