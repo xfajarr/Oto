@@ -42,10 +42,10 @@ export function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     if (!ready || reduce) return
     const rise = { duration: 360, easing: Easing.out(Easing.cubic) }
-    otto.set(withSpring(1, { damping: 21, stiffness: 180 }))
+    otto.set(withSpring(1, { mass: 1, damping: 22, stiffness: 180 }))
     word.set(withDelay(260, withTiming(1, rise)))
     line.set(withDelay(380, withTiming(1, rise)))
-    stamp.set(withDelay(STAMP_AT, withSpring(1, { damping: 11, stiffness: 240 })))
+    stamp.set(withDelay(STAMP_AT, withSpring(1, { mass: 1, damping: 18, stiffness: 240 })))
     const tap = setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}), STAMP_AT + 60)
     return () => clearTimeout(tap)
   }, [ready, reduce, otto, word, line, stamp])

@@ -141,7 +141,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
   useEffect(() => {
     shown.set(withTiming(active < 0 ? 0 : 1, { duration: 200, reduceMotion: ReduceMotion.System }))
     if (active >= 0)
-      position.set(withSpring(active, { damping: 22, stiffness: 260, reduceMotion: ReduceMotion.System }))
+      position.set(withSpring(active, { mass: 1, damping: 24, stiffness: 260, reduceMotion: ReduceMotion.System }))
   }, [active, position, shown])
   const pill = useAnimatedStyle(() => ({
     opacity: shown.get(),
