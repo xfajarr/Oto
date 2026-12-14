@@ -631,16 +631,29 @@ app.post('/v1/buy/execute', async c => {
   const body = (await c.req.json().catch(() => null)) as { requestId?: unknown; signedTransaction?: unknown } | null
   const requestId = String(body?.requestId ?? '')
   const hit = requestId ? await (caches as any).default.match(orderCache(requestId)) : undefined
-  if (!hit) return c.json({ error: 'order_expired' }, 404)
+  if (!hit) {
+    console.warn('buy execute rejected: order_expired', requestId.slice(0, 8))
+    return c.json({ error: 'order_expired' }, 404)
+  }
   const order = (await hit.json()) as { message: string; taker: string }
   let parsed: ReturnType<typeof parseTx>, tx: Uint8Array
   try {
     tx = fromB64(String(body?.signedTransaction ?? ''))
     parsed = parseTx(tx)
-  } catch { return c.json({ error: 'invalid_transaction' }, 400) }
-  if (!sameBytes(parsed.message, fromB64(order.message))) return c.json({ error: 'transaction_changed' }, 400)
+  } catch {
+    console.warn('buy execute rejected: invalid_transaction', requestId.slice(0, 8))
+    return c.json({ error: 'invalid_transaction' }, 400)
+  }
+  if (!sameBytes(parsed.message, fromB64(order.message))) {
+    // The wallet changed what it signed (added instructions, a new blockhash...): the payer must not sign that.
+    console.warn('buy execute rejected: transaction_changed', requestId.slice(0, 8), `sent ${parsed.message.length} bytes, ordered ${fromB64(order.message).length}`)
+    return c.json({ error: 'transaction_changed' }, 400)
+  }
   const takerSlot = parsed.signers.indexOf(order.taker)
-  if (takerSlot < 0 || parsed.signature(takerSlot).every(b => b === 0)) return c.json({ error: 'not_signed' }, 400)
+  if (takerSlot < 0 || parsed.signature(takerSlot).every(b => b === 0)) {
+    console.warn('buy execute rejected: not_signed', requestId.slice(0, 8))
+    return c.json({ error: 'not_signed' }, 400)
+  }
   await sponsorLimit(c, order.taker)
   const signed = await cosign(tx, await feePayer(c.env.FEE_PAYER_SECRET))
   await (caches as any).default.delete(orderCache(requestId))
@@ -650,6 +663,7 @@ app.post('/v1/buy/execute', async c => {
     body: JSON.stringify({ signedTransaction: toB64(signed), requestId }),
   })
   const out: any = await r.json().catch(() => null)
+  console.log('buy execute:', out?.status, out?.code ?? '', out?.signature?.slice(0, 12) ?? '')
   if (out?.status === 'Success') await countSponsored(c, order.taker)
   else console.error('buy execute:', r.status, out?.code, out?.error)
   return c.json({ status: out?.status ?? 'Failed', signature: out?.signature ?? null, code: out?.code ?? null, error: out?.error ?? null }, r.ok ? 200 : 502)
