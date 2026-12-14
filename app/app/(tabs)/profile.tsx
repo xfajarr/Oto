@@ -1,11 +1,9 @@
 import Clipboard from '@react-native-clipboard/clipboard'
-import { useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import {
   Check,
   ChevronRight,
-  Code,
   Copy,
   FileText,
   Info,
@@ -28,12 +26,9 @@ import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Attribution, Enter, I, Screen, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useWalletActivity } from '@/lib/activity'
-import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
-import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { useRadioVoice } from '@/lib/voices'
 import { useSkrName } from '@/lib/skr'
-import { walletLogLines } from '@/lib/wallet-log'
 
 const HOW = [
   'Otto reads you a one-minute Morning Radio about what you own.',
@@ -136,17 +131,14 @@ function Rows({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function Profile() {
-  const qc = useQueryClient()
   const router = useRouter()
   const { bottom } = useSafeAreaInsets()
   const wallet = useSeekerWallet()
   const address = wallet.account?.address
   const { data: portfolio } = usePortfolio(address)
   const { items: activity } = useWalletActivity(address)
-  const { data: demoBuy = 'off' } = useDemoBuy()
   const radioVoice = useRadioVoice()
   const [copied, setCopied] = useState(false)
-  const [dev, setDev] = useState(false)
   const [showHow, setShowHow] = useState(false)
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const skrName = useSkrName(address).data
@@ -220,9 +212,6 @@ export default function Profile() {
           pill={{ text: radioVoice.voice?.label ?? 'On-device', tone: 'info' }}
           onPress={() => router.push('/voices')}
         />
-        {__DEV__ && dev && (
-          <Row icon={Code} iconColor={RADIO_ICON} label="Voice lab" onPress={() => router.push('/voice-lab')} />
-        )}
       </Rows>
 
       <Rows title="About">
@@ -242,31 +231,6 @@ export default function Profile() {
           </Pressable>
         </Modal>
         <Row icon={Info} label="Not financial advice" />
-        {/* Wallet log and test tools: dev builds only. */}
-        {__DEV__ && (
-          <Row icon={Code} label="Developer" pill={{ text: dev ? 'Hide' : 'Show' }} onPress={() => setDev((v) => !v)} />
-        )}
-        {__DEV__ && dev && (
-          // Every wallet step and error since the app opened; also in release builds, where there is no console.
-          <Row
-            icon={Code}
-            label="Wallet log"
-            sub={walletLogLines().slice(-6).join('\n') || 'Nothing yet. Connect a wallet to see its steps.'}
-            pill={{ text: 'Copy' }}
-            onPress={() => Clipboard.setString(walletLogLines().join('\n'))}
-          />
-        )}
-        {__DEV__ && dev && (
-          <>
-            <Row icon={Code} label="Replay intro" onPress={() => resetOnboarding(qc)} />
-            <Row
-              icon={Code}
-              label="Demo buys"
-              pill={{ text: demoBuy, tone: demoBuy === 'off' ? 'muted' : 'warn' }}
-              onPress={() => cycleDemoBuy(qc, demoBuy)}
-            />
-          </>
-        )}
         {address && (
           <Row
             icon={LogOut}
