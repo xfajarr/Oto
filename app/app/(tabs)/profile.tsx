@@ -37,6 +37,7 @@ import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
 import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { useRadioVoice } from '@/lib/voices'
+import { markVerified, useVerifiedAddress, walletErrorText } from '@/lib/verified'
 import { isWalletCancel } from '@/lib/wallet-error'
 
 const HOW = [
@@ -155,6 +156,9 @@ export default function Profile() {
   const [showActivity, setShowActivity] = useState(false)
   const [showHow, setShowHow] = useState(false)
   const [verify, setVerify] = useState<'idle' | 'busy' | 'done' | 'cancelled' | 'failed'>('idle')
+  const verifiedAddress = useVerifiedAddress().data
+  // Signed in at connect (or verified before) on this phone: no need to ask again.
+  const verified = verify === 'done' || (!!address && verifiedAddress === address)
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const sol = portfolio?.sol
@@ -175,8 +179,10 @@ export default function Profile() {
     try {
       await wallet.signMessages(new TextEncoder().encode(`Verify my wallet for Oto\n${address}`))
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+      await markVerified(qc, address)
       setVerify('done')
     } catch (e) {
+      console.warn('wallet verify:', walletErrorText(e))
       const cancel = isWalletCancel(e)
       Haptics.notificationAsync(
         cancel ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Error,
@@ -214,14 +220,14 @@ export default function Profile() {
         <Rows title="Wallet">
           <Row icon={Plus} iconColor={C.up} label="Add funds" onPress={() => router.push('/receive')} />
           <Row
-            icon={verify === 'done' ? Check : ShieldCheck}
+            icon={verified ? Check : ShieldCheck}
             iconColor={WALLET_ICON}
             label="Verify wallet"
             sub={
-              verify === 'done'
+              verified
                 ? 'Signed. Your wallet works with Oto.'
                 : verify === 'cancelled'
-                  ? 'Cancelled. Tap to try again.'
+                  ? 'Your wallet declined. Tap to try again.'
                   : verify === 'failed'
                     ? "Couldn't reach your wallet. Tap to try again."
                     : 'Sign a free message. No funds needed.'
@@ -229,11 +235,11 @@ export default function Profile() {
             pill={
               verify === 'busy'
                 ? { text: 'Waiting…', tone: 'info' }
-                : verify === 'done'
+                : verified
                   ? { text: 'Verified', tone: 'good' }
                   : undefined
             }
-            onPress={verifyWallet}
+            onPress={verified ? undefined : verifyWallet}
           />
           {!!portfolio?.skr?.amount && (
             <Row

@@ -5,6 +5,8 @@ import { Client, createDefaultClient, SolanaCluster } from '@wallet-ui/react-nat
 import { toUint8Array } from 'js-base64'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { confirmSignature, type TxOutcome } from '@/lib/confirm'
+import { markVerified, walletErrorText } from '@/lib/verified'
+import { isWalletCancel } from '@/lib/wallet-error'
 
 export interface SeekerWalletAccount {
   address: Address
@@ -71,9 +73,20 @@ export function SeekerWalletProvider({
       account,
       chain,
       client,
+      // Sign-In-With-Solana: one wallet prompt connects and proves the wallet is yours, so there is no separate
+      // verify step. A wallet without sign-in gets a plain connect.
       async connect() {
-        const next = await (await seeker()).connect()
+        const s = await seeker()
+        let signedIn: string | null = null
+        try {
+          signedIn = (await s.signIn({ statement: 'Sign in to Oto. Free, and it moves no funds.' })).address
+        } catch (e) {
+          console.warn('wallet sign-in:', walletErrorText(e))
+          if (isWalletCancel(e)) throw e
+        }
+        const next = (signedIn && (await s.restore())) || (await s.connect())
         await setAuthorization(next)
+        if (signedIn) await markVerified(queryClient, signedIn)
         return toAccount(next)!
       },
       confirmTransaction: (sig) =>
@@ -81,6 +94,7 @@ export function SeekerWalletProvider({
       async disconnect() {
         await (await seeker()).disconnect()
         await setAuthorization(null)
+        await markVerified(queryClient, null)
       },
       identity,
       async sendSerializedTransaction(base64Transaction) {
