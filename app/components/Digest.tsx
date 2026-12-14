@@ -102,7 +102,7 @@ export function DigestCard({ digest }: { digest: DigestResponse }) {
       })}
       {digest.source === 'llm' && (
         <T v="caption" color={C.muted}>
-          Summarized by AI from the headlines below
+          Summarized by Otto from the headlines below
         </T>
       )}
     </Card>
