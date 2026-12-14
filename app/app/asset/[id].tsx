@@ -261,7 +261,7 @@ export default function AssetScreen() {
                         hours: a.tradingHours,
                       })}
                     </T>
-                    <Description key={a.id} text={a.explainer.join(' ')} />
+                    <Description key={a.id} text={[a.about, ...a.explainer].filter(Boolean).join(' ')} />
                     <View style={styles.facts}>
                       {facts.map((f, i) => (
                         <Fact key={f.label} {...f} first={i === 0} />

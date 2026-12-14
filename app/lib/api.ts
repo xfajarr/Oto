@@ -28,6 +28,8 @@ export interface AssetDetail extends Asset {
   premiumPct: number | null
   marketOpen?: boolean
   stockUpdatedAt?: string | null
+  /** What the company or fund does (server-written once per token); null until written. */
+  about?: string | null
   explainer: string[]
   stats?: { marketCapUsd: number | null; volume24hUsd: number | null; holders: number | null }
 }
