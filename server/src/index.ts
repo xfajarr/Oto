@@ -613,6 +613,12 @@ async function sponsoredOrder(c: any, taker: string, inputMint: string, outputMi
   let sponsored = true
   let r = await ask(true)
   let o: any = await r.json().catch(() => null)
+  // JupiterZ quotes come from market makers, who now and then have none; one more ask usually finds one.
+  if (!r.ok || !o?.transaction) {
+    await new Promise(done => setTimeout(done, 400))
+    r = await ask(true)
+    o = await r.json().catch(() => null)
+  }
   if (fallback && (!r.ok || !o?.transaction)) {
     sponsored = false
     r = await ask(false)
