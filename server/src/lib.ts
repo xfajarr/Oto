@@ -25,12 +25,18 @@ export function toIso(v: unknown): string {
   return isNaN(d.getTime()) ? '' : d.toISOString().replace('.000Z', 'Z')
 }
 
-export type NewsItem = { id: string; assetId: string | null; title: string; source: string; url: string; publishedAt: string }
+export type NewsItem = { id: string; assetId: string | null; title: string; source: string; url: string; publishedAt: string; imageUrl?: string | null }
+const httpsUrl = (u: unknown) => (typeof u === 'string' && /^https:\/\/\S+$/.test(u) ? u : null)
 // /news rows
 export function parseNews(rows: any[], assetId: string | null): NewsItem[] {
   return (rows ?? []).filter(r => r?.title && r?.url).map(r => ({
-    id: r.url, assetId, title: r.title, source: r.source_name ?? '', url: r.url, publishedAt: toIso(r.posted_at),
+    id: r.url, assetId, title: r.title, source: r.source_name ?? '', url: r.url, publishedAt: toIso(r.posted_at), imageUrl: httpsUrl(r.image),
   }))
+}
+/** An article's og:image (or twitter:image), in either attribute order. */
+export function ogImage(html: string): string | null {
+  const tag = html.match(/<meta\b[^>]*(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*>/i)?.[0]
+  return httpsUrl(tag?.match(/content=["']([^"']+)["']/i)?.[1]?.replace(/&amp;/g, '&'))
 }
 
 /** New York's UTC offset in hours on that instant (-5 in winter, -4 in summer). */

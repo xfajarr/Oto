@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, dedupeNews, type Segment } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
@@ -228,10 +228,23 @@ app.get('/v1/prices', async c => {
 })
 
 // News is cached per asset and composed per request, so a new id set never costs more CoinGecko calls.
-const generalNews = (c: any) => cached<NewsItem[]>(c, 'news1:*', 600, async () =>
-  relevantFirst(dedupeNews(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))))
-const assetNews = (c: any, a: Curated) => cached<NewsItem[]>(c, 'news1:' + a.id, 600, async () =>
-  parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id))
+const generalNews = (c: any) => cached<NewsItem[]>(c, 'news2:*', 600, async () =>
+  withImages(relevantFirst(dedupeNews(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))), 8))
+const assetNews = (c: any, a: Curated) => cached<NewsItem[]>(c, 'news2:' + a.id, 600, async () =>
+  withImages(parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id), 2))
+// Rows CoinGecko sends without an image borrow the article's og:image.
+// ponytail: capped per list (8 general, 2 per asset) to stay under the Worker's subrequest limit; raise on a paid plan.
+async function withImages(items: NewsItem[], max: number): Promise<NewsItem[]> {
+  let left = max
+  return Promise.all(items.map(async n => {
+    if (n.imageUrl || left-- <= 0) return n
+    try {
+      const r = await fetch(n.url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; OtoBot/1.0)' }, signal: AbortSignal.timeout(2500) })
+      if (!r.ok || !r.headers.get('content-type')?.includes('html')) return n
+      return { ...n, imageUrl: ogImage((await r.text()).slice(0, 300_000)) }
+    } catch { return n }
+  }))
+}
 async function news(c: any, assets: Curated[]): Promise<NewsItem[]> {
   if (!assets.length) return (await generalNews(c)).slice(0, 20)
   const per = await Promise.all(assets.map(a => assetNews(c, a)))
