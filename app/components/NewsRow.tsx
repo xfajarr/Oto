@@ -9,7 +9,7 @@ import { C } from '@/constants/theme'
 import { ago, I, Logo, T } from '@/components/ui'
 import type { Asset, NewsItem } from '@/lib/api'
 
-/** Article picture that fades in; the fallback stays underneath while it loads and if it never does. */
+/** Article picture that fades in; the fallback shows while it loads and stays if it never does. */
 export function NewsImage({
   uri,
   style,
@@ -19,18 +19,21 @@ export function NewsImage({
   style: StyleProp<ViewStyle>
   fallback?: ReactNode
 }) {
-  const [failed, setFailed] = useState<string | null>(null)
+  const [state, setState] = useState<{ uri: string; ok: boolean } | null>(null)
+  const ok = state && state.uri === uri ? state.ok : undefined
   return (
     <View style={[styles.image, style]}>
-      {fallback ?? <I icon={Newspaper} color={C.muted} />}
-      {!!uri && failed !== uri && (
+      {/* Hidden once loaded: a transparent picture would show it through. */}
+      {!ok && (fallback ?? <I icon={Newspaper} color={C.muted} />)}
+      {!!uri && ok !== false && (
         <Image
           source={{ uri }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           cachePolicy="memory-disk"
           transition={220}
-          onError={() => setFailed(uri)}
+          onLoad={() => setState({ uri, ok: true })}
+          onError={() => setState({ uri, ok: false })}
           accessible={false}
         />
       )}

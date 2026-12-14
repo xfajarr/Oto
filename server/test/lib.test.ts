@@ -30,6 +30,7 @@ describe('parsing', () => {
   it('news keeps an https image and drops anything else', () => {
     expect(parseNews([{ ...newsRows[0], image: 'https://img.test/a.jpg' }], null)[0].imageUrl).toBe('https://img.test/a.jpg')
     expect(parseNews([{ ...newsRows[0], image: 'javascript:alert(1)' }], null)[0].imageUrl).toBeNull()
+    expect(parseNews([{ ...newsRows[0], image: 'https://img.test/logo.png', source_name: 'Lookonchain' }], null)[0].imageUrl).toBeNull()
   })
   it('og:image in either attribute order, with &amp; decoded', () => {
     expect(ogImage('<meta property="og:image" content="https://a.test/x.jpg?w=1&amp;h=2">')).toBe('https://a.test/x.jpg?w=1&h=2')
