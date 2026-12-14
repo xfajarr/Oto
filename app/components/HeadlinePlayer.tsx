@@ -1,7 +1,6 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
-import { useFocusEffect } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import * as Speech from 'expo-speech'
-import * as WebBrowser from 'expo-web-browser'
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react-native'
 import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native'
@@ -18,7 +17,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { NewsImage } from '@/components/NewsRow'
+import { NewsImage, openArticle } from '@/components/NewsRow'
 import { PressFeedback } from '@/components/PressFeedback'
 import { ago, I, T } from '@/components/ui'
 import { C } from '@/constants/theme'
@@ -286,6 +285,7 @@ function HeadlineSheet({
   onStop: () => void
 }) {
   const { bottom } = useSafeAreaInsets()
+  const router = useRouter()
   const paused = now.state === 'paused' || now.state === 'ended'
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -309,7 +309,10 @@ function HeadlineSheet({
           </T>
         </View>
         <PressFeedback
-          onPress={() => WebBrowser.openBrowserAsync(now.item.url)}
+          onPress={() => {
+            onClose()
+            openArticle(router, now.item)
+          }}
           accessibilityRole="link"
           style={styles.read}
         >

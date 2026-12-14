@@ -1,12 +1,11 @@
 import { useRouter } from 'expo-router'
-import * as WebBrowser from 'expo-web-browser'
 import { Play } from 'lucide-react-native'
 import { type ReactNode, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
 import { HeadlinePlayer, useHeadline } from '@/components/HeadlinePlayer'
-import { NewsImage, NewsRow } from '@/components/NewsRow'
+import { NewsImage, NewsRow, openArticle } from '@/components/NewsRow'
 import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Bone, Shimmer } from '@/components/Skeleton'
@@ -89,9 +88,7 @@ export default function News() {
     if (assetId) return () => router.push(`/asset/${assetId}`)
     const url = s.url
     if (url)
-      return () => {
-        void WebBrowser.openBrowserAsync(url)
-      }
+      return () => openArticle(router, { url, source: s.source ?? sourceOf(s)?.source })
   }
   const [lead, ...more] = stories
 

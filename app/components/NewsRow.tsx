@@ -1,5 +1,5 @@
 import { Image } from 'expo-image'
-import * as WebBrowser from 'expo-web-browser'
+import { useRouter } from 'expo-router'
 import { ActivityIndicator, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { AudioLines, Headphones, Newspaper } from 'lucide-react-native'
 import { type ReactNode, useState } from 'react'
@@ -8,6 +8,10 @@ import { C } from '@/constants/theme'
 import { ago, I, Logo, Parts, T } from '@/components/ui'
 import type { Listening } from '@/components/HeadlinePlayer'
 import type { Asset, NewsItem } from '@/lib/api'
+
+/** Opens a news article on its own page inside the app. */
+export const openArticle = (router: ReturnType<typeof useRouter>, n: { url: string; source?: string }) =>
+  router.push({ pathname: '/article', params: { url: n.url, source: n.source ?? '' } })
 
 /** Article picture that fades in; the fallback shows while it loads and stays if it never does. */
 export function NewsImage({
@@ -54,12 +58,13 @@ export function NewsRow({
   /** Plays or stops this headline; without it there is no listen button. */
   onListen?: (item: NewsItem) => void
 }) {
+  const router = useRouter()
   return (
     <PressFeedback
       style={styles.row}
       accessibilityRole="link"
       accessibilityLabel={`Open story: ${item.title}`}
-      onPress={() => WebBrowser.openBrowserAsync(item.url)}
+      onPress={() => openArticle(router, item)}
     >
       <View style={styles.copy}>
         <T v="bodyB" numberOfLines={3} style={styles.title}>
