@@ -36,6 +36,7 @@ import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
 import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { useRadioVoice } from '@/lib/voices'
+import { useSkrName } from '@/lib/skr'
 import { walletLogLines } from '@/lib/wallet-log'
 
 const HOW = [
@@ -154,6 +155,7 @@ export default function Profile() {
   const [showActivity, setShowActivity] = useState(false)
   const [showHow, setShowHow] = useState(false)
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
+  const skrName = useSkrName(address).data
   const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const sol = portfolio?.sol
   const lowSol = sol !== undefined && sol < LOW_SOL
@@ -174,6 +176,7 @@ export default function Profile() {
           <View style={styles.avatar}>
             <UserRound size={40} fill="#B4B8BF" strokeWidth={0} />
           </View>
+          {!!skrName && <T v="h2">{skrName}</T>}
           {address ? (
             <PressFeedback
               onPress={copy}
