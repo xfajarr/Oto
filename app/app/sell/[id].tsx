@@ -49,13 +49,10 @@ export default function Sell() {
   const name = a?.name.replace(' xStock', '') ?? 'asset'
   const units = (holding?.amount ?? 0) * fraction
   const value = (holding?.valueUsd ?? units * price) * (holding ? fraction : 1)
-  // Jupiter builds no order under about $2, the same floor as free buys.
-  const minUsd = sponsor?.minUsd ?? 2
-  const tooSmall = value < minUsd
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
   async function confirm() {
-    if (!a || !holding || !wallet.account || tooSmall) return
+    if (!a || !holding || !wallet.account) return
     setBusy(true)
     setCancelled(false)
     setNotice('')
@@ -97,7 +94,10 @@ export default function Sell() {
         return
       }
       const m = String((e as Error)?.message ?? '')
-      setFailed(/free buys are used up/i.test(m) ? m : 'Something went wrong. Please try again.')
+      // No route at all, usually for a very small amount: say so on the sheet instead of a failure screen.
+      if (/no_order|failed to get quotes/i.test(m))
+        setNotice(`Jupiter has no route to sell this amount of ${a?.symbol ?? 'it'} right now. Try a larger share.`)
+      else setFailed(/free buys are used up/i.test(m) ? m : 'Something went wrong. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -145,7 +145,8 @@ export default function Sell() {
   const details: [string, string][] = [
     ['You sell', `${units.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${a?.symbol ?? ''}`],
     ['You get', `≈ ${usd(value)} USDC`],
-    ['Network fee', sponsor?.available ? 'Free, Oto pays' : 'Paid in SOL'],
+    // Oto pays where Jupiter has a gasless route; small or thinly traded sales fall back to the wallet's SOL.
+    ['Network fee', sponsor?.available ? 'Free when Oto can pay' : 'Paid in SOL'],
     ['Route', 'Jupiter'],
   ]
 
@@ -219,11 +220,6 @@ export default function Sell() {
               ))}
             </View>
 
-            {tooSmall && !!holding && (
-              <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
-                {`Sales start at $${minUsd}. Pick a larger share.`}
-              </T>
-            )}
             {!!notice && (
               <T v="caption" color={C.down} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
                 {notice}
@@ -238,7 +234,7 @@ export default function Sell() {
             )}
             <PrimaryButton
               label={busy ? 'Waiting for your wallet…' : 'Approve in wallet'}
-              disabled={busy || !holding || tooSmall}
+              disabled={busy || !holding}
               onPress={confirm}
               style={{ minHeight: 56, borderRadius: 28 }}
             />
