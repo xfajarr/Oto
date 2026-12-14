@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
 import { base58Decode, cosign, feePayer, fromB64, parseTx, sameBytes, toB64 } from './sponsor'
 export { PriceStream } from './stream'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, parseTrade, balanceWeek, type Trade, dedupeNews, type Segment } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, parseTrade, balanceWeek, companyAbout, type Trade, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string; FEE_PAYER_SECRET?: string; PRICES?: DurableObjectNamespace; DB?: D1Database }
@@ -158,6 +158,20 @@ const holders = (c: any, a: Curated) => cached<number | null>(c, 'holders:' + a.
   try { return (await cg(c.env, `/onchain/networks/solana/tokens/${a.mint}/info`))?.data?.attributes?.holders?.count ?? null } catch { return null }
 })
 
+// What the company or fund behind a token does (companyAbout), written once per token and kept in KV for good. Waits
+// at most 6 s on the first view; null until one is written.
+async function aboutOf(c: any, a: Curated): Promise<string | null> {
+  const kv: Kv | undefined = c.env.OTO_KV
+  const key = 'about:v1:' + a.id
+  const stored: { text: string } | null = await kv?.get(key, 'json').catch(() => null)
+  if (stored?.text) return stored.text
+  const p = pickProvider(c.env)
+  if (!p) return null
+  const text = await Promise.race([companyAbout(a.name, a.symbol, a.kind, p), new Promise<null>(r => setTimeout(() => r(null), 6000))])
+  if (text) await kv?.put(key, JSON.stringify({ text })).catch(() => {})
+  return text
+}
+
 app.get('/v1/assets/:id', async c => {
   const a = await findAsset(c, c.req.param('id'))
   const m = a && (await marketsWithChange(c))[a.id]
@@ -169,7 +183,7 @@ app.get('/v1/assets/:id', async c => {
     referencePriceUsd: stock, premiumPct: stock ? (m.priceUsd / stock - 1) * 100 : null, stockUpdatedAt: info?.stockUpdatedAt ?? null,
     marketOpen: usMarketOpen(new Date()),
     stats: { marketCapUsd: m.marketCapUsd, volume24hUsd: m.volume24hUsd, holders: await holders(c, a) },
-    explainer: ISSUERS[a.issuer].explainer(a) }, attribution: ATTRIBUTION })
+    about: await aboutOf(c, a), explainer: ISSUERS[a.issuer].explainer(a) }, attribution: ATTRIBUTION })
 })
 
 const chartPoints = (c: any, a: Curated, tf: Tf) => cached(c, `chart:${a.id}:${tf}`, TFS[tf].ttl, async () => {

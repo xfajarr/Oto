@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURATED } from '../src/assets'
-import { balanceWeek, changeFromLine, briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, parseTrade, trustedOnchain, ttsCacheUrl } from '../src/lib'
+import { balanceWeek, changeFromLine, companyAbout, briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, parseTrade, trustedOnchain, ttsCacheUrl } from '../src/lib'
 import worker from '../src/index'
 
 describe('request bounds', () => {
@@ -51,6 +51,17 @@ describe('parseTrade', () => {
     expect(parseTrade(buy, '7GyhUnKw2NAjTv9NmpAT3H6VXg7cFHzKA3TFnpiXEAFC', assets)).toBeNull()
     expect(parseTrade({ ...buy, meta: { ...buy.meta, err: { InstructionError: [0, 'x'] } } }, wallet, assets)).toBeNull()
     expect(parseTrade(buy, wallet, new Map())).toBeNull()
+  })
+})
+
+describe('companyAbout', () => {
+  const p = { name: 'router', key: 'k', base: 'https://x', chatModel: 'm', ttsModel: '', voice: '' } as any
+  const reply = (content: string) => (async () => new Response(JSON.stringify({ choices: [{ message: { content } }] }))) as any
+  it('keeps a plain description and drops unknown or advice-like answers', async () => {
+    const ok = 'Riot Platforms mines bitcoin in large data centers in the United States. It also builds and runs the power systems those centers use.'
+    expect(await companyAbout('Riot Platforms xStock', 'RIOTx', 'stock', p, reply(ok))).toBe(ok)
+    expect(await companyAbout('X xStock', 'Xx', 'stock', p, reply('UNKNOWN'))).toBeNull()
+    expect(await companyAbout('X xStock', 'Xx', 'stock', p, reply('X makes chips for phones and cars. Many people think you should buy it now.'))).toBeNull()
   })
 })
 

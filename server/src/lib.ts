@@ -431,6 +431,23 @@ const post = (p: Provider, path: string, body: object, f: typeof fetch = fetch) 
   method: 'POST', body: JSON.stringify(adapt(p, body)),
   headers: { 'content-type': 'application/json', authorization: `Bearer ${p.key}`, 'user-agent': 'oto-server/1.0' } })
 
+/**
+ * Two plain sentences on what the company or fund behind a token does, for the token's About section. Facts only:
+ * an answer that is too long, too short or reads like advice is dropped (null).
+ */
+export async function companyAbout(name: string, symbol: string, kind: string, p: Provider, f?: typeof fetch): Promise<string | null> {
+  const subject = name.replace(/ xStock$/, '')
+  try {
+    const r = await post(p, '/chat/completions', { model: p.chatModel, temperature: 0.2, max_tokens: 160, messages: [
+      { role: 'system', content: 'You write short, neutral descriptions for a beginner investing app. Plain English, no jargon, no numbers that change (prices, revenue, market cap), no opinions, no advice. If you do not know the company or fund, reply with exactly: UNKNOWN' },
+      { role: 'user', content: `In two short sentences, what does ${subject} do? (It is a ${kind === 'etf' ? 'fund' : kind}; the token ${symbol} tracks it.) Describe ${subject} itself, not the token.` }] }, f)
+    if (!r.ok) return null
+    const text = String(((await r.json()) as any).choices?.[0]?.message?.content ?? '').replace(/\s+/g, ' ').trim()
+    if (text.length < 30 || text.length > 420 || /UNKNOWN|\b(buy|sell|invest in|should|recommend)\b/i.test(text)) return null
+    return text
+  } catch { return null }
+}
+
 export async function llmDigest(news: NewsItem[], ctx: string[], p: Provider, f?: typeof fetch): Promise<Bullet[] | null> {
   try {
     const { system, user } = digestPrompt(news, ctx)
