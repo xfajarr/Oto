@@ -1,10 +1,11 @@
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
+import { base58Decode, cosign, feePayer, fromB64, parseTx, sameBytes, toB64 } from './sponsor'
 import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
-type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
+type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string; FEE_PAYER_SECRET?: string }
 const CG = 'https://pro-api.coingecko.com/api/v3'
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'
@@ -547,5 +548,96 @@ async function voiceBrief(c: any) {
     await kv.delete(mark).catch(() => {}) // let the next minute retry this hour
   }
 }
+
+// Gasless buys: Oto's fee payer (FEE_PAYER_SECRET) pays the SOL fees and rent, so USDC alone buys from $1.
+// The server orders from Jupiter Swap V2 with itself as payer and keeps the message; the payer signs only that exact
+// message once the user's wallet has signed it. Daily caps keep the payer's SOL from being drained.
+const BUY_MIN_USD = 1
+const BUY_MAX_USD = 250
+const SPONSORED_PER_WALLET_DAY = 10
+const SPONSORED_PER_DAY = 200
+const JUP_V2 = 'https://api.jup.ag/swap/v2'
+const jupHeaders = (env: Env): Record<string, string> => (env.JUPITER_API_KEY ? { 'x-api-key': env.JUPITER_API_KEY } : {})
+const orderCache = (id: string) => new Request('https://cache.oto.local/buy/' + encodeURIComponent(id))
+const utcDay = () => new Date().toISOString().slice(0, 10)
+const isAddress = (a: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a) && base58Decode(a).length === 32
+
+async function sponsoredToday(c: any, taker: string) {
+  const kv: Kv | undefined = c.env.OTO_KV, d = utcDay()
+  const [mine, all] = await Promise.all([kv?.get(`sp:${d}:${taker}`, 'json').catch(() => 0), kv?.get(`sp:${d}`, 'json').catch(() => 0)])
+  return { mine: Number(mine ?? 0), all: Number(all ?? 0) }
+}
+async function sponsorLimit(c: any, taker: string) {
+  const used = await sponsoredToday(c, taker)
+  if (used.mine >= SPONSORED_PER_WALLET_DAY || used.all >= SPONSORED_PER_DAY)
+    throw new HTTPException(429, { res: Response.json({ error: 'sponsor_limit', message: 'Free buys are used up for today. You can still buy with a little SOL for the fee.' }, { status: 429 }) })
+}
+async function countSponsored(c: any, taker: string) {
+  const kv: Kv | undefined = c.env.OTO_KV, d = utcDay(), used = await sponsoredToday(c, taker)
+  await Promise.all([
+    kv?.put(`sp:${d}:${taker}`, String(used.mine + 1), { expirationTtl: 2 * 86400 }),
+    kv?.put(`sp:${d}`, String(used.all + 1), { expirationTtl: 2 * 86400 }),
+  ]).catch(() => {})
+}
+
+app.get('/v1/buy/sponsor', async c => {
+  if (!c.env.FEE_PAYER_SECRET) return c.json({ available: false })
+  const payer = await feePayer(c.env.FEE_PAYER_SECRET)
+  return c.json({ available: true, payer: payer.address, minUsd: BUY_MIN_USD, maxUsd: BUY_MAX_USD })
+})
+
+// { taker, assetId, usd } -> a Jupiter order paying usd USDC for the asset, with Oto as fee payer.
+app.post('/v1/buy/order', async c => {
+  if (!c.env.FEE_PAYER_SECRET) return c.json({ error: 'sponsor_unavailable' }, 503)
+  const body = (await c.req.json().catch(() => null)) as { taker?: unknown; assetId?: unknown; usd?: unknown } | null
+  const taker = String(body?.taker ?? ''), usd = Number(body?.usd)
+  if (!isAddress(taker)) return c.json({ error: 'invalid_taker' }, 400)
+  if (!(usd >= BUY_MIN_USD && usd <= BUY_MAX_USD)) return c.json({ error: 'invalid_amount' }, 400)
+  const asset = (await universe(c)).find(a => a.id === body?.assetId)
+  if (!asset) return c.json({ error: 'unknown_asset' }, 404)
+  await sponsorLimit(c, taker)
+  const payer = await feePayer(c.env.FEE_PAYER_SECRET)
+  const q = new URLSearchParams({ inputMint: USDC, outputMint: asset.mint, amount: String(Math.round(usd * 1e6)), taker, payer: payer.address, slippageBps: '100' })
+  const r = await fetch(`${JUP_V2}/order?${q}`, { headers: jupHeaders(c.env) })
+  const o: any = await r.json().catch(() => null)
+  if (!r.ok || !o?.transaction || !o?.requestId) {
+    console.error('buy order:', r.status, o?.router, o?.errorCode, o?.errorMessage ?? o?.error)
+    return c.json({ error: 'no_order', code: o?.errorCode ?? null, message: o?.errorMessage ?? o?.error ?? null }, 502)
+  }
+  const { message, signers } = parseTx(fromB64(o.transaction))
+  if (!signers.includes(payer.address) || !signers.includes(taker)) return c.json({ error: 'not_sponsored' }, 502)
+  await (caches as any).default.put(orderCache(o.requestId), new Response(JSON.stringify({ message: toB64(message), taker }), { headers: { 'cache-control': 'max-age=180' } }))
+  return c.json({ requestId: o.requestId, transaction: o.transaction, outAmount: o.outAmount, priceImpact: o.priceImpact ?? null, router: o.router ?? null })
+})
+
+// { requestId, signedTransaction } -> the payer co-signs the order it built (byte for byte) and Jupiter sends it.
+app.post('/v1/buy/execute', async c => {
+  if (!c.env.FEE_PAYER_SECRET) return c.json({ error: 'sponsor_unavailable' }, 503)
+  const body = (await c.req.json().catch(() => null)) as { requestId?: unknown; signedTransaction?: unknown } | null
+  const requestId = String(body?.requestId ?? '')
+  const hit = requestId ? await (caches as any).default.match(orderCache(requestId)) : undefined
+  if (!hit) return c.json({ error: 'order_expired' }, 404)
+  const order = (await hit.json()) as { message: string; taker: string }
+  let parsed: ReturnType<typeof parseTx>, tx: Uint8Array
+  try {
+    tx = fromB64(String(body?.signedTransaction ?? ''))
+    parsed = parseTx(tx)
+  } catch { return c.json({ error: 'invalid_transaction' }, 400) }
+  if (!sameBytes(parsed.message, fromB64(order.message))) return c.json({ error: 'transaction_changed' }, 400)
+  const takerSlot = parsed.signers.indexOf(order.taker)
+  if (takerSlot < 0 || parsed.signature(takerSlot).every(b => b === 0)) return c.json({ error: 'not_signed' }, 400)
+  await sponsorLimit(c, order.taker)
+  const signed = await cosign(tx, await feePayer(c.env.FEE_PAYER_SECRET))
+  await (caches as any).default.delete(orderCache(requestId))
+  const r = await fetch(`${JUP_V2}/execute`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...jupHeaders(c.env) },
+    body: JSON.stringify({ signedTransaction: toB64(signed), requestId }),
+  })
+  const out: any = await r.json().catch(() => null)
+  if (out?.status === 'Success') await countSponsored(c, order.taker)
+  else console.error('buy execute:', r.status, out?.code, out?.error)
+  return c.json({ status: out?.status ?? 'Failed', signature: out?.signature ?? null, code: out?.code ?? null, error: out?.error ?? null }, r.ok ? 200 : 502)
+})
 
 export default { fetch: app.fetch, scheduled }
