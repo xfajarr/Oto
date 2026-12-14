@@ -11,17 +11,17 @@ import { GLIDE } from '@/components/ui'
 import { scheduleOnRN } from 'react-native-worklets'
 import { C, F } from '@/constants/theme'
 
-const ASK_SIZE = 56
-const PILL_WIDTH = 56
-const BAR_TOP = 12
+// A floating rounded bar: the tabs in one white pill, Otto in his own circle beside it.
+const BAR_HEIGHT = 64
+const BAR_GAP = 10 // above the screen's bottom edge, and the scroll room above the bar
+const BUBBLE_INSET = 6
+const BUBBLE_MAX = 84
 const INACTIVE = '#8A8A8E'
-
-const MIN_BAR_HEIGHT = 104
 // Shorter than the shared glide: the screen waits for it.
 const TAB_GLIDE = { ...GLIDE, duration: 260 }
 
 export function tabBarHeight(bottomInset: number) {
-  return Math.max(MIN_BAR_HEIGHT, 1 + BAR_TOP + ASK_SIZE + bottomInset)
+  return BAR_HEIGHT + BAR_GAP * 2 + bottomInset
 }
 
 const ICONS = { index: House, discover: Search, news: Newspaper, profile: UserRound }
@@ -45,8 +45,8 @@ function Lit({ pos, index, children }: { pos: SharedValue<number>; index: number
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const router = useRouter()
   const [width, setWidth] = useState(0)
-  const tabWidth = width / state.routes.length
-  const pillWidth = Math.min(PILL_WIDTH, tabWidth)
+  const tabWidth = (width - 8) / state.routes.length // inside the 4px side padding
+  const pillWidth = Math.min(BUBBLE_MAX, tabWidth - 4)
   // The glide starts on the tap itself, so a screen that is slow to mount can't hold the pill back.
   const pos = useSharedValue(state.index)
   useEffect(() => {
@@ -55,13 +55,13 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
 
   return (
     <View
+      pointerEvents="box-none"
       style={[
         styles.bar,
         {
-          height: tabBarHeight(insets.bottom),
-          paddingBottom: insets.bottom,
-          paddingLeft: 12 + insets.left,
-          paddingRight: 24 + insets.right,
+          paddingBottom: insets.bottom + BAR_GAP,
+          paddingLeft: 16 + insets.left,
+          paddingRight: 16 + insets.right,
         },
       ]}
     >
@@ -118,7 +118,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
         accessibilityLabel="Ask Otto"
         style={styles.ask}
       >
-        <OttoArt pose="head" size={ASK_SIZE} />
+        <OttoArt pose="head" size={BAR_HEIGHT} />
       </PressFeedback>
     </View>
   )
@@ -132,46 +132,50 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 1,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: C.bg,
-    borderTopWidth: 1,
-    borderTopColor: C.fill,
-    paddingTop: BAR_TOP,
+    alignItems: 'center',
+    gap: 10,
   },
   tabs: {
     flex: 1,
+    height: BAR_HEIGHT,
     flexDirection: 'row',
-    paddingTop: 2,
+    paddingHorizontal: 4,
+    borderRadius: BAR_HEIGHT / 2,
+    borderWidth: 1,
+    borderColor: C.fill,
+    backgroundColor: C.card,
+    // Lifts the bar off the content it floats over.
+    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
   },
   tab: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
   },
-  tabFace: { alignItems: 'center', gap: 4 },
+  tabFace: { alignItems: 'center', justifyContent: 'center', gap: 2 },
   icon: {
-    height: 32,
+    height: 28,
     justifyContent: 'center',
   },
   label: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 14,
     includeFontPadding: false,
   },
   pill: {
     position: 'absolute',
-    top: 2,
-    left: 0,
-    height: 32,
-    borderRadius: 16,
+    top: BUBBLE_INSET - 1,
+    left: 4,
+    height: BAR_HEIGHT - BUBBLE_INSET * 2,
+    borderRadius: (BAR_HEIGHT - BUBBLE_INSET * 2) / 2,
     backgroundColor: C.fill,
   },
   ask: {
-    width: ASK_SIZE,
-    height: ASK_SIZE,
-    borderRadius: ASK_SIZE / 2,
+    width: BAR_HEIGHT,
+    height: BAR_HEIGHT,
+    borderRadius: BAR_HEIGHT / 2,
     overflow: 'hidden',
     backgroundColor: C.sky,
+    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
   },
 })

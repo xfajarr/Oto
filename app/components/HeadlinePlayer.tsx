@@ -342,7 +342,7 @@ function HeadlineSheet({
           accessibilityRole="button"
           style={styles.stopText}
         >
-          <T v="bodyB" color={C.muted}>
+          <T v="bodyB" color={C.down}>
             Stop reading
           </T>
         </PressFeedback>
@@ -400,5 +400,11 @@ const styles = StyleSheet.create({
   },
   sheetRhythm: { height: 40, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 28 },
-  stopText: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  stopText: {
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(207, 58, 58, 0.1)', // C.down at 10%
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 })
