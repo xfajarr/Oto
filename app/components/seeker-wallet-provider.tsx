@@ -124,14 +124,30 @@ export function SeekerWalletProvider({
       },
       async signSerializedTransaction(base64Transaction) {
         connected()
+        const s = await seeker()
+        const sign = async () => fromUint8Array((await s.signTransactions([toUint8Array(base64Transaction)]))[0])
         walletLog('sign tx: start')
         try {
-          const [signed] = await (await seeker()).signTransactions([toUint8Array(base64Transaction)])
+          const signed = await sign()
           walletLog('sign tx: ok')
-          return fromUint8Array(signed)
+          return signed
         } catch (e) {
           walletLog('sign tx: failed', e)
-          throw e
+          // A stale session (made under another identity, or one the wallet no longer honours) is declined without
+          // a prompt: forget it, connect afresh (the wallet asks), and sign once more.
+          if ((e as { code?: unknown })?.code !== 'authorization-declined') throw e
+          await s.disconnect()
+          const next = await s.connect()
+          await setAuthorization(next)
+          walletLog('sign tx: reconnected, retrying')
+          try {
+            const signed = await sign()
+            walletLog('sign tx: ok after reconnect')
+            return signed
+          } catch (e2) {
+            walletLog('sign tx: failed after reconnect', e2)
+            throw e2
+          }
         }
       },
       async signMessages(message) {

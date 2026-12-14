@@ -79,6 +79,9 @@ export default function Buy() {
   // Oto pays the SOL network fee for buys within its range, so USDC alone is enough.
   const sponsor = useSponsor().data
   const sponsored = !!sponsor?.available && amount >= (sponsor.minUsd ?? MIN_USD) && amount <= (sponsor.maxUsd ?? 250)
+  const needSol = sponsor?.available
+    ? `Buys from $${sponsor.minUsd ?? MIN_USD} are free. Under that, you need a little SOL (about $1) for the network fee.`
+    : 'You need a little SOL (about $1) in your wallet to pay the network fee.'
 
   const key = `${id}:${amount}`
   const quote = quoteState?.key === key ? quoteState : null
@@ -126,7 +129,7 @@ export default function Buy() {
           `You have ${portfolio.usdc.toFixed(2)} USDC but this needs ${amount}. Add USDC or pick a smaller amount.`,
         )
       if (!sponsored && portfolio && portfolio.sol < 0.005)
-        throw new Error('You need a little SOL (about $1) in your wallet to pay the network fee.')
+        throw new Error(needSol)
       const account = wallet.account ?? (await wallet.connect())
       let sig: string
       let units: number
@@ -201,9 +204,9 @@ export default function Buy() {
         return
       }
       const msg = String((e as Error)?.message ?? '')
-      const text = /^You (have|need)/.test(msg) ? msg : friendlyError(e)
+      const text = /^(You (have|need)|Buys from)/.test(msg) ? msg : friendlyError(e)
       // A funds shortfall keeps the user on the sheet. Anything else gets the failed screen.
-      if (/^You (have|need)/.test(text)) setError(text)
+      if (/^(You (have|need)|Buys from)/.test(text)) setError(text)
       else setFailed(text)
     } finally {
       setBusy(false)
@@ -427,7 +430,7 @@ export default function Buy() {
 
             {!sponsored && (!portfolio || portfolio.sol < 0.005) && (
               <T v="caption" color={C.muted}>
-                You need a little SOL (about $1) in your wallet to pay the network fee.
+                {needSol}
               </T>
             )}
             {!!quoteError && (
@@ -476,7 +479,7 @@ export default function Buy() {
                 <T v="caption" color={C.down}>
                   {error}
                 </T>
-                {/^You (have|need)/.test(error) && (
+                {/^(You (have|need)|Buys from)/.test(error) && (
                   <Button label="Add funds" variant="secondary" small onPress={() => router.push('/receive')} />
                 )}
               </View>
