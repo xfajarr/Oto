@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { aiDigest, chunkText, concatBytes, isAvailable, listVoices, parseVoice, synthesize, ttsCacheUrl, cleanHeadline, recency, spokenName, spokenPct, spokenUsd, breakingMoves, briefText, change1h, isRelevant, rankRelevant, relevantFirst, llmDigest, newestFor, pickProvider, speak, rulesDigest, validateDigest, withinHours, buildBrief, digestPrompt, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, toIso, lastFridayClose, usMarketOpen, effectiveMultiplier, parseJupPrices, parseMarkets, parseNews, ogImage, parseTokenAccounts, topPoolAddress, weekendMove } from '../src/lib'
+import { aiDigest, chunkText, concatBytes, isAvailable, listVoices, parseVoice, synthesize, ttsCacheUrl, cleanHeadline, recency, spokenName, spokenPct, spokenUsd, breakingMoves, briefText, change1h, isRelevant, rankRelevant, relevantFirst, llmDigest, newestFor, pickProvider, speak, rulesDigest, validateDigest, withinHours, buildBrief, digestPrompt, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, toIso, lastFridayClose, usMarketOpen, effectiveMultiplier, parseJupPrices, parseMarkets, parseNews, ogImage, withSources, parseTokenAccounts, topPoolAddress, weekendMove } from '../src/lib'
 
 // Handwritten fixtures matching documented CoinGecko shapes.
 const marketsRows = [
@@ -31,6 +31,11 @@ describe('parsing', () => {
     expect(parseNews([{ ...newsRows[0], image: 'https://img.test/a.jpg' }], null)[0].imageUrl).toBe('https://img.test/a.jpg')
     expect(parseNews([{ ...newsRows[0], image: 'javascript:alert(1)' }], null)[0].imageUrl).toBeNull()
     expect(parseNews([{ ...newsRows[0], image: 'https://img.test/logo.png', source_name: 'Lookonchain' }], null)[0].imageUrl).toBeNull()
+  })
+  it("digest bullets borrow their first source's outlet and picture", () => {
+    const items = parseNews([{ ...newsRows[0], image: 'https://img.test/a.jpg' }], null)
+    expect(withSources([{ text: 't', newsIds: ['https://x.test/a'] }], items)[0]).toEqual({ text: 't', newsIds: ['https://x.test/a'], source: 'Tree News', imageUrl: 'https://img.test/a.jpg' })
+    expect(withSources([{ text: 't', newsIds: ['nope'] }], items)[0]).toEqual({ text: 't', newsIds: ['nope'] })
   })
   it('og:image in either attribute order, with &amp; decoded', () => {
     expect(ogImage('<meta property="og:image" content="https://a.test/x.jpg?w=1&amp;h=2">')).toBe('https://a.test/x.jpg?w=1&h=2')

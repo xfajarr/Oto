@@ -24,7 +24,7 @@ const FEEDS = [
 ] as const
 const RADIO_BG = '#EAF4FD' // C.sky at ~15%, dark text stays readable on it
 
-type Story = { key: string; text: string; url?: string; breaking?: Breaking }
+type Story = { key: string; text: string; url?: string; breaking?: Breaking; source?: string; imageUrl?: string | null }
 
 export default function News() {
   const router = useRouter()
@@ -53,6 +53,8 @@ export default function News() {
         key: 't-' + i,
         text: b.text,
         url: b.newsIds.find((id) => id.startsWith('http')),
+        source: b.source,
+        imageUrl: b.imageUrl,
       })),
     ]
   }, [dq.data])
@@ -183,12 +185,12 @@ export default function News() {
                   </View>
                 ) : (
                   <T v="caption" color={C.muted} numberOfLines={1}>
-                    {['TL;DR', item?.source].filter(Boolean).join(' · ')}
+                    {['TL;DR', item?.source ?? s.source].filter(Boolean).join(' · ')}
                   </T>
                 )}
               </View>
               <NewsImage
-                uri={item?.imageUrl}
+                uri={item?.imageUrl ?? s.imageUrl}
                 style={styles.thumb}
                 fallback={asset ? <Logo asset={asset} size={36} /> : undefined}
               />
@@ -232,10 +234,13 @@ export default function News() {
 function Hero({ story, item, onPress }: { story: Story; item?: NewsItem; onPress?: () => void }) {
   const byline = story.breaking
     ? (story.breaking.headline?.title ?? 'Tap to see the chart')
-    : item && [item.source, ago(item.publishedAt)].filter(Boolean).join(' · ')
+    : item
+      ? [item.source, ago(item.publishedAt)].filter(Boolean).join(' · ')
+      : story.source
+  const picture = item?.imageUrl ?? story.imageUrl
   const body: ReactNode = (
     <>
-      {!!item?.imageUrl && <NewsImage uri={item.imageUrl} style={styles.heroImage} />}
+      {!!picture && <NewsImage uri={picture} style={styles.heroImage} />}
       <View style={styles.heroCopy}>
         <View style={styles.badges}>
           <Badge label="Top story" strong />

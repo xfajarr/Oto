@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, dedupeNews, type Segment } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
@@ -411,7 +411,7 @@ async function digest(c: any, assets: Curated[]) {
   const m = await markets(c)
   const scope = assets.length ? assets : CURATED // none -> general market news, breaking over the featured assets
   // bullets: cached 30 min per ids set; breaking is recomputed (cheap, 60s-cached inputs)
-  const d = await cached<{ generatedAt: string; source: string; bullets: Bullet[] }>(c, 'digest:' + assets.map(a => a.id).join(','), 1800, async () => {
+  const d = await cached<{ generatedAt: string; source: string; bullets: Bullet[] }>(c, 'digest2:' + assets.map(a => a.id).join(','), 1800, async () => {
     let items = withinHours(await news(c, assets), now)
     if (!items.length && assets.length) items = withinHours(await news(c, []), now) // nothing fresh for these assets -> general news
     const ctx = assets.filter(a => m[a.id]).map(a => { const p = m[a.id].change24hPct
@@ -420,7 +420,7 @@ async function digest(c: any, assets: Curated[]) {
     const p = pickProvider(c.env) // router > DeepInfra > OpenAI > Workers AI (free tier) > rules
     if (items.length && (p || c.env.AI)) await aiLimit(c)
     const llm = !items.length ? null : p ? await llmDigest(items, ctx, p) : c.env.AI ? await aiDigest(items, ctx, c.env.AI) : null
-    return { generatedAt: now.toISOString(), source: llm ? 'llm' : 'rules', bullets: llm ?? rulesDigest(items) }
+    return { generatedAt: now.toISOString(), source: llm ? 'llm' : 'rules', bullets: withSources(llm ?? rulesDigest(items), items) }
   })
   const rows = await Promise.all(scope.filter(a => m[a.id]).map(async a => ({ assetId: a.id, symbol: a.symbol, change24hPct: m[a.id].change24hPct, day: await chartPoints(c, a, '1D') })))
   const breaking = breakingMoves(rows)

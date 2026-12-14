@@ -77,7 +77,7 @@ export interface DigestResponse {
   generatedAt: string
   windowHours: number
   source: 'llm' | 'rules'
-  bullets: { text: string; newsIds: string[] }[]
+  bullets: { text: string; newsIds: string[]; source?: string; imageUrl?: string | null }[]
   breaking: Breaking[]
 }
 export interface BriefResponse {
