@@ -77,13 +77,17 @@ export function BalanceCard({
   )
 }
 
-const LINE_HEIGHT = 84
+const LINE_HEIGHT = 104
 
-/** The past week as one thin line along the bottom of the card; nothing when there is no history to draw. */
+/**
+ * The wallet's past week as a line along the bottom of the card: green if the balance rose over the week, red if it
+ * fell, with a soft fill underneath. Nothing when there is no history to draw.
+ */
 function WeekLine({ points }: { points: number[] }) {
   const [width, setWidth] = useState(0)
   const min = Math.min(...points)
   const span = Math.max(...points) - min
+  const color = points[points.length - 1] >= points[0] ? C.up : C.down
   const d =
     points.length > 1 && width > 0
       ? points
@@ -104,7 +108,8 @@ function WeekLine({ points }: { points: number[] }) {
     >
       {!!d && (
         <Svg width={width} height={LINE_HEIGHT}>
-          <Path d={d} stroke="rgba(255, 255, 255, 0.55)" strokeWidth={2} fill="none" strokeLinejoin="round" />
+          <Path d={`${d}L${width},${LINE_HEIGHT}L0,${LINE_HEIGHT}Z`} fill={color} fillOpacity={0.16} />
+          <Path d={d} stroke={color} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
         </Svg>
       )}
     </View>
@@ -112,7 +117,8 @@ function WeekLine({ points }: { points: number[] }) {
 }
 
 const styles = StyleSheet.create({
-  week: { position: 'absolute', left: 0, right: 0, bottom: 28, height: LINE_HEIGHT },
+  // Down to the card's edge, so the fill under the line meets the bottom (the card clips its rounded corners).
+  week: { position: 'absolute', left: 0, right: 0, bottom: 0, height: LINE_HEIGHT },
   card: {
     height: BALANCE_CARD_HEIGHT,
     borderRadius: BALANCE_CARD_RADIUS,

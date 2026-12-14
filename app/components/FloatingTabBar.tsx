@@ -28,8 +28,6 @@ const OPEN_WIDTH = 124
 const PEEK_EVERY = 6000
 // Eases into place without overshooting: no bounce at the end.
 const SLIDE = { duration: 320, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }
-// Switching screens busies the UI thread; letting the slide run this long first keeps it from freezing midway.
-const NAVIGATE_AFTER_MS = 240
 
 export function tabBarHeight(bottomInset: number) {
   return BAR_HEIGHT + BAR_GAP * 2 + bottomInset
@@ -163,9 +161,10 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
                     tapFeedback()
                     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
                     if (focused || event.defaultPrevented) return
-                    // The slide starts on the tap; the screen follows once it is mostly there.
+                    // The bubble and the screen change together: the slide starts on the tap, the screen one frame later
+                    // so the slide has begun before the new screen mounts.
                     position.set(withTiming(index, SLIDE))
-                    setTimeout(() => navigateToTab(route.key), NAVIGATE_AFTER_MS)
+                    requestAnimationFrame(() => navigateToTab(route.key))
                   }}
                 />
               )
