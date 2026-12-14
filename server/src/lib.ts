@@ -244,7 +244,13 @@ export const changePct = (pts: Point[]) => pts.length > 1 ? (pts[pts.length - 1]
 
 // ---- v3: breaking, digest, audio text ----
 export type Breaking = { assetId: string; symbol: string; kind: 'move'; changePct: number; windowHours: 1 | 24; headline: NewsItem | null }
-export type Bullet = { text: string; newsIds: string[] }
+export type Bullet = { text: string; newsIds: string[]; source?: string; imageUrl?: string | null }
+/** Each bullet carries its first source's outlet and picture, so the app can show them without that story in its list. */
+export const withSources = (bullets: Bullet[], items: NewsItem[]): Bullet[] =>
+  bullets.map(b => {
+    const n = items.find(x => b.newsIds.includes(x.id))
+    return n ? { ...b, source: n.source, imageUrl: n.imageUrl ?? null } : b
+  })
 
 // Change over the last hour: last point vs the latest point at least 1h older (null if the series is shorter).
 export function change1h(pts: Point[]): number | null {
