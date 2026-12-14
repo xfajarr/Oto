@@ -1,4 +1,3 @@
-import { Image } from 'expo-image'
 import type { LucideIcon } from 'lucide-react-native'
 import { Children, Fragment, ReactNode, useEffect, useState } from 'react'
 import Animated, {
@@ -13,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { RefreshControl, ScrollView, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native'
+import { Image, RefreshControl, ScrollView, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
@@ -429,11 +428,12 @@ export function Logo({
       )}
       {url && state !== false && (
         <Image
+          // ponytail: React Native's Image, not expo-image: in the long Discover list expo-image left most logos loading
+          // forever (no load, no error), so they stayed monograms.
           source={{ uri: url }}
           style={{ position: 'absolute', width: size, height: size }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          transition={150}
+          resizeMode="cover"
+          fadeDuration={150}
           onLoad={() => setLoaded({ url, ok: true })}
           onError={() => setLoaded({ url, ok: false })}
           accessibilityLabel={`${asset.symbol} logo`}
@@ -551,10 +551,20 @@ export function Screen({
   )
 }
 
-// Treat an exact 0 like null: a real 24h move is never exactly zero.
+/**
+ * A 24h change as text and tone. A move that rounds to 0.0% (including a token that has not traded) reads "0.0%"
+ * in grey, never "+0.0%" or "−0.0%"; only a missing number is a dash.
+ */
+export function changeText(pct: number | null | undefined): { text: string; tone: 'up' | 'down' | 'flat' | 'none' } {
+  if (pct == null || !Number.isFinite(pct)) return { text: '—', tone: 'none' }
+  const shown = Math.abs(pct).toFixed(1)
+  if (shown === '0.0') return { text: '0.0%', tone: 'flat' }
+  return pct > 0 ? { text: `+${shown}%`, tone: 'up' } : { text: `−${shown}%`, tone: 'down' }
+}
+
 export function Change({ pct }: { pct: number | null | undefined }) {
-  const known = pct != null && pct !== 0
-  const up = !known || pct >= 0
+  const c = changeText(pct)
+  const known = c.tone !== 'none'
   return (
     <View
       style={{
@@ -571,10 +581,10 @@ export function Change({ pct }: { pct: number | null | undefined }) {
           fontSize: 11,
           lineHeight: 14,
           fontVariant: ['tabular-nums'],
-          color: !known ? C.muted : up ? C.up : C.down,
+          color: c.tone === 'up' ? C.up : c.tone === 'down' ? C.down : C.muted,
         }}
       >
-        {known ? `${up ? '+' : '−'}${Math.abs(pct).toFixed(1)}%` : '—'}
+        {c.text}
       </Text>
     </View>
   )

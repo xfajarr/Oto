@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { PressFeedback } from '@/components/PressFeedback'
-import { Logo, T, usd } from '@/components/ui'
+import { changeText, Logo, T, usd } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import type { Asset, Holding } from '@/lib/api'
 
@@ -47,12 +47,11 @@ export function HomeAssetRow({ asset, holding }: { asset: Asset; holding?: Holdi
   const price = usd(holding?.valueUsd ?? asset.priceUsd)
   const amount = holding ? `${holding.amount.toLocaleString('en-US', { maximumFractionDigits: 9 })} ` : ''
   const units = amount + asset.symbol
-  const pct = asset.change24hPct
-  const up = pct != null && pct >= 0
-  const magnitude = pct ? `${Math.abs(pct).toFixed(1)}%` : undefined
-  const change = magnitude ? `${up ? '+' : '−'}${magnitude}` : '—'
-  const changeLabel = magnitude ? `${up ? 'up' : 'down'} ${magnitude} today` : 'no change data'
-  const changeColor = magnitude ? (up ? C.up : C.down) : C.muted
+  const c = changeText(asset.change24hPct)
+  const change = c.text
+  const changeLabel =
+    c.tone === 'none' ? 'no change data' : c.tone === 'flat' ? 'unchanged today' : `${c.tone} ${c.text.slice(1)} today`
+  const changeColor = c.tone === 'up' ? C.up : c.tone === 'down' ? C.down : C.muted
 
   return (
     <PressFeedback
