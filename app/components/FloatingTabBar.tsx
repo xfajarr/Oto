@@ -41,10 +41,15 @@ function TabGlyph({ pos, index, name, focused }: { pos: SharedValue<number>; ind
   return <View style={styles.icon}>{isTab(name) && <TabIcon name={name} focused={focused} on={on} />}</View>
 }
 
-/** The active label fades in as the pill arrives, instead of switching when navigation lands. */
+/** The active label fades in as the pill arrives (and the plain one out, so the two never overlap). */
 function Lit({ pos, index, children }: { pos: SharedValue<number>; index: number; children: ReactNode }) {
   const style = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(pos.get() - index)) }))
-  return <Animated.View style={[StyleSheet.absoluteFill, styles.tabFace, style]}>{children}</Animated.View>
+  // Wider than the plain label it sits on: the heavier weight would otherwise be cut short.
+  return <Animated.View style={[styles.litLabel, style]}>{children}</Animated.View>
+}
+function Unlit({ pos, index, children }: { pos: SharedValue<number>; index: number; children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(pos.get() - index)) }))
+  return <Animated.View style={style}>{children}</Animated.View>
 }
 
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
@@ -98,9 +103,11 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
               <View style={styles.tabFace}>
                 <TabGlyph pos={pos} index={index} name={route.name} focused={focused} />
                 <View>
-                  <Text numberOfLines={1} style={[styles.label, { color: INACTIVE, fontFamily: F.bold }]}>
-                    {label}
-                  </Text>
+                  <Unlit pos={pos} index={index}>
+                    <Text numberOfLines={1} style={[styles.label, { color: INACTIVE, fontFamily: F.bold }]}>
+                      {label}
+                    </Text>
+                  </Unlit>
                   <Lit pos={pos} index={index}>
                     <Text numberOfLines={1} style={[styles.label, { color: C.text, fontFamily: F.black }]}>
                       {label}
@@ -158,6 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabFace: { alignItems: 'center', justifyContent: 'center', gap: 2 },
+  litLabel: { position: 'absolute', top: 0, bottom: 0, left: -24, right: -24, alignItems: 'center' },
   icon: {
     height: 28,
     justifyContent: 'center',
