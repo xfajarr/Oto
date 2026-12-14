@@ -141,7 +141,7 @@ export default function News() {
           {!dq.isLoading && !lead
             ? 'No big stories in the last 24 hours.'
             : dq.data?.source === 'llm'
-              ? 'Summarized by AI from the last 24 hours'
+              ? 'Summarized by Otto from the last 24 hours'
               : 'From the last 24 hours'}
         </T>
       </View>
