@@ -32,6 +32,7 @@ import {
   tooMuchImpact,
 } from '@/lib/jupiter'
 import { isWalletCancel } from '@/lib/wallet-error'
+import { walletLog } from '@/lib/wallet-log'
 
 const PRESETS = [5, 10, 25, 50]
 const MIN_USD = 1
@@ -135,7 +136,9 @@ export default function Buy() {
       let units: number
       if (sponsored) {
         // Gasless: the server orders with Oto as fee payer; the wallet only signs, and Jupiter sends it.
+        walletLog(`buy: order ${a.symbol} $${amount}`)
         const order = await buyOrder({ taker: account.address, assetId: a.id, usd: amount })
+        walletLog('buy: order ok', `${order.requestId.slice(0, 8)} out=${order.outAmount} impact=${order.priceImpact}`)
         units = outToTokens(order.outAmount, a.decimals)
         const floor = (BigInt(quote.raw.outAmount) * BigInt(10_000 - SLIPPAGE_BPS)) / BigInt(10_000)
         const impact = Math.abs(order.priceImpact ?? 0) / 100 > MAX_PRICE_IMPACT
@@ -147,7 +150,9 @@ export default function Buy() {
           return
         }
         const signed = await wallet.signSerializedTransaction(order.transaction)
+        walletLog('buy: execute start', `${signed.length} chars`)
         const result = await buyExecute({ requestId: order.requestId, signedTransaction: signed })
+        walletLog('buy: execute', `${result.status} ${result.signature?.slice(0, 8) ?? ''} ${result.error ?? ''}`)
         if (result.status !== 'Success' || !result.signature) {
           setFailed('The trade did not go through, so your USDC stayed in your wallet. Please try again.')
           return
@@ -198,6 +203,8 @@ export default function Buy() {
       qc.invalidateQueries({ queryKey: ['activity'] })
       setPhase('done')
     } catch (e) {
+      // The friendly screen hides the cause; the wallet log (You > Developer) and logcat keep it.
+      walletLog('buy: failed', e instanceof Error ? `${e.name}: ${e.message}` : String(e))
       if (isWalletCancel(e)) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {})
         setCancelled(true)

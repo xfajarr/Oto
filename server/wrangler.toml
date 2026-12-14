@@ -49,3 +49,9 @@ class_name = "PriceStream"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PriceStream"]
+
+# Workers Logs: keeps console output and each request's line (dashboard > Worker > Logs), so a failure can be read
+# afterwards instead of only while `wrangler tail` runs. invocation_logs needs enabled = true to have any effect.
+[observability.logs]
+enabled = true
+invocation_logs = true
