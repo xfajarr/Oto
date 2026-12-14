@@ -20,7 +20,7 @@ export function UsdcRow({ amount }: { amount: number }) {
       accessibilityLabel={`USDC, ${value}, ready to invest`}
       style={styles.row}
     >
-      <Logo asset={{ kind: 'etf', symbol: 'USDC', logoUrl: USDC_LOGO }} size={48} />
+      <Logo asset={{ kind: 'etf', symbol: 'USDC', logoUrl: USDC_LOGO }} size={LOGO} />
       <View style={styles.identity}>
         <T v="bodyB" numberOfLines={1} style={[styles.mainText, styles.name]}>
           USDC
@@ -62,7 +62,7 @@ export function HomeAssetRow({ asset, holding }: { asset: Asset; holding?: Holdi
       accessibilityLabel={`${name}, ${price}, ${units}, ${changeLabel}`}
       style={styles.row}
     >
-      <Logo asset={asset} size={48} />
+      <Logo asset={asset} size={LOGO} />
       <View style={styles.identity}>
         <T v="bodyB" numberOfLines={1} style={[styles.mainText, styles.name]}>
           {name}
@@ -83,12 +83,16 @@ export function HomeAssetRow({ asset, holding }: { asset: Asset; holding?: Holdi
   )
 }
 
+// Rows read as groups when the space between them is clearly larger than the space inside them:
+// a taller row with a smaller logo, and the value and amount stacked tight on the right.
+const LOGO = 40
+
 const styles = StyleSheet.create({
   row: {
-    height: 72,
+    height: 80,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
   identity: {
     flex: 1,
@@ -101,7 +105,7 @@ const styles = StyleSheet.create({
   },
   mainText: {
     fontSize: 16,
-    lineHeight: 24,
+    lineHeight: 20,
     includeFontPadding: false,
   },
   value: {
@@ -113,7 +117,7 @@ const styles = StyleSheet.create({
   },
   amount: {
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 18,
     includeFontPadding: false,
   },
   number: {
