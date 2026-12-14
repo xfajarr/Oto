@@ -85,6 +85,7 @@ export default function Sell() {
         at: Date.now(),
       }).catch(() => {})
       qc.invalidateQueries({ queryKey: ['activity'] })
+      qc.invalidateQueries({ queryKey: ['wallet-activity'] })
       setDone({ units, usdc, signature: result.signature })
     } catch (e) {
       walletLog('sell: failed', e instanceof Error ? `${e.name}: ${e.message}` : String(e))

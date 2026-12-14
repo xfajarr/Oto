@@ -47,6 +47,38 @@ export function trustedOnchain(price: number, multiplier: number, reserve: numbe
   return ui > 0 && reserve >= 250_000 && aggregated && Math.abs(ui / aggregated - 1) <= 0.02 ? ui : null
 }
 
+export type Trade = { type: 'buy' | 'sell'; assetId: string; symbol: string; name: string; usd: number; signature: string; at: number }
+const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+
+/**
+ * A buy or sale of a known asset in one parsed transaction, read from the wallet's own token balances: the asset up
+ * and USDC down is a buy, the reverse a sale; the USDC change is the amount. Anything else (transfers, failed
+ * transactions, other tokens) is null.
+ */
+export function parseTrade(tx: any, wallet: string, assetsByMint: Map<string, { id: string; symbol: string; name: string }>): Trade | null {
+  if (!tx?.meta || tx.meta.err) return null
+  const delta = new Map<string, number>()
+  const add = (rows: any[] | undefined, sign: 1 | -1) => {
+    for (const b of rows ?? []) {
+      if (b?.owner !== wallet) continue
+      const v = Number(b.uiTokenAmount?.uiAmountString ?? b.uiTokenAmount?.uiAmount ?? 0)
+      delta.set(b.mint, (delta.get(b.mint) ?? 0) + sign * v)
+    }
+  }
+  add(tx.meta.preTokenBalances, -1)
+  add(tx.meta.postTokenBalances, 1)
+  const usdc = delta.get(USDC_MINT) ?? 0
+  for (const [mint, change] of delta) {
+    const asset = assetsByMint.get(mint)
+    if (!asset || !change) continue
+    const type = change > 0 && usdc < 0 ? 'buy' : change < 0 && usdc > 0 ? 'sell' : null
+    if (!type) continue
+    const signature = tx.transaction?.signatures?.[0] ?? ''
+    return { type, assetId: asset.id, symbol: asset.symbol, name: asset.name, usd: Math.abs(usdc), signature, at: Number(tx.blockTime) * 1000 }
+  }
+  return null
+}
+
 /** What Otto says for one headline: the title as a sentence, then its outlet. */
 export const newsLine = (n: Pick<NewsItem, 'title' | 'source'>) => {
   const title = n.title.trim().replace(/[\s.…]+$/, '')

@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import * as Haptics from 'expo-haptics'
+import { useCallback, useMemo, useState } from 'react'
+import { PanResponder, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Animated, {
   Easing,
   cancelAnimation,
@@ -10,13 +11,16 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated'
-import Svg, { Path } from 'react-native-svg'
+import Svg, { Circle, Line, Path } from 'react-native-svg'
 import { OttoArt } from '@/components/OttoArt'
 import { Enter } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import { todayLine } from '@/lib/today'
 
 // The splash lands on this card, so it reads the same numbers.
+// Read only from gesture handlers, never during render.
+const clock = () => Date.now()
+
 export const BALANCE_CARD_HEIGHT = 240
 export const BALANCE_CARD_RADIUS = 40
 export const HOME_HEADER_HEIGHT = 64
@@ -36,8 +40,42 @@ export function BalanceCard({
   /** The wallet's value over the past week, oldest first (lib/week.ts). */
   week?: number[]
 }) {
-  const balance = '$' + total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const today = todayLine(total, changeUsd)
+  // Drag across the card to read the week: the balance and the line under it follow the finger.
+  const [scrub, setScrub] = useState<{ i: number; now: number } | null>(null)
+  const { width: screen } = useWindowDimensions()
+  const n = week.length
+  const pan = useMemo(() => {
+    // The card spans the screen less Home's side margins, so the finger's page x maps straight onto the week.
+    const pick = (pageX: number, now: number) =>
+      setScrub({
+        i: Math.round(Math.min(1, Math.max(0, (pageX - HOME_SIDE) / Math.max(1, screen - HOME_SIDE * 2))) * (n - 1)),
+        now,
+      })
+    return PanResponder.create({
+      // Only a sideways drag reads the line; a vertical one stays with the page's scroll.
+      onMoveShouldSetPanResponder: (_, g) => n > 1 && Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderGrant: (e) => {
+        Haptics.selectionAsync().catch(() => {})
+        pick(e.nativeEvent.pageX, clock())
+      },
+      onPanResponderMove: (e) => setScrub((s) => (s ? { ...s, i: pickIndex(e.nativeEvent.pageX) } : s)),
+      onPanResponderRelease: () => setScrub(null),
+      onPanResponderTerminate: () => setScrub(null),
+      onPanResponderTerminationRequest: () => false,
+    })
+    function pickIndex(pageX: number) {
+      return Math.round(Math.min(1, Math.max(0, (pageX - HOME_SIDE) / Math.max(1, screen - HOME_SIDE * 2))) * (n - 1))
+    }
+  }, [n, screen])
+  const reading = scrub !== null && n > 1
+  const shown = reading ? week[scrub.i] : total
+  const balance = '$' + shown.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  // Points are hourly and end at the moment the drag began.
+  const today = reading
+    ? scrub.i === n - 1
+      ? 'Now'
+      : new Date(scrub.now - (n - 1 - scrub.i) * 3_600_000).toLocaleString('en-US', { weekday: 'short', hour: 'numeric' })
+    : todayLine(total, changeUsd)
   const listening = connected && total !== 0 && hasHoldings
   const reduced = useReducedMotion()
   const breath = useSharedValue(0)
@@ -58,8 +96,8 @@ export function BalanceCard({
 
   return (
     <Enter>
-      <View style={styles.card}>
-        {connected && <WeekLine points={week} />}
+      <View style={styles.card} {...pan.panHandlers}>
+        {connected && <WeekLine points={week} active={reading ? scrub.i : null} />}
         <Animated.View style={[styles.otto, listening ? styles.listening : styles.sleeping, breathe]}>
           <OttoArt pose={listening ? 'listen' : 'sleep'} size={listening ? 164 : 200} />
         </Animated.View>
@@ -83,22 +121,26 @@ const LINE_HEIGHT = 104
  * The wallet's past week as a line along the bottom of the card: green if the balance rose over the week, red if it
  * fell, with a soft fill underneath. Nothing when there is no history to draw.
  */
-function WeekLine({ points }: { points: number[] }) {
+function WeekLine({ points, active }: { points: number[]; active: number | null }) {
   const [width, setWidth] = useState(0)
   const min = Math.min(...points)
   const span = Math.max(...points) - min
   const color = points[points.length - 1] >= points[0] ? C.up : C.down
+  const at = (i: number) => ({
+    x: (i / (points.length - 1)) * width,
+    // A flat week sits mid-height instead of dividing by zero.
+    y: span > 0 ? 6 + (1 - (points[i] - min) / span) * (LINE_HEIGHT - 12) : LINE_HEIGHT / 2,
+  })
   const d =
     points.length > 1 && width > 0
       ? points
-          .map((v, i) => {
-            const x = (i / (points.length - 1)) * width
-            // A flat week sits mid-height instead of dividing by zero.
-            const y = span > 0 ? 6 + (1 - (v - min) / span) * (LINE_HEIGHT - 12) : LINE_HEIGHT / 2
-            return `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`
+          .map((_, i) => {
+            const p = at(i)
+            return `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`
           })
           .join('')
       : ''
+  const mark = active !== null && d ? at(active) : null
   return (
     <View
       pointerEvents="none"
@@ -108,8 +150,14 @@ function WeekLine({ points }: { points: number[] }) {
     >
       {!!d && (
         <Svg width={width} height={LINE_HEIGHT}>
-          <Path d={`${d}L${width},${LINE_HEIGHT}L0,${LINE_HEIGHT}Z`} fill={color} fillOpacity={0.16} />
-          <Path d={d} stroke={color} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          <Path d={`${d}L${width},${LINE_HEIGHT}L0,${LINE_HEIGHT}Z`} fill={color} fillOpacity={0.07} />
+          <Path d={d} stroke={color} strokeOpacity={0.85} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          {mark && (
+            <>
+              <Line x1={mark.x} x2={mark.x} y1={0} y2={LINE_HEIGHT} stroke="rgba(255, 255, 255, 0.75)" strokeWidth={1.5} />
+              <Circle cx={mark.x} cy={mark.y} r={5} fill={color} stroke={C.onPrimary} strokeWidth={2} />
+            </>
+          )}
         </Svg>
       )}
     </View>

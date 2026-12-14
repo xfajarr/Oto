@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
 import { base58Decode, cosign, feePayer, fromB64, parseTx, sameBytes, toB64 } from './sponsor'
 export { PriceStream } from './stream'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, dedupeNews, type Segment } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, parseTrade, type Trade, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string; FEE_PAYER_SECRET?: string; PRICES?: DurableObjectNamespace }
@@ -549,6 +549,24 @@ async function voiceBrief(c: any) {
     await kv.delete(mark).catch(() => {}) // let the next minute retry this hour
   }
 }
+
+// Buys and sales of known assets in the wallet's recent transactions, read from the chain (so history survives a
+// reinstall and includes trades made outside Oto). Newest first; cached per wallet for 30 s.
+app.get('/v1/activity/:wallet', async c => {
+  const wallet = c.req.param('wallet')
+  if (!isAddress(wallet)) return c.json({ error: 'invalid wallet address' }, 400)
+  const items = await cached<Trade[]>(c, 'activity1:' + wallet, 30, async () => {
+    const rpc = c.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com'
+    const call = async (body: unknown) => (await fetch(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json() as Promise<any>
+    const sigs: any[] = (await call({ jsonrpc: '2.0', id: 1, method: 'getSignaturesForAddress', params: [wallet, { limit: 30 }] }))?.result ?? []
+    const ok = sigs.filter(s => !s.err)
+    if (!ok.length) return []
+    const txs: any[] = await call(ok.map((s, id) => ({ jsonrpc: '2.0', id, method: 'getTransaction', params: [s.signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }] })))
+    const byMint = new Map((await universe(c)).map(a => [a.mint, { id: a.id, symbol: a.symbol, name: a.name }]))
+    return (Array.isArray(txs) ? txs : []).flatMap(r => { const t = parseTrade(r?.result, wallet, byMint); return t ? [t] : [] }).sort((a, b) => b.at - a.at)
+  })
+  return c.json({ items })
+})
 
 // Live prices over a WebSocket (src/stream.ts): /v1/stream?ids=a,b upgrades to a socket that receives
 // { id, price, at, source } whenever CoinGecko pushes a trusted onchain price for one of those assets.
