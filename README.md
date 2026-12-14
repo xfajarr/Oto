@@ -69,6 +69,7 @@ the Oto backend with the CoinGecko Pro key, are cached, and are shown with CoinG
 | `GET /simple/price` | One price snapshot for all assets, with `last_updated_at` (20s cache) |
 | `GET /coins/{id}/market_chart` | Charts for 1D, 1W, 1M, 3M, 1Y and all time |
 | `GET /onchain/simple/networks/solana/token_price/{mints}` | Live onchain price on the asset page (10s), with pool reserves |
+| WebSocket `OnchainSimpleTokenPrice` | Pushes each onchain price update to the asset page while someone is watching it; polling is the fallback |
 | `GET /onchain/networks/solana/tokens/{mint}/pools` + `/pools/{pool}/ohlcv/{tf}` | Weekend brief candles and a chart fallback |
 | `GET /onchain/networks/solana/tokens/{mint}/info` | "People holding" (holder count) |
 | `GET /news` | Headlines per asset and for the market; they feed the TL;DR, Morning Radio and Call answers |
@@ -128,8 +129,8 @@ flowchart LR
 
 **Backend** (`server/`): Cloudflare Worker with Hono.
 
-- **Cloudflare services:** Workers AI (Aura-2 voices, Whisper speech-to-text), Cache API, KV, Cron Triggers and the
-  Rate Limiting binding.
+- **Cloudflare services:** Workers AI (Aura-2 voices, Whisper speech-to-text), Cache API, KV, Cron Triggers, the
+  Rate Limiting binding, and a Durable Object that holds one CoinGecko WebSocket and fans live prices out to phones.
 - **Rate limits:** 120 requests per minute per IP on all routes, and 30 per minute for requests that pay for AI (Call, or
   an LLM or speech cache miss).
 
@@ -148,6 +149,7 @@ Live at **https://oto-api.pangotrade.xyz** (try [`/health`](https://oto-api.pang
 | `GET /v1/voices` · `/v1/voices/:id/preview` · `/v1/audio/:hash` | Voice list, previews and Call reply audio |
 | `POST /v1/call` | Call Otto: audio or text in, transcript, reply and audio URL out |
 | `GET /v1/portfolio/:wallet` | Holdings (UI-scaled), USDC and SOL, valued with live prices |
+| `GET /v1/stream` | WebSocket of live onchain prices for the assets a phone is watching |
 | `GET /v1/buy/sponsor` · `POST /v1/buy/order` · `POST /v1/buy/execute` | Gasless buys: payer and limits, a Jupiter order with Oto as fee payer, then co-sign and send |
 
 ## Run it locally
