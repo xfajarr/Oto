@@ -1,137 +1,179 @@
 import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs'
-import { type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, {
+  Easing,
+  ReduceMotion,
+  interpolate,
+  type SharedValue,
+  useAnimatedStyle,
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated'
 import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
-import { TabIcon, isTab } from '@/components/TabIcons'
-import { GLIDE } from '@/components/ui'
-import { scheduleOnRN } from 'react-native-worklets'
+import { TabIcon, isTab, type TabName } from '@/components/TabIcons'
 import { C, F } from '@/constants/theme'
 
 // A floating rounded bar: the tabs in one white pill, Otto in his own circle beside it.
+// Inside, Dicky's motion: the open tab widens and shows its name, the bubble springs to it, the icon plays its move.
 const BAR_HEIGHT = 64
 const BAR_GAP = 10 // above the screen's bottom edge, and the scroll room above the bar
-const BUBBLE_INSET = 6
-const BUBBLE_MAX = 84
-const INACTIVE = '#8A8A8E'
-// Shorter than the shared glide: the screen waits for it.
-const TAB_GLIDE = { ...GLIDE, duration: 260 }
+const BAR_PAD = 4
+const OPEN_WIDTH = 124
+const PEEK_EVERY = 6000
+const SPRING = { damping: 22, stiffness: 260, reduceMotion: ReduceMotion.System }
+// Switching screens busies the UI thread; letting the spring run this long first keeps it from freezing midway.
+const NAVIGATE_AFTER_MS = 240
 
 export function tabBarHeight(bottomInset: number) {
   return BAR_HEIGHT + BAR_GAP * 2 + bottomInset
 }
 
-
 function tapFeedback() {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
 }
 
-/** Slides under the tabs; `pos` is the selected index as a float, so it can sit between tabs mid-glide. */
-function ActivePill({ pos, tabWidth, width }: { pos: SharedValue<number>; tabWidth: number; width: number }) {
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: (pos.get() + 0.5) * tabWidth - width / 2 }] }))
-  return <Animated.View pointerEvents="none" style={[styles.pill, { width }, style]} />
+function Tab({
+  name,
+  label,
+  index,
+  focused,
+  position,
+  closedWidth,
+  onPress,
+}: {
+  name: TabName
+  label: string
+  index: number
+  focused: boolean
+  position: SharedValue<number>
+  closedWidth: number
+  onPress: () => void
+}) {
+  const on = useDerivedValue(() => Math.max(0, 1 - Math.abs(position.get() - index)))
+  const box = useAnimatedStyle(() => ({ width: closedWidth + on.get() * (OPEN_WIDTH - closedWidth) }))
+  const text = useAnimatedStyle(() => ({
+    maxWidth: on.get() * 80,
+    marginLeft: on.get() * 8,
+    opacity: on.get() * on.get(),
+  }))
+  return (
+    <Animated.View style={box}>
+      <PressFeedback
+        haptic={false}
+        scale
+        onPress={onPress}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: focused }}
+        style={styles.tab}
+      >
+        <TabIcon name={name} focused={focused} on={on} />
+        <Animated.View style={[styles.labelBox, text]}>
+          <Text numberOfLines={1} ellipsizeMode="clip" maxFontSizeMultiplier={1.15} style={styles.label}>
+            {label}
+          </Text>
+        </Animated.View>
+      </PressFeedback>
+    </Animated.View>
+  )
 }
 
-/** Otto's tab icon: its colour follows the sliding pill, and it gives its small motion once the tab opens. */
-function TabGlyph({ pos, index, name, focused }: { pos: SharedValue<number>; index: number; name: string; focused: boolean }) {
-  const on = useDerivedValue(() => Math.max(0, 1 - Math.abs(pos.get() - index)))
-  return <View style={styles.icon}>{isTab(name) && <TabIcon name={name} focused={focused} on={on} />}</View>
-}
-
-/** The active label fades in as the pill arrives (and the plain one out, so the two never overlap). */
-function Lit({ pos, index, children }: { pos: SharedValue<number>; index: number; children: ReactNode }) {
-  const style = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(pos.get() - index)) }))
-  // Wider than the plain label it sits on: the heavier weight would otherwise be cut short.
-  return <Animated.View style={[styles.litLabel, style]}>{children}</Animated.View>
-}
-function Unlit({ pos, index, children }: { pos: SharedValue<number>; index: number; children: ReactNode }) {
-  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(pos.get() - index)) }))
-  return <Animated.View style={style}>{children}</Animated.View>
+function AskOtto() {
+  const router = useRouter()
+  const reduced = useReducedMotion()
+  const peek = useSharedValue(0)
+  // A timer, not an endless animation: the bar is always on screen and should cost nothing between peeks.
+  useEffect(() => {
+    if (reduced) return
+    const timer = setInterval(() => {
+      peek.set(0)
+      peek.set(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }))
+    }, PEEK_EVERY)
+    return () => clearInterval(timer)
+  }, [reduced, peek])
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(peek.get(), [0, 0.2, 0.45, 0.7, 1], [0, 7, -3, -2, 0]) },
+      { rotate: `${interpolate(peek.get(), [0, 0.2, 0.45, 0.7, 1], [0, 0, -5, 5, 0])}deg` },
+    ],
+  }))
+  return (
+    <PressFeedback
+      haptic={false}
+      scale
+      onPress={() => {
+        tapFeedback()
+        router.push('/call')
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Ask Otto"
+      style={styles.ask}
+    >
+      <Animated.View style={[styles.askArt, style]}>
+        <OttoArt pose="head" size={BAR_HEIGHT} />
+      </Animated.View>
+    </PressFeedback>
+  )
 }
 
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
-  const router = useRouter()
   const [width, setWidth] = useState(0)
-  const tabWidth = (width - 8) / state.routes.length // inside the 4px side padding
-  const pillWidth = Math.min(BUBBLE_MAX, tabWidth - 4)
-  // The glide starts on the tap itself, so a screen that is slow to mount can't hold the pill back.
-  const pos = useSharedValue(state.index)
+  const tabs = state.routes.flatMap((route) => (isTab(route.name) ? [{ ...route, name: route.name }] : []))
+  const active = tabs.findIndex((route) => route.key === state.routes[state.index].key)
+  const inner = Math.max(0, width - BAR_PAD * 2)
+  const closedWidth = tabs.length > 1 ? (inner - OPEN_WIDTH) / (tabs.length - 1) : inner
+
+  const position = useSharedValue(Math.max(active, 0))
   useEffect(() => {
-    pos.set(withTiming(state.index, TAB_GLIDE))
-  }, [pos, state.index])
+    if (active >= 0) position.set(withSpring(active, SPRING))
+  }, [active, position])
+  const bubble = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() * closedWidth }] }))
 
   return (
     <View
       pointerEvents="box-none"
       style={[
         styles.bar,
-        {
-          paddingBottom: insets.bottom + BAR_GAP,
-          paddingLeft: 16 + insets.left,
-          paddingRight: 16 + insets.right,
-        },
+        { paddingBottom: insets.bottom + BAR_GAP, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right },
       ]}
     >
-      <View
-        accessibilityRole="tablist"
-        style={styles.tabs}
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      >
-        {width > 0 && <ActivePill pos={pos} tabWidth={tabWidth} width={pillWidth} />}
-        {state.routes.map((route, index) => {
-          const focused = state.index === index
-          const label = descriptors[route.key].options.title ?? route.name
-          return (
-            <PressFeedback
-              key={route.key}
-              haptic={false}
-              onPress={() => {
-                tapFeedback()
-                const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-                if (focused || event.defaultPrevented) return
-                // Switching screens busies the UI thread, so the screen changes once the pill lands.
-                pos.set(withTiming(index, TAB_GLIDE, (done) => done && scheduleOnRN(navigateToTab, route.key)))
-              }}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: focused }}
-              style={styles.tab}
-            >
-              <View style={styles.tabFace}>
-                <TabGlyph pos={pos} index={index} name={route.name} focused={focused} />
-                <View>
-                  <Unlit pos={pos} index={index}>
-                    <Text numberOfLines={1} style={[styles.label, { color: INACTIVE, fontFamily: F.bold }]}>
-                      {label}
-                    </Text>
-                  </Unlit>
-                  <Lit pos={pos} index={index}>
-                    <Text numberOfLines={1} style={[styles.label, { color: C.text, fontFamily: F.black }]}>
-                      {label}
-                    </Text>
-                  </Lit>
-                </View>
-              </View>
-            </PressFeedback>
-          )
-        })}
+      <View accessibilityRole="tablist" testID="tab-bar" style={styles.tabs} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 && (
+          <>
+            <Animated.View pointerEvents="none" style={[styles.bubble, bubble]} />
+            {tabs.map((route, index) => {
+              const focused = index === active
+              return (
+                <Tab
+                  key={route.key}
+                  name={route.name}
+                  label={descriptors[route.key].options.title ?? route.name}
+                  index={index}
+                  focused={focused}
+                  position={position}
+                  closedWidth={closedWidth}
+                  onPress={() => {
+                    tapFeedback()
+                    const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
+                    if (focused || event.defaultPrevented) return
+                    // The spring starts on the tap; the screen follows once it is mostly there.
+                    position.set(withSpring(index, SPRING))
+                    setTimeout(() => navigateToTab(route.key), NAVIGATE_AFTER_MS)
+                  }}
+                />
+              )
+            })}
+          </>
+        )}
       </View>
-      <PressFeedback
-        haptic={false}
-        scale
-        onPress={() => {
-          tapFeedback()
-          router.push('/call')
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Ask Otto"
-        style={styles.ask}
-      >
-        <OttoArt pose="head" size={BAR_HEIGHT} />
-      </PressFeedback>
+      <AskOtto />
     </View>
   )
 }
@@ -151,7 +193,8 @@ const styles = StyleSheet.create({
     flex: 1,
     height: BAR_HEIGHT,
     flexDirection: 'row',
-    paddingHorizontal: 4,
+    alignItems: 'center',
+    paddingHorizontal: BAR_PAD,
     borderRadius: BAR_HEIGHT / 2,
     borderWidth: 1,
     borderColor: C.fill,
@@ -160,27 +203,28 @@ const styles = StyleSheet.create({
     boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
   },
   tab: {
-    flex: 1,
+    height: BAR_HEIGHT - 8,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabFace: { alignItems: 'center', justifyContent: 'center', gap: 2 },
-  litLabel: { position: 'absolute', top: 0, bottom: 0, left: -24, right: -24, alignItems: 'center' },
-  icon: {
-    height: 28,
-    justifyContent: 'center',
+  labelBox: {
+    overflow: 'hidden',
   },
   label: {
-    fontSize: 11,
-    lineHeight: 14,
+    color: C.text,
+    fontFamily: F.black,
+    fontSize: 15,
+    lineHeight: 20,
     includeFontPadding: false,
   },
-  pill: {
+  bubble: {
     position: 'absolute',
-    top: BUBBLE_INSET - 1,
-    left: 4,
-    height: BAR_HEIGHT - BUBBLE_INSET * 2,
-    borderRadius: (BAR_HEIGHT - BUBBLE_INSET * 2) / 2,
+    top: 6,
+    left: BAR_PAD - 1,
+    width: OPEN_WIDTH,
+    height: BAR_HEIGHT - 14,
+    borderRadius: (BAR_HEIGHT - 14) / 2,
     backgroundColor: C.fill,
   },
   ask: {
@@ -190,5 +234,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: C.sky,
     boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
+  },
+  askArt: {
+    transformOrigin: '50% 100%',
   },
 })

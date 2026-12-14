@@ -280,7 +280,7 @@ export default function AssetScreen() {
                       ))
                     )}
                   </View>
-                  <Attribution note="Live price and holders: GeckoTerminal. Stock price: Jupiter." />
+                  <Attribution />
                 </View>
               </>
             )}
