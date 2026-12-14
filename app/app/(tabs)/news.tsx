@@ -269,7 +269,8 @@ function Hero({ story, item, onPress }: { story: Story; item?: NewsItem; onPress
 function Badge({ label, strong = false }: { label: string; strong?: boolean }) {
   return (
     <View style={[styles.badge, { backgroundColor: strong ? C.primary : C.fill }]}>
-      <T v="captionB" color={strong ? C.onPrimary : C.label}>
+      {/* One line: Android otherwise breaks "Top story" inside its own fitted width and hides "story". */}
+      <T v="captionB" numberOfLines={1} color={strong ? C.onPrimary : C.label}>
         {label}
       </T>
     </View>
