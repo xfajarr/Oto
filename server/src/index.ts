@@ -622,7 +622,11 @@ app.post('/v1/buy/order', async c => {
   const { message, signers } = parseTx(fromB64(o.transaction))
   if (!signers.includes(payer.address) || !signers.includes(taker)) return c.json({ error: 'not_sponsored' }, 502)
   await (caches as any).default.put(orderCache(o.requestId), new Response(JSON.stringify({ message: toB64(message), taker }), { headers: { 'cache-control': 'max-age=180' } }))
-  return c.json({ requestId: o.requestId, transaction: o.transaction, outAmount: o.outAmount, priceImpact: o.priceImpact ?? null, router: o.router ?? null })
+  // The payer signs before the wallet does. A wallet will not rewrite a transaction that already carries another
+  // signature (Phantom otherwise adds its own guard instructions, which changes the message and breaks the order).
+  // The signature covers only this exact message, which Jupiter built and the server keeps.
+  const presigned = toB64(await cosign(fromB64(o.transaction), payer))
+  return c.json({ requestId: o.requestId, transaction: presigned, outAmount: o.outAmount, priceImpact: o.priceImpact ?? null, router: o.router ?? null })
 })
 
 // { requestId, signedTransaction } -> the payer co-signs the order it built (byte for byte) and Jupiter sends it.

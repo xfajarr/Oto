@@ -100,10 +100,15 @@ describe('gasless buy routes', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('orders with Oto as payer and the amount in USDC base units', async () => {
+  it('orders with Oto as payer and the amount in USDC base units, already signed by the payer', async () => {
     const r = await order()
     expect(r.status).toBe(200)
-    expect(await r.json()).toMatchObject({ requestId: 'req-1', outAmount: '123' })
+    const body = (await r.json()) as { transaction: string }
+    expect(body).toMatchObject({ requestId: 'req-1', outAmount: '123' })
+    // The payer's slot is filled before the wallet sees it, so the wallet will not rewrite the transaction.
+    const sent = parseTx(fromB64(body.transaction))
+    expect(await crypto.subtle.verify('Ed25519', payer.publicKey, sent.signature(1).slice(), sent.message.slice())).toBe(true)
+    expect(sent.signature(0).every((b) => b === 0)).toBe(true)
     expect(jupiter.order).toMatchObject({ taker: taker.address, payer: payer.address, amount: '5000000', outputMint: CURATED[0].mint })
   })
 
