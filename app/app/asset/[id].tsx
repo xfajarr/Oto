@@ -42,8 +42,8 @@ export default function AssetScreen() {
     (n) => n.assetId === id && nq.dataUpdatedAt - Date.parse(n.publishedAt) < NEWS_MAX_AGE_MS,
   )
   const headline = useHeadline([id], news.slice(0, 4))
-  // Keep the portfolio cache warm for Buy while viewing an asset.
-  usePortfolio(wallet.account?.address)
+  // Keep the portfolio cache warm for Buy while viewing an asset; it also tells whether there is any to sell.
+  const holds = !!usePortfolio(wallet.account?.address).data?.holdings.some((h) => h.assetId === id && h.amount > 0)
   const [tf, setTf] = useState<Range>('1W')
   const live = tf === 'Live'
   // Live uses the 1D series as a seed for price ticks.
@@ -293,11 +293,28 @@ export default function AssetScreen() {
             <View style={[styles.footer, { paddingBottom: bottom + 6 }]}>
               <HeadlinePlayer now={headline.now} onStop={headline.stop} />
               <Enter>
-                <PressFeedback onPress={() => router.push(`/buy/${id}`)} accessibilityRole="button" style={styles.buy}>
-                  <T v="bodyB" color={C.onPrimary} style={styles.buyLabel}>
-                    Buy from $1
-                  </T>
-                </PressFeedback>
+                <View style={styles.trade}>
+                  {holds && (
+                    <PressFeedback
+                      onPress={() => router.push(`/sell/${id}`)}
+                      accessibilityRole="button"
+                      style={[styles.buy, styles.sell]}
+                    >
+                      <T v="bodyB" style={styles.buyLabel}>
+                        Sell
+                      </T>
+                    </PressFeedback>
+                  )}
+                  <PressFeedback
+                    onPress={() => router.push(`/buy/${id}`)}
+                    accessibilityRole="button"
+                    style={[styles.buy, { flex: 1 }]}
+                  >
+                    <T v="bodyB" color={C.onPrimary} style={styles.buyLabel}>
+                      {holds ? 'Buy more' : 'Buy from $1'}
+                    </T>
+                  </PressFeedback>
+                </View>
               </Enter>
             </View>
           )}
@@ -444,4 +461,6 @@ const styles = StyleSheet.create({
   footer: { paddingTop: 12, paddingHorizontal: 24, gap: 12 },
   buy: { height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   buyLabel: { fontSize: 18, lineHeight: 24, includeFontPadding: false },
+  trade: { flexDirection: 'row', gap: 12 },
+  sell: { flex: 1, backgroundColor: C.fill },
 })
