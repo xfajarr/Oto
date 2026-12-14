@@ -26,6 +26,32 @@ export function T({ v = 'body', color = C.text, style, ...p }: TextProps & { v?:
   return <Text {...p} style={[V[v], { color }, style]} />
 }
 
+/** Short facts side by side with a gap instead of a dot between them; the first one gives way when space runs out. */
+export function Parts({
+  parts,
+  v = 'caption',
+  color = C.muted,
+  style,
+  textStyle,
+}: {
+  parts: (string | null | undefined | false)[]
+  v?: keyof typeof V
+  color?: string
+  style?: StyleProp<ViewStyle>
+  textStyle?: StyleProp<TextStyle>
+}) {
+  const shown = parts.filter((x): x is string => !!x)
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 }, style]}>
+      {shown.map((text, i) => (
+        <T key={i} v={v} color={color} numberOfLines={1} style={[textStyle, i === 0 && shown.length > 1 && { flexShrink: 1 }]}>
+          {text}
+        </T>
+      ))}
+    </View>
+  )
+}
+
 export function Label({ children, color = C.muted }: { children: string; color?: string }) {
   return (
     <T v="label" color={color}>

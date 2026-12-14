@@ -19,7 +19,7 @@ import {
   NewsListSkeleton,
 } from '@/components/skeletons'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Attribution, Enter, ErrorRow, I, Logo, T, compact, usd } from '@/components/ui'
+import { Attribution, Enter, ErrorRow, I, Logo, Parts, T, compact, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useAsset, useChart, useNews, usePrices } from '@/lib/api'
 import { LIVE_WINDOW, ottoTake, type Range, TF_PHRASE } from '@/lib/take'
@@ -161,9 +161,7 @@ export default function AssetScreen() {
                       <T v="h2" style={styles.name} numberOfLines={1}>
                         {name}
                       </T>
-                      <T color={C.muted} style={styles.subtitle} numberOfLines={1}>
-                        {[a.symbol, a.blurb].filter(Boolean).join(' · ')}
-                      </T>
+                      <Parts v="body" parts={[a.symbol, a.blurb]} textStyle={styles.subtitle} />
                     </View>
                   </>
                 )}

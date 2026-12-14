@@ -5,7 +5,7 @@ import { AudioLines, Headphones, Newspaper } from 'lucide-react-native'
 import { type ReactNode, useState } from 'react'
 import { PressFeedback } from '@/components/PressFeedback'
 import { C } from '@/constants/theme'
-import { ago, I, Logo, T } from '@/components/ui'
+import { ago, I, Logo, Parts, T } from '@/components/ui'
 import type { Listening } from '@/components/HeadlinePlayer'
 import type { Asset, NewsItem } from '@/lib/api'
 
@@ -67,9 +67,7 @@ export function NewsRow({
         </T>
         <View style={styles.byline}>
           {asset && <Logo asset={asset} size={18} />}
-          <T v="caption" color={C.muted} numberOfLines={1} style={styles.source}>
-            {[item.source, ago(item.publishedAt)].filter(Boolean).join(' · ')}
-          </T>
+          <Parts parts={[item.source, ago(item.publishedAt)]} style={styles.source} />
           {onListen && (
             <PressFeedback
               onPress={() => onListen(item)}

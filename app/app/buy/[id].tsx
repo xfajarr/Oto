@@ -15,7 +15,7 @@ import { QuoteBone } from '@/components/skeletons'
 import { AmountRuler, RollingAmount } from '@/components/AmountRuler'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/Button'
-import { Attribution, IconButton, Logo, PrimaryButton, T, usd } from '@/components/ui'
+import { Attribution, IconButton, Logo, Parts, PrimaryButton, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { saveActivity } from '@/lib/activity'
 import { simulateBuy, useDemoBuy } from '@/lib/demo'
@@ -258,9 +258,7 @@ export default function Buy() {
                   Buy {name}
                 </T>
                 {a && (
-                  <T v="caption" color={C.muted} style={{ fontVariant: ['tabular-nums'] }}>
-                    {a.symbol} · {usd(price)}
-                  </T>
+                  <Parts parts={[a.symbol, usd(price)]} />
                 )}
               </View>
               {demo !== 'off' && (
@@ -273,7 +271,7 @@ export default function Buy() {
                     justifyContent: 'center',
                   }}
                 >
-                  <T v="captionB" color={C.text}>{`DEMO · ${demo}`}</T>
+                  <T v="captionB" color={C.text}>{`DEMO ${demo}`}</T>
                 </View>
               )}
               <IconButton icon={X} label="Close" border onPress={close} />

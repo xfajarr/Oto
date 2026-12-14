@@ -26,7 +26,7 @@ import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { AlignLeft, ChevronDown, Pause, Play, SkipBack, SkipForward, Phone } from 'lucide-react-native'
 import { RadioDoneMoment } from '@/components/moments'
 import { TranscriptSkeleton } from '@/components/skeletons'
-import { Attribution, Enter, ErrorRow, Group, I, IconButton, Screen, T } from '@/components/ui'
+import { Attribution, Enter, ErrorRow, Group, I, IconButton, Parts, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
 import { DEVICE_VOICE, useRadioVoice } from '@/lib/voices'
@@ -188,7 +188,7 @@ export default function Radio() {
   }
   const firstOfSegment = (seg: number) => lines.findIndex((l) => l.seg === seg)
   const tuning = isLoading || (otto && playing && idx === 0 && !status.playing && status.currentTime === 0)
-  const readBy = !voiceReady ? '' : otto ? ' · Read by Otto' : ' · Read by your phone'
+  const readBy = !voiceReady ? null : otto ? 'Read by Otto' : 'Read by your phone'
 
   if (finished)
     return (
@@ -220,10 +220,9 @@ export default function Radio() {
             <T v="bodyB" style={{ fontSize: 16 }}>
               Morning Radio
             </T>
-            <T v="caption" color={C.muted} style={{ textAlign: 'center' }}>
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
-              {readBy}
-            </T>
+            <Parts
+              parts={[new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }), readBy]}
+            />
           </View>
           <View style={{ width: 56 }} />
         </View>
@@ -248,7 +247,7 @@ export default function Radio() {
 
         <View style={{ marginTop: compact ? 16 : 28, gap: 8 }}>
           <T v="captionB" color={C.primary} style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
-            {transcript ? 'Full transcript' : current ? `Now reading · ${idx + 1} of ${lines.length}` : 'Now reading'}
+            {transcript ? 'Full transcript' : current ? `Now reading ${idx + 1} of ${lines.length}` : 'Now reading'}
           </T>
           {isLoading && <TranscriptSkeleton />}
           {isError && <ErrorRow message="We couldn't load today's brief." onRetry={() => refetch()} />}

@@ -12,7 +12,7 @@ import { PressFeedback } from '@/components/PressFeedback'
 import { Bone, Shimmer } from '@/components/Skeleton'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { NewsListSkeleton } from '@/components/skeletons'
-import { ago, Attribution, Change, Chip, Enter, ErrorRow, I, Logo, Screen, T } from '@/components/ui'
+import { ago, Attribution, Change, Chip, Enter, ErrorRow, I, Logo, Parts, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { type Breaking, heldIds, type NewsItem, useAssets, useDigest, useNews, useRefresh } from '@/lib/api'
 import { type Bucket, bucketOf } from '@/lib/time'
@@ -195,9 +195,7 @@ export default function News() {
                     <T v="caption" color={C.muted}>{`last ${s.breaking.windowHours}h`}</T>
                   </View>
                 ) : (
-                  <T v="caption" color={C.muted} numberOfLines={1}>
-                    {['TL;DR', item?.source ?? s.source].filter(Boolean).join(' · ')}
-                  </T>
+                  <Parts parts={['TL;DR', item?.source ?? s.source]} />
                 )}
               </View>
               <NewsImage
@@ -251,7 +249,7 @@ function Hero({ story, item, onPress }: { story: Story; item?: NewsItem; onPress
   const byline = story.breaking
     ? (story.breaking.headline?.title ?? 'Tap to see the chart')
     : item
-      ? [item.source, ago(item.publishedAt)].filter(Boolean).join(' · ')
+      ? null
       : story.source
   const picture = item?.imageUrl ?? story.imageUrl
   const body: ReactNode = (
@@ -265,6 +263,7 @@ function Hero({ story, item, onPress }: { story: Story; item?: NewsItem; onPress
         <T v="h2" numberOfLines={4} style={styles.heroTitle}>
           {story.text}
         </T>
+        {!story.breaking && item && <Parts parts={[item.source, ago(item.publishedAt)]} />}
         {!!byline && (
           <T v="caption" color={C.muted} numberOfLines={2}>
             {byline}
