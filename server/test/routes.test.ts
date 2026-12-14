@@ -17,7 +17,7 @@ describe('request bounds', () => {
   it('builds one cache key per normalized set, whatever the query order', () => {
     const a = normalizeIds('tesla-xstock,apple-xstock', known), b = normalizeIds('apple-xstock,junk,tesla-xstock,apple-xstock', known)
     expect(briefKey(a, 7)).toBe(briefKey(b, 7))
-    expect(briefKey(a, 7)).toBe('brief2:apple-xstock,tesla-xstock:7')
+    expect(briefKey(a, 7)).toBe('brief3:apple-xstock,tesla-xstock:7')
     expect(briefKey([], 7)).not.toBe(briefKey(a, 7))
   })
   it('voices only the current or previous hour, and only real lines', () => {
