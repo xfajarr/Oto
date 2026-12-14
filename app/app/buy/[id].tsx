@@ -202,6 +202,7 @@ export default function Buy() {
         at: Date.now(),
       }).catch(() => {})
       qc.invalidateQueries({ queryKey: ['activity'] })
+      qc.invalidateQueries({ queryKey: ['wallet-activity'] })
       setPhase('done')
     } catch (e) {
       // The friendly screen hides the cause; the wallet log (You > Developer) and logcat keep it.

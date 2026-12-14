@@ -12,8 +12,6 @@ import {
   LogOut,
   type LucideIcon,
   Mic,
-  DollarSign,
-  Fuel,
   History,
   UserRound,
   Plus,
@@ -29,7 +27,7 @@ import { PressFeedback } from '@/components/PressFeedback'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Attribution, Enter, I, Screen, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
-import { useActivity } from '@/lib/activity'
+import { useWalletActivity } from '@/lib/activity'
 import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
 import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
@@ -43,7 +41,6 @@ const HOW = [
   'Buys swap USDC through Jupiter. You sign each one in your Seeker wallet.',
   'Otto shares facts, never advice to buy or sell.',
 ]
-const LOW_SOL = 0.005
 
 type Pill = { text: string; tone?: 'muted' | 'good' | 'warn' | 'info' }
 const PILL_COLOR = { muted: C.muted, good: C.up, warn: C.down, info: C.label }
@@ -152,7 +149,7 @@ export default function Profile() {
   const wallet = useSeekerWallet()
   const address = wallet.account?.address
   const { data: portfolio } = usePortfolio(address)
-  const { data: activity = [] } = useActivity()
+  const { items: activity } = useWalletActivity(address)
   const { data: demoBuy = 'off' } = useDemoBuy()
   const radioVoice = useRadioVoice()
   const [copied, setCopied] = useState(false)
@@ -160,8 +157,6 @@ export default function Profile() {
   const [showHow, setShowHow] = useState(false)
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const skrName = useSkrName(address).data
-  const sol = portfolio?.sol
-  const lowSol = sol !== undefined && sol < LOW_SOL
 
   const copy = () => {
     if (!address) return
@@ -258,22 +253,6 @@ export default function Profile() {
           </View>
         )}
         <Row icon={Info} label="Not financial advice" />
-        {!!address && (
-          <>
-            <Row
-              icon={Fuel}
-              label="Network fees"
-              sub={lowSol ? 'Add about $1 of SOL to buy' : 'SOL in your wallet'}
-              pill={{ text: sol === undefined ? '…' : `${sol.toFixed(3)} SOL`, tone: lowSol ? 'warn' : 'good' }}
-            />
-            <Row
-              icon={DollarSign}
-              label="Ready to invest"
-              sub="USDC in your wallet"
-              pill={{ text: portfolio ? usd(portfolio.usdc) : '…', tone: 'info' }}
-            />
-          </>
-        )}
         <Row icon={Code} label="Developer" pill={{ text: dev ? 'Hide' : 'Show' }} onPress={() => setDev((v) => !v)} />
         {dev && (
           // Every wallet step and error since the app opened; also in release builds, where there is no console.

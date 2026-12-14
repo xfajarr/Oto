@@ -6,7 +6,8 @@ import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { Enter, IconButton, Logo, Screen, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
-import { type ActivityItem, useActivity } from '@/lib/activity'
+import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { type ActivityItem, useWalletActivity } from '@/lib/activity'
 import { useAssets } from '@/lib/api'
 
 const day = (t: number) => {
@@ -19,10 +20,11 @@ const day = (t: number) => {
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 }
 
-/** Every buy and sale made in Oto on this phone, newest first, grouped by day. Each opens on Solscan. */
+/** Every buy and sale of the wallet, read from the chain (plus this phone's latest), grouped by day. Each opens on Solscan. */
 export default function Activity() {
   const router = useRouter()
-  const { data: activity = [] } = useActivity()
+  const wallet = useSeekerWallet()
+  const { items: activity } = useWalletActivity(wallet.account?.address)
   const { data: assets = [] } = useAssets()
   const sorted = [...activity].sort((a, b) => b.at - a.at)
   const groups = sorted.reduce<[string, ActivityItem[]][]>((out, item) => {

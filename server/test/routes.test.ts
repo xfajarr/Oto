@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURATED } from '../src/assets'
-import { briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, trustedOnchain, ttsCacheUrl } from '../src/lib'
+import { briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, parseTrade, trustedOnchain, ttsCacheUrl } from '../src/lib'
 import worker from '../src/index'
 
 describe('request bounds', () => {
@@ -33,6 +33,24 @@ describe('request bounds', () => {
     expect(lineAt(segs, -1)).toBeNull()
     expect(lineAt(segs, 1.5)).toBeNull()
     expect(lineAt(segs, NaN)).toBeNull()
+  })
+})
+
+describe('parseTrade', () => {
+  // The shape of a real gasless buy: 2 USDC for 0.0157 ANTx (balances trimmed to the ones that matter).
+  const buy = {"blockTime":1797268019,"meta":{"err":null,"preTokenBalances":[{"accountIndex":5,"owner":"7GyhUnKw2NAjTv9NmpAT3H6VXg7cFHzKA3TFnpiXEAFC","mint":"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","uiTokenAmount":{"uiAmountString":"443.103191"}},{"accountIndex":6,"owner":"BSo2LX7cd3o8kw1mYG7wpjPY2sBq12xTyooc2kAmM3VT","mint":"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","uiTokenAmount":{"uiAmountString":"2"}}],"postTokenBalances":[{"accountIndex":4,"owner":"BSo2LX7cd3o8kw1mYG7wpjPY2sBq12xTyooc2kAmM3VT","mint":"XsYzw7Anthropic","uiTokenAmount":{"uiAmountString":"0.01571744"}},{"accountIndex":5,"owner":"7GyhUnKw2NAjTv9NmpAT3H6VXg7cFHzKA3TFnpiXEAFC","mint":"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","uiTokenAmount":{"uiAmountString":"445.103191"}},{"accountIndex":6,"owner":"BSo2LX7cd3o8kw1mYG7wpjPY2sBq12xTyooc2kAmM3VT","mint":"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","uiTokenAmount":{"uiAmountString":"0"}}]},"transaction":{"signatures":["4eyFM5"]}}
+  const wallet = 'BSo2LX7cd3o8kw1mYG7wpjPY2sBq12xTyooc2kAmM3VT'
+  const assets = new Map([['XsYzw7Anthropic', { id: 'anthropic-xstock', symbol: 'ANTx', name: 'Anthropic xStock' }]])
+  it('reads a buy from the wallet\'s own balances', () => {
+    expect(parseTrade(buy, wallet, assets)).toEqual({ type: 'buy', assetId: 'anthropic-xstock', symbol: 'ANTx', name: 'Anthropic xStock', usd: 2, signature: '4eyFM5', at: 1797268019000 })
+  })
+  it('reads the reverse as a sale, and ignores other wallets, failures and unknown tokens', () => {
+    const swap = (rows: any[]) => rows.map((r) => ({ ...r }))
+    const sale = { ...buy, meta: { ...buy.meta, preTokenBalances: swap(buy.meta.postTokenBalances), postTokenBalances: swap(buy.meta.preTokenBalances) } }
+    expect(parseTrade(sale, wallet, assets)).toMatchObject({ type: 'sell', usd: 2 })
+    expect(parseTrade(buy, '7GyhUnKw2NAjTv9NmpAT3H6VXg7cFHzKA3TFnpiXEAFC', assets)).toBeNull()
+    expect(parseTrade({ ...buy, meta: { ...buy.meta, err: { InstructionError: [0, 'x'] } } }, wallet, assets)).toBeNull()
+    expect(parseTrade(buy, wallet, new Map())).toBeNull()
   })
 })
 
