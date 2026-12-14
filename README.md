@@ -50,8 +50,9 @@ to buy or sell.
 | **Call Otto** | A hands-free voice call. Ask "what happened with Nvidia?" and Otto answers from today's prices and news, in two short sentences. |
 | **TL;DR + Breaking** | An AI summary of the last 24 hours, checked against the source headlines, plus rule-based breaking alerts (3% in 1h or 7% in 24h). |
 | **Plain-English asset pages** | Price with a live badge, chart from 1D to all time, "Otto's take", tap-to-explain facts, the real stock price and whether the US market is open. |
-| **Buy from $1** | USDC to xStock through Jupiter, signed in your Seeker wallet. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
-| **Portfolio** | Balance and holdings read from your wallet, valued with live prices. |
+| **News** | Headlines with each outlet's picture, an Otto summary on top, and a player that reads any headline in Otto's voice. Articles open inside the app. |
+| **Buy from $1** | USDC to xStock through Jupiter, signed in your Seeker wallet. From $2 to $250 Oto pays the network fee, so USDC alone is enough. Presets or a slide-to-pick ruler, a receipt-style preview, and clear success and failure screens. |
+| **Portfolio** | Balance with today's change in dollars and percent and the past week as a line. Holdings are read from your wallet and valued with live prices. |
 
 > Oto shares news and data. It is not financial advice and never suggests buying, selling or holding.
 
@@ -86,9 +87,12 @@ the Oto backend with the CoinGecko Pro key, are cached, and are shown with CoinG
 
 - **Built for the Seeker.** The app started from the Solana Mobile Expo kit and targets Android and the Solana dApp
   Store.
-- **Seeker Connect.** Users connect their Seeker wallet from onboarding. Buys are signed
-  in the wallet: Jupiter builds the swap, and the app hands the serialized transaction to
-  `signAndSendTransactions`. You can also sign a free message from your profile to verify the wallet. Keys never leave the wallet.
+- **Seeker Connect.** Connecting signs you in with Sign In With Solana, one prompt in the wallet. Keys never leave
+  the wallet.
+- **Gasless buys.** From $2 to $250 the server asks Jupiter Swap V2 for an order with Oto as fee payer. The wallet signs
+  as the taker, and the server adds the payer's signature only when the message is byte-identical to the one it built.
+  Daily caps (10 free buys per wallet, 200 in all) protect the payer. Smaller buys hand Jupiter's swap transaction to
+  `signAndSendTransactions` and pay their own fee.
 - **Mobile-first features.** Voice brief and voice calls with the microphone, haptics throughout, a QR code to add
   funds, and deep links.
 
@@ -103,6 +107,7 @@ flowchart LR
   RQ -->|HTTPS| API
   W -->|sign swap| SOL[(Solana)]
   UI -->|quote + swap tx| JUP[Jupiter Swap API]
+  API -->|gasless order, co-sign| JUP2[Jupiter Swap V2]
 
   subgraph CF["Cloudflare"]
     API[Worker API · Hono] --> C[Cache API]
@@ -138,10 +143,12 @@ Live at **https://oto-api.pangotrade.xyz** (try [`/health`](https://oto-api.pang
 | `GET /v1/assets/:id/chart?tf=1D\|1W\|1M\|3M\|1Y\|ALL` | Chart points and range change |
 | `GET /v1/prices?ids=` | Live prices with `updatedAt` and `source` |
 | `GET /v1/news?ids=` · `/v1/digest?ids=` | Headlines, AI TL;DR and breaking moves |
+| `GET /v1/news/line?ids=&id=&voice=` | One headline in Otto's voice, found by its id in news the server served |
 | `GET /v1/brief?ids=` · `/v1/brief/line?ids=&slot=&i=&voice=` | Morning Radio script and one voiced line of it |
 | `GET /v1/voices` · `/v1/voices/:id/preview` · `/v1/audio/:hash` | Voice list, previews and Call reply audio |
 | `POST /v1/call` | Call Otto: audio or text in, transcript, reply and audio URL out |
 | `GET /v1/portfolio/:wallet` | Holdings (UI-scaled), USDC and SOL, valued with live prices |
+| `GET /v1/buy/sponsor` · `POST /v1/buy/order` · `POST /v1/buy/execute` | Gasless buys: payer and limits, a Jupiter order with Oto as fee payer, then co-sign and send |
 
 ## Run it locally
 
