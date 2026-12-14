@@ -12,6 +12,7 @@ import { PressFeedback } from '@/components/PressFeedback'
 import { Sheet } from '@/components/Sheet'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { SOLANA_LOGO } from '@/components/HomeAssetRow'
+import { useSkrName } from '@/lib/skr'
 import { IconButton, Logo, T } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 
@@ -111,6 +112,7 @@ export default function Receive() {
   const { height } = useWindowDimensions()
   const wallet = useSeekerWallet()
   const address = wallet.account?.address ?? ''
+  const skrName = useSkrName(address || undefined).data
   const [copied, setCopied] = useState(false)
 
   const copy = () => {
@@ -185,7 +187,7 @@ export default function Receive() {
               <PressFeedback
                 onPress={copy}
                 accessibilityRole="button"
-                accessibilityLabel={`Wallet address ${address}. Tap to copy`}
+                accessibilityLabel={`${skrName ? skrName + ', ' : ''}Wallet address ${address}. Tap to copy`}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -197,7 +199,10 @@ export default function Receive() {
                 }}
               >
                 <Logo asset={{ kind: 'etf', symbol: 'SOL', logoUrl: SOLANA_LOGO }} size={32} />
-                <GroupedAddress address={address} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  {!!skrName && <T v="bodyB">{skrName}</T>}
+                  <GroupedAddress address={address} />
+                </View>
               </PressFeedback>
 
               <View style={{ flexDirection: 'row', gap: 12 }}>
