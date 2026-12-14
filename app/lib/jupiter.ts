@@ -20,9 +20,23 @@ export const usdToUsdcUnits = (usd: number) => String(Math.round(usd * 1e6))
 /** Jupiter outAmount (base units string) -> human token amount. */
 export const outToTokens = (outAmount: string, decimals: number) => Number(outAmount) / 10 ** decimals
 
+// A pooled connection can die while the wallet is in front; without a deadline the request hangs until a restart.
+// Aborting closes it, so the next try opens a fresh one.
+export async function fetchWithin(url: string, init: RequestInit, ms: number, failure: string) {
+  const ctl = new AbortController()
+  const t = setTimeout(() => ctl.abort(), ms)
+  try {
+    return await fetch(url, { ...init, signal: ctl.signal })
+  } catch {
+    throw new Error(failure)
+  } finally {
+    clearTimeout(t)
+  }
+}
+
 export async function getQuote(outputMint: string, usd: number): Promise<Quote> {
   const url = `${BASE}/quote?inputMint=${USDC_MINT}&outputMint=${outputMint}&amount=${usdToUsdcUnits(usd)}&slippageBps=${SLIPPAGE_BPS}`
-  const res = await fetch(url)
+  const res = await fetchWithin(url, {}, 10_000, 'quote_failed')
   if (!res.ok) throw new Error('quote_failed')
   const quote = await res.json()
   if (!/^\d+$/.test(String(quote?.outAmount ?? ''))) throw new Error('quote_failed')
@@ -53,11 +67,16 @@ export function quoteDrift(fresh: Quote, shown: Quote, outputMint: string, usd: 
 
 /** Returns a base64 versioned transaction ready to be signed and sent by the wallet. */
 export async function getSwapTransaction(quoteResponse: Quote, userPublicKey: string) {
-  const res = await fetch(`${BASE}/swap`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ quoteResponse, userPublicKey }),
-  })
+  const res = await fetchWithin(
+    `${BASE}/swap`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quoteResponse, userPublicKey }),
+    },
+    15_000,
+    'swap_failed',
+  )
   const json = await res.json().catch(() => null)
   if (!res.ok || !json?.swapTransaction) throw new Error('swap_failed')
   return json.swapTransaction as string
