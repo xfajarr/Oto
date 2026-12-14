@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
   liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.up },
   change: { fontSize: 16, lineHeight: 24, includeFontPadding: false, fontVariant: ['tabular-nums'] },
-  chart: { marginTop: 16 },
+  chart: { marginTop: 16, paddingHorizontal: 16 },
   emptyChart: { height: PRICE_CHART_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   ranges: { marginTop: 12 },
   details: { marginTop: 32, gap: 24 },

@@ -51,7 +51,9 @@ export function PriceChart({
         data={data}
         value={value}
         theme="light"
-        insets={{ left: 0, right: 12 }}
+        // With the screen's 16pt padding this puts the plot on the same 24pt edges as the text; 8pt each side
+        // also leaves room for the end dot.
+        insets={{ left: 8, right: 8 }}
         accentColor={color}
         line={{ width: 2.5, color }}
         gradient={{ topOpacity: 0.35, bottomOpacity: 0 }}
