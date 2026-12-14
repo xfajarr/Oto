@@ -1,78 +1,92 @@
+import { Image } from 'expo-image'
 import * as Speech from 'expo-speech'
 import * as WebBrowser from 'expo-web-browser'
 import { Headphones, Newspaper } from 'lucide-react-native'
-import { StyleSheet, View } from 'react-native'
+import { type ReactNode, useState } from 'react'
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { PressFeedback } from '@/components/PressFeedback'
 import { C } from '@/constants/theme'
 import { ago, I, Logo, T } from '@/components/ui'
 import type { Asset, NewsItem } from '@/lib/api'
 
-export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
+/** Article picture that fades in; the fallback stays underneath while it loads and if it never does. */
+export function NewsImage({
+  uri,
+  style,
+  fallback,
+}: {
+  uri?: string | null
+  style: StyleProp<ViewStyle>
+  fallback?: ReactNode
+}) {
+  const [failed, setFailed] = useState<string | null>(null)
   return (
-    <View style={styles.row}>
-      {asset ? (
-        <Logo asset={asset} size={40} />
-      ) : (
-        <View style={styles.icon}>
-          <I icon={Newspaper} color={C.muted} />
-        </View>
+    <View style={[styles.image, style]}>
+      {fallback ?? <I icon={Newspaper} color={C.muted} />}
+      {!!uri && failed !== uri && (
+        <Image
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={220}
+          onError={() => setFailed(uri)}
+          accessible={false}
+        />
       )}
-      <PressFeedback
-        style={styles.story}
-        accessibilityRole="link"
-        accessibilityLabel={`Open story: ${item.title}`}
-        onPress={() => WebBrowser.openBrowserAsync(item.url)}
-      >
-        <T v="bodyB" numberOfLines={2} style={styles.title}>
-          {item.title}
-        </T>
-        <View style={styles.byline}>
-          {!!item.source && (
-            <T v="caption" color={C.muted} numberOfLines={1} style={styles.source}>
-              {item.source}
-            </T>
-          )}
-          <T v="caption" color={C.muted} numberOfLines={1}>
-            {item.source ? '· ' : ''}
-            {ago(item.publishedAt)}
-          </T>
-        </View>
-      </PressFeedback>
-      <PressFeedback
-        onPress={() => {
-          Speech.stop()
-          Speech.speak(item.title, { language: 'en-US' })
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Listen to this headline"
-        style={styles.listen}
-      >
-        <I icon={Headphones} size={18} color={C.label} />
-      </PressFeedback>
     </View>
   )
 }
 
+export function NewsRow({ item, asset }: { item: NewsItem; asset?: Asset }) {
+  return (
+    <PressFeedback
+      style={styles.row}
+      accessibilityRole="link"
+      accessibilityLabel={`Open story: ${item.title}`}
+      onPress={() => WebBrowser.openBrowserAsync(item.url)}
+    >
+      <View style={styles.copy}>
+        <T v="bodyB" numberOfLines={3} style={styles.title}>
+          {item.title}
+        </T>
+        <View style={styles.byline}>
+          {asset && <Logo asset={asset} size={18} />}
+          <T v="caption" color={C.muted} numberOfLines={1} style={styles.source}>
+            {[item.source, ago(item.publishedAt)].filter(Boolean).join(' · ')}
+          </T>
+          <PressFeedback
+            onPress={() => {
+              Speech.stop()
+              Speech.speak(item.title, { language: 'en-US' })
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Listen to this headline"
+            hitSlop={10}
+            style={styles.listen}
+          >
+            <I icon={Headphones} size={16} color={C.muted} />
+          </PressFeedback>
+        </View>
+      </View>
+      <NewsImage
+        uri={item.imageUrl}
+        style={styles.thumb}
+        fallback={asset ? <Logo asset={asset} size={36} /> : undefined}
+      />
+    </PressFeedback>
+  )
+}
+
+export const NEWS_THUMB = 84
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 4 },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: C.fill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  story: { flex: 1, minHeight: 44, justifyContent: 'center' },
-  title: { fontSize: 16, lineHeight: 24, includeFontPadding: false },
-  byline: { flexDirection: 'row', gap: 4 },
-  source: { flexShrink: 1 },
-  listen: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: C.fill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  image: { backgroundColor: C.group, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingVertical: 16 },
+  copy: { flex: 1, minHeight: NEWS_THUMB, gap: 8, justifyContent: 'space-between' },
+  title: { fontSize: 16, lineHeight: 22, includeFontPadding: false },
+  byline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  source: { flex: 1 },
+  listen: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: NEWS_THUMB, height: NEWS_THUMB, borderRadius: 16 },
 })

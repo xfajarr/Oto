@@ -21,14 +21,13 @@ const AssetRowBones = ({ compact = false }: { compact?: boolean }) => (
 )
 
 const NewsRowBones = () => (
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-    <Bone w={40} h={40} r={20} />
-    <View style={{ flex: 1, gap: 6 }}>
-      <Bone h={16} r={6} />
-      <Bone w="70%" h={16} r={6} />
-      <Bone w="45%" h={12} r={6} />
+  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingVertical: 16 }}>
+    <View style={{ flex: 1, gap: 8 }}>
+      <Bone h={18} r={6} />
+      <Bone w="70%" h={18} r={6} />
+      <Bone w="45%" h={12} r={6} style={{ marginTop: 12 }} />
     </View>
-    <Bone w={36} h={36} r={18} />
+    <Bone w={84} h={84} r={16} />
   </View>
 )
 
@@ -47,11 +46,11 @@ export function AssetListSkeleton({ rows = 6 }: { rows?: number }) {
 export function NewsListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <Shimmer>
-      <Group>
+      <View>
         {Array.from({ length: rows }, (_, i) => (
           <NewsRowBones key={i} />
         ))}
-      </Group>
+      </View>
     </Shimmer>
   )
 }

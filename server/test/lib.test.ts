@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { aiDigest, chunkText, concatBytes, isAvailable, listVoices, parseVoice, synthesize, ttsCacheUrl, cleanHeadline, recency, spokenName, spokenPct, spokenUsd, breakingMoves, briefText, change1h, isRelevant, rankRelevant, relevantFirst, llmDigest, newestFor, pickProvider, speak, rulesDigest, validateDigest, withinHours, buildBrief, digestPrompt, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, toIso, lastFridayClose, usMarketOpen, effectiveMultiplier, parseJupPrices, parseMarkets, parseNews, parseTokenAccounts, topPoolAddress, weekendMove } from '../src/lib'
+import { aiDigest, chunkText, concatBytes, isAvailable, listVoices, parseVoice, synthesize, ttsCacheUrl, cleanHeadline, recency, spokenName, spokenPct, spokenUsd, breakingMoves, briefText, change1h, isRelevant, rankRelevant, relevantFirst, llmDigest, newestFor, pickProvider, speak, rulesDigest, validateDigest, withinHours, buildBrief, digestPrompt, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, toIso, lastFridayClose, usMarketOpen, effectiveMultiplier, parseJupPrices, parseMarkets, parseNews, ogImage, parseTokenAccounts, topPoolAddress, weekendMove } from '../src/lib'
 
 // Handwritten fixtures matching documented CoinGecko shapes.
 const marketsRows = [
@@ -25,7 +25,17 @@ describe('parsing', () => {
     expect(parseMarkets([{ id: 'x', current_price: 1 }]).x.change24hPct).toBeNull()
   })
   it('news maps fields and drops untitled', () => {
-    expect(parseNews(newsRows, 'nvidia-xstock')).toEqual([{ id: 'https://x.test/a', assetId: 'nvidia-xstock', title: 'NVIDIA xStock balance adjustment', source: 'Tree News', url: 'https://x.test/a', publishedAt: '2026-12-01T22:25:00Z' }])
+    expect(parseNews(newsRows, 'nvidia-xstock')).toEqual([{ id: 'https://x.test/a', assetId: 'nvidia-xstock', title: 'NVIDIA xStock balance adjustment', source: 'Tree News', url: 'https://x.test/a', publishedAt: '2026-12-01T22:25:00Z', imageUrl: null }])
+  })
+  it('news keeps an https image and drops anything else', () => {
+    expect(parseNews([{ ...newsRows[0], image: 'https://img.test/a.jpg' }], null)[0].imageUrl).toBe('https://img.test/a.jpg')
+    expect(parseNews([{ ...newsRows[0], image: 'javascript:alert(1)' }], null)[0].imageUrl).toBeNull()
+  })
+  it('og:image in either attribute order, with &amp; decoded', () => {
+    expect(ogImage('<meta property="og:image" content="https://a.test/x.jpg?w=1&amp;h=2">')).toBe('https://a.test/x.jpg?w=1&h=2')
+    expect(ogImage("<meta content='https://a.test/y.png' name='twitter:image' />")).toBe('https://a.test/y.png')
+    expect(ogImage('<meta property="og:title" content="https://a.test/z">')).toBeNull()
+    expect(ogImage('<meta property="og:image" content="/relative.jpg">')).toBeNull()
   })
   it('top pool and token accounts', () => {
     expect(topPoolAddress({ data: [{ attributes: { address: 'POOL' } }] })).toBe('POOL')

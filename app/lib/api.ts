@@ -44,6 +44,7 @@ export interface NewsItem {
   source: string
   url: string
   publishedAt: string
+  imageUrl?: string | null
 }
 export interface Holding {
   assetId: string

@@ -1,6 +1,7 @@
+import { useFocusEffect } from 'expo-router'
 import { Search } from 'lucide-react-native'
-import { useDeferredValue, useState } from 'react'
-import { FlatList, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { useCallback, useDeferredValue, useState } from 'react'
+import { FlatList, Keyboard, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
 import { HomeAssetRow } from '@/components/HomeAssetRow'
@@ -21,6 +22,8 @@ export default function Discover() {
   const { bottom } = useSafeAreaInsets()
   const { data: assets = [], isLoading, isError, refetch } = useAssets()
   const refresh = useRefresh()
+  // Opening an asset from a search leaves the keyboard over its sheet otherwise.
+  useFocusEffect(useCallback(() => () => Keyboard.dismiss(), []))
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<AssetKind | undefined>()
   const q = useDeferredValue(query).trim().toLowerCase() // typing stays smooth while the list filters
