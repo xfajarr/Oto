@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isXStock, XStocksMark } from '@/components/AssetFacts'
+import { HeadlinePlayer, useHeadline } from '@/components/HeadlinePlayer'
 import { NewsRow } from '@/components/NewsRow'
 import { PressFeedback } from '@/components/PressFeedback'
 import { PRICE_CHART_HEIGHT, PriceChart } from '@/components/PriceChart'
@@ -35,6 +36,7 @@ export default function AssetScreen() {
   const aq = useAsset(id)
   const { data: a, isLoading, isError } = aq
   const nq = useNews([id])
+  const headline = useHeadline([id])
   // A general or old headline can read like current news about this asset.
   const news = (nq.data ?? []).filter(
     (n) => n.assetId === id && nq.dataUpdatedAt - Date.parse(n.publishedAt) < NEWS_MAX_AGE_MS,
@@ -275,7 +277,7 @@ export default function AssetScreen() {
                     ) : (
                       news.slice(0, 4).map((n, i) => (
                         <Enter key={n.id} i={i}>
-                          <NewsRow item={n} asset={a} />
+                          <NewsRow item={n} asset={a} listening={headline.stateOf(n)} onListen={headline.toggle} />
                         </Enter>
                       ))
                     )}
@@ -287,6 +289,7 @@ export default function AssetScreen() {
           </ScrollView>
           {a && (
             <View style={[styles.footer, { paddingBottom: bottom + 6 }]}>
+              <HeadlinePlayer now={headline.now} onStop={headline.stop} />
               <Enter>
                 <PressFeedback onPress={() => router.push(`/buy/${id}`)} accessibilityRole="button" style={styles.buy}>
                   <T v="bodyB" color={C.onPrimary} style={styles.buyLabel}>
@@ -436,7 +439,7 @@ const styles = StyleSheet.create({
   readMoreLabel: { fontSize: 16, lineHeight: 24, includeFontPadding: false },
   facts: { marginTop: 12 },
   news: { gap: 8 },
-  footer: { borderTopWidth: 1, borderTopColor: C.fill, paddingTop: 12, paddingHorizontal: 24 },
+  footer: { borderTopWidth: 1, borderTopColor: C.fill, paddingTop: 12, paddingHorizontal: 24, gap: 12 },
   buy: { height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   buyLabel: { fontSize: 18, lineHeight: 24, includeFontPadding: false },
 })

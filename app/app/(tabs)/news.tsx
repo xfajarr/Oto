@@ -5,6 +5,7 @@ import { type ReactNode, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
+import { HeadlinePlayer, useHeadline } from '@/components/HeadlinePlayer'
 import { NewsImage, NewsRow } from '@/components/NewsRow'
 import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
@@ -22,6 +23,7 @@ const FEEDS = [
   { key: 'mine', label: 'For you' },
   { key: 'all', label: 'All markets' },
 ] as const
+const PLAYER_SPACE = 72 // the headline player's height plus its gap, so the last story scrolls clear of it
 const RADIO_BG = '#EAF4FD' // C.sky at ~15%, dark text stays readable on it
 
 type Story = { key: string; text: string; url?: string; breaking?: Breaking; source?: string; imageUrl?: string | null }
@@ -39,6 +41,7 @@ export default function News() {
   const nq = useNews(ids)
   const { data: items = [], isLoading, isError, dataUpdatedAt } = nq
   const refresh = useRefresh()
+  const headline = useHeadline(ids)
 
   const stories = useMemo<Story[]>(() => {
     const d = dq.data
@@ -92,7 +95,15 @@ export default function News() {
     <Screen
       onRefresh={refresh.onRefresh}
       refreshing={refresh.refreshing}
-      contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight(bottom) + 2 }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: tabBarHeight(bottom) + 2 + (headline.now ? PLAYER_SPACE : 0) },
+      ]}
+      footer={
+        <View style={[styles.player, { paddingBottom: tabBarHeight(bottom) + 8 }]}>
+          <HeadlinePlayer now={headline.now} onStop={headline.stop} />
+        </View>
+      }
     >
       <View style={styles.head}>
         <View style={styles.titleRow}>
@@ -221,7 +232,12 @@ export default function News() {
           {list.map((n, i) => (
             <Enter key={n.id} i={i}>
               {i > 0 && <View style={styles.divider} />}
-              <NewsRow item={n} asset={assets.find((a) => a.id === n.assetId)} />
+              <NewsRow
+                item={n}
+                asset={assets.find((a) => a.id === n.assetId)}
+                listening={headline.stateOf(n)}
+                onListen={headline.toggle}
+              />
             </Enter>
           ))}
         </View>
@@ -278,6 +294,7 @@ function Badge({ label, strong = false }: { label: string; strong?: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  player: { paddingHorizontal: 16 },
   content: { paddingTop: 0, gap: 24 },
   head: { gap: 12 },
   titleRow: { height: 56, justifyContent: 'center' },

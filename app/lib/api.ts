@@ -193,6 +193,14 @@ export const lineAudioUrl = (ids: string[], slot: number | undefined, i: number,
   return `${base.replace(/\/$/, '')}/v1/brief/line?${params.filter(Boolean).join('&')}`
 }
 
+/** Absolute URL of one headline voiced by the server (found by its id among the news for these ids); null on samples. */
+export const newsLineUrl = (ids: string[], id: string, voice: string) => {
+  const base = process.env.EXPO_PUBLIC_API_URL
+  if (!base) return null
+  const params = [ids.length ? `ids=${ids.join(',')}` : '', `id=${encodeURIComponent(id)}`, `voice=${encodeURIComponent(voice)}`]
+  return `${base.replace(/\/$/, '')}/v1/news/line?${params.filter(Boolean).join('&')}`
+}
+
 export const useBrief = (ids: string[], enabled = true) =>
   useQuery({ queryKey: ['brief', ids], queryFn: () => api<BriefResponse>(`/v1/brief${q(ids)}`), enabled })
 
