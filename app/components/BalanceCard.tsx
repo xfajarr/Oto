@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, {
   Easing,
@@ -10,6 +10,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated'
+import Svg, { Path } from 'react-native-svg'
 import { OttoArt } from '@/components/OttoArt'
 import { Enter } from '@/components/ui'
 import { C, F } from '@/constants/theme'
@@ -26,11 +27,19 @@ export function BalanceCard({
   total,
   changeUsd,
   hasHoldings,
+  stocksUsd = 0,
+  cashUsd = 0,
+  week = [],
 }: {
   connected: boolean
   total: number
   changeUsd: number
   hasHoldings: boolean
+  /** What is in stocks and what is ready to invest (USDC); shown once a wallet is connected. */
+  stocksUsd?: number
+  cashUsd?: number
+  /** The wallet's value over the past week, oldest first (lib/week.ts). */
+  week?: number[]
 }) {
   const balance = '$' + total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const today = todayLine(total, changeUsd)
@@ -55,6 +64,7 @@ export function BalanceCard({
   return (
     <Enter>
       <View style={styles.card}>
+        {connected && <WeekLine points={week} />}
         <Animated.View style={[styles.otto, listening ? styles.listening : styles.sleeping, breathe]}>
           <OttoArt pose={listening ? 'listen' : 'sleep'} size={listening ? 164 : 200} />
         </Animated.View>
@@ -67,12 +77,84 @@ export function BalanceCard({
           {balance}
         </Text>
         <Text style={styles.subtitle}>{connected ? today : 'Connect a wallet to see your stocks'}</Text>
+        {connected && (
+          <View style={styles.split}>
+            <Figure label="Stocks" usd={stocksUsd} />
+            <Figure label="Cash" usd={cashUsd} />
+          </View>
+        )}
       </View>
     </Enter>
   )
 }
 
+const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+function Figure({ label, usd }: { label: string; usd: number }) {
+  return (
+    <View style={styles.figure} accessible accessibilityLabel={`${label} ${usd.toFixed(2)} dollars`}>
+      <Text style={styles.figureLabel}>{label}</Text>
+      <Text style={styles.figureValue} numberOfLines={1}>
+        {money(usd)}
+      </Text>
+    </View>
+  )
+}
+
+const LINE_HEIGHT = 84
+
+/** The past week as one thin line along the bottom of the card; nothing when there is no history to draw. */
+function WeekLine({ points }: { points: number[] }) {
+  const [width, setWidth] = useState(0)
+  const min = Math.min(...points)
+  const span = Math.max(...points) - min
+  const d =
+    points.length > 1 && width > 0
+      ? points
+          .map((v, i) => {
+            const x = (i / (points.length - 1)) * width
+            // A flat week sits mid-height instead of dividing by zero.
+            const y = span > 0 ? 6 + (1 - (v - min) / span) * (LINE_HEIGHT - 12) : LINE_HEIGHT / 2
+            return `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`
+          })
+          .join('')
+      : ''
+  return (
+    <View
+      pointerEvents="none"
+      accessible={false}
+      style={styles.week}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      {!!d && (
+        <Svg width={width} height={LINE_HEIGHT}>
+          <Path d={d} stroke="rgba(255, 255, 255, 0.55)" strokeWidth={2} fill="none" strokeLinejoin="round" />
+        </Svg>
+      )}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
+  // Ends before the Stocks and Cash figures, so the line never runs under the numbers.
+  week: { position: 'absolute', left: 0, right: 118, bottom: 28, height: LINE_HEIGHT },
+  split: { position: 'absolute', right: 22, bottom: 20, alignItems: 'flex-end', gap: 8 },
+  figure: { alignItems: 'flex-end' },
+  figureLabel: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontFamily: F.bold,
+    fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+  },
+  figureValue: {
+    color: C.onPrimary,
+    fontFamily: F.black,
+    fontSize: 17,
+    lineHeight: 22,
+    fontVariant: ['tabular-nums'],
+    includeFontPadding: false,
+  },
   card: {
     height: BALANCE_CARD_HEIGHT,
     borderRadius: BALANCE_CARD_RADIUS,
