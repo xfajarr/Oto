@@ -18,7 +18,7 @@ import {
   Smartphone,
 } from 'lucide-react-native'
 import { type ReactNode, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Modal, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
 import { Button } from '@/components/Button'
@@ -38,7 +38,7 @@ import { walletLogLines } from '@/lib/wallet-log'
 const HOW = [
   'Otto reads you a one-minute Morning Radio about what you own.',
   'Prices, charts and news come from CoinGecko. Stock reference prices come from Jupiter.',
-  'Buys swap USDC through Jupiter. You sign each one in your Seeker wallet.',
+  'Buys and sales swap through Jupiter. You sign each one in your wallet, and Oto pays the network fee when it can.',
   'Otto shares facts, never advice to buy or sell.',
 ]
 
@@ -226,27 +226,27 @@ export default function Profile() {
       </Rows>
 
       <Rows title="About">
-        <Row
-          icon={FileText}
-          label="How Oto works"
-          pill={{ text: showHow ? 'Hide' : 'Show' }}
-          onPress={() => setShowHow((v) => !v)}
-          expanded={showHow}
-        />
-        {showHow && (
-          <View style={styles.how}>
-            {HOW.map((line, i) => (
-              <Enter key={line} i={i}>
-                <T v="caption" color={C.muted}>
+        <Row icon={FileText} label="How Oto works" onPress={() => setShowHow(true)} />
+        <Modal visible={showHow} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setShowHow(false)}>
+          <Pressable style={styles.scrim} onPress={() => setShowHow(false)} accessibilityLabel="Close">
+            {/* Taps on the card stay on the card. */}
+            <Pressable style={styles.dialog} onPress={() => {}}>
+              <T v="h2">How Oto works</T>
+              {HOW.map((line) => (
+                <T key={line} v="body" color={C.muted}>
                   {line}
                 </T>
-              </Enter>
-            ))}
-          </View>
-        )}
+              ))}
+              <Button label="Got it" onPress={() => setShowHow(false)} style={styles.gotIt} />
+            </Pressable>
+          </Pressable>
+        </Modal>
         <Row icon={Info} label="Not financial advice" />
-        <Row icon={Code} label="Developer" pill={{ text: dev ? 'Hide' : 'Show' }} onPress={() => setDev((v) => !v)} />
-        {dev && (
+        {/* Wallet log and test tools: dev builds only. */}
+        {__DEV__ && (
+          <Row icon={Code} label="Developer" pill={{ text: dev ? 'Hide' : 'Show' }} onPress={() => setDev((v) => !v)} />
+        )}
+        {__DEV__ && dev && (
           // Every wallet step and error since the app opened; also in release builds, where there is no console.
           <Row
             icon={Code}
@@ -331,6 +331,8 @@ const styles = StyleSheet.create({
   },
   goodPill: { backgroundColor: '#E4F3E2' },
   pillLabel: { fontSize: 14, lineHeight: 20, includeFontPadding: false, textAlign: 'right' },
-  how: { paddingLeft: 46, paddingRight: 16, paddingBottom: 12, gap: 8 },
+  scrim: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'center', padding: 24 },
+  dialog: { backgroundColor: C.bg, borderRadius: 24, padding: 24, gap: 12 },
+  gotIt: { marginTop: 8 },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
 })
