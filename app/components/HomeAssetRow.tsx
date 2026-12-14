@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { PressFeedback } from '@/components/PressFeedback'
-import { changeText, Logo, T, usd } from '@/components/ui'
+import { ChevronRight, Plus } from 'lucide-react-native'
+import { changeText, I, Logo, T, usd } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import type { Asset, Holding } from '@/lib/api'
 
@@ -37,6 +38,34 @@ export function UsdcRow({ amount }: { amount: number }) {
           {units}
         </T>
       </View>
+    </PressFeedback>
+  )
+}
+
+/** Last row of Home's list: opens Discover to pick another asset. `count` is how many Oto lists. */
+export function AddAssetRow({ count, first }: { count: number; first: boolean }) {
+  const router = useRouter()
+  const title = first ? 'Find your first stock' : 'Add another stock'
+  const sub = count ? `Browse ${count} stocks, funds and gold` : 'Browse stocks, funds and gold'
+  return (
+    <PressFeedback
+      onPress={() => router.navigate('/discover')}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${sub}`}
+      style={styles.row}
+    >
+      <View style={styles.add}>
+        <I icon={Plus} size={20} color={C.text} />
+      </View>
+      <View style={styles.addText}>
+        <T v="bodyB" numberOfLines={1} style={styles.mainText}>
+          {title}
+        </T>
+        <T v="caption" color={C.muted} numberOfLines={1}>
+          {sub}
+        </T>
+      </View>
+      <I icon={ChevronRight} color={C.muted} />
     </PressFeedback>
   )
 }
@@ -121,5 +150,17 @@ const styles = StyleSheet.create({
   },
   number: {
     fontVariant: ['tabular-nums'],
+  },
+  add: {
+    width: LOGO,
+    height: LOGO,
+    borderRadius: LOGO / 2,
+    backgroundColor: C.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addText: {
+    flex: 1,
+    gap: 2,
   },
 })
