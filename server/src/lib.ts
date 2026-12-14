@@ -538,6 +538,12 @@ export function concatBytes(parts: ArrayBuffer[]): ArrayBuffer {
   for (const p of parts) { out.set(new Uint8Array(p), o); o += p.byteLength }
   return out.buffer
 }
+/** Aura MP3 as it is made: a stream when the model streams (it usually does), else the whole clip. */
+export async function auraStream(ai: Ai, speaker: string, text: string): Promise<ReadableStream | ArrayBuffer> {
+  const r = await ai.run('@cf/deepgram/aura-2-en', { text, speaker, encoding: 'mp3' })
+  if (typeof r?.audio === 'string') return Uint8Array.from(atob(r.audio), c => c.charCodeAt(0)).buffer
+  return r instanceof ReadableStream ? r : new Response(r).arrayBuffer()
+}
 async function auraChunk(ai: Ai, speaker: string, text: string): Promise<ArrayBuffer> {
   const r = await ai.run('@cf/deepgram/aura-2-en', { text, speaker, encoding: 'mp3' })
   if (typeof r?.audio === 'string') return Uint8Array.from(atob(r.audio), c => c.charCodeAt(0)).buffer // base64 variant
@@ -578,7 +584,7 @@ const CALL_SYSTEM = `You are Otto, the calm, friendly otter host of Oto, a news 
 You are on a live voice call. Rules:
 - Reply in at most 2 short, plain spoken sentences (under 40 words): this is a live call, be quick. No lists, no markdown, no emojis.
 - For news, prices and events, only use facts from TODAY'S CONTEXT below. If it is not there, say you don't have that yet.
-- You may explain the basics in plain words without the context: a tokenized stock (like NVDAx) is a token on Solana that follows a real company's share price; the holder does not own the share or get voting rights. USDC is a dollar stablecoin. In Oto you buy with USDC from 1 dollar, the swap runs through Jupiter, and your keys stay in your Seeker wallet.
+- You may explain the basics in plain words without the context: a tokenized stock (like NVDAx) is a token on Solana that follows a real company's share price; the holder does not own the share or get voting rights. USDC is a dollar stablecoin. In Oto you buy with USDC from 2 dollars and Oto pays the network fee, the swap runs through Jupiter, and your keys stay in your Seeker wallet.
 - Never tell the user to buy, sell or hold, never predict prices, never give financial advice. If asked, say kindly that the call is theirs and offer what the news says instead.
 - Say numbers the way people speak them, like "about 131 dollars" or "down 2 percent".`
 
@@ -609,11 +615,14 @@ export async function callReply(messages: { role: string; content: string }[], p
   try {
     if (p) {
       const t0 = Date.now()
-      const r = await post(p, '/chat/completions', { model: p.chatModel, temperature: 0.4, max_tokens: 160, messages }, f)
+      const r = await post(p, '/chat/completions', { model: p.chatModel, temperature: 0.4, max_tokens: 120, messages }, f)
       console.log(`call llm via ${p.name}/${p.chatModel} ${r.status} ${Date.now() - t0}ms`)
-      if (!r.ok) { console.error(`call llm ${p.name} ${r.status}: ${(await r.text()).slice(0, 200)}`); return null }
-      const j: any = await r.json()
-      return cleanReply(j?.choices?.[0]?.message?.content ?? '') || null
+      if (r.ok) {
+        const j: any = await r.json()
+        const said = cleanReply(j?.choices?.[0]?.message?.content ?? '')
+        if (said) return said
+      } else console.error(`call llm ${p.name} ${r.status}: ${(await r.text()).slice(0, 200)}`)
+      // A rate limit or outage at the provider falls through to Workers AI rather than leaving the caller hanging.
     }
     if (!ai) return null
     const r = await ai.run(SUMMARY_AI_MODEL, { max_tokens: 160, temperature: 0.4, messages })

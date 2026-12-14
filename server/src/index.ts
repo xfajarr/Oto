@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
 import { base58Decode, cosign, feePayer, fromB64, parseTx, sameBytes, toB64 } from './sponsor'
 export { PriceStream } from './stream'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, parseTrade, balanceWeek, companyAbout, type Trade, dedupeNews, type Segment } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, trustedOnchain, parseTrade, balanceWeek, companyAbout, auraStream, type Trade, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string; FEE_PAYER_SECRET?: string; PRICES?: DurableObjectNamespace; DB?: D1Database }
@@ -431,19 +431,44 @@ app.get('/v1/news/line', async c => {
   return audioResponse(c, c.req.query('voice'), newsLine(item), 86400)
 })
 
-// Call replies are synthesized by POST /v1/call; this only replays cached clips and never synthesizes.
+// A call reply's audio: replays a cached clip, or speaks a reply POST /v1/call just wrote (and only that), streaming
+// the MP3 while it is made so Otto starts talking within a moment. The finished clip is cached for replays.
+const pendingSay = (hash: string) => new Request('https://cache.oto.local/say/' + hash)
 app.get('/v1/audio/:hash', async c => {
   const hash = c.req.param('hash')
   if (!/^[0-9a-f]{64}$/.test(hash)) return c.json({ error: 'not_found' }, 404)
   const hit = await (caches as any).default.match(audioCache(hash))
   if (hit) return mp3(await hit.arrayBuffer(), true)
   const stored: ArrayBuffer | null = await c.env.OTO_KV?.get('tts:' + hash, 'arrayBuffer').catch(() => null) ?? null
-  return stored?.byteLength ? mp3(stored, true) : c.json({ error: 'not_found' }, 404)
+  if (stored?.byteLength) return mp3(stored, true)
+  const said = await (caches as any).default.match(pendingSay(hash))
+  const p: { voice: string; text: string } | null = said ? await said.json() : await c.env.OTO_KV?.get('say:' + hash, 'json').catch(() => null)
+  const v = p && parseVoice(p.voice)
+  if (!p || !v || v.provider === 'device' || !isAvailable(v, c.env)) return c.json({ error: 'not_found' }, 404)
+  if (v.provider !== 'workers-ai') return audioResponse(c, v.id, p.text, 86400)
+  await aiLimit(c)
+  const t0 = Date.now()
+  const out = await auraStream(c.env.AI!, v.speaker, p.text).catch((e: Error) => { console.error('say error:', e.message); return null })
+  if (!out) return c.json({ error: 'tts_failed' }, 503)
+  const keep = (a: ArrayBuffer) => (caches as any).default.put(audioCache(hash), new Response(a, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'max-age=86400' } }))
+  if (out instanceof ArrayBuffer) { c.executionCtx.waitUntil(keep(out)); return mp3(out, false) }
+  const [toApp, toCache] = out.tee()
+  c.executionCtx.waitUntil(new Response(toCache).arrayBuffer().then(a => { console.log(`say streamed bytes=${a.byteLength} in ${Date.now() - t0}ms`); return keep(a) }))
+  return new Response(toApp, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-tts-cache': 'STREAM' } })
 })
+
+/** Prices only, for a call turn that cannot wait for the brief: one line per picked asset. */
+async function quickContext(c: any, picked: Curated[]): Promise<string> {
+  const m = await marketsWithChange(c)
+  return picked.filter(a => m[a.id]).map(a => `${a.name.replace(' xStock', '')} (${a.symbol}): $${m[a.id].priceUsd.toFixed(2)}, ${(m[a.id].change24hPct ?? 0).toFixed(1)}% in 24h`).join('\n')
+    || 'No news is loaded yet.'
+}
 
 // Call mode: multipart { audio (m4a) | text, history (JSON Turn[]) } + ?ids=&voice= -> { transcript, reply, audioUrl }.
 // Whisper (Workers AI) for speech-to-text, then the same LLM chain as the digest, grounded in today's brief.
 app.post('/v1/call', async c => {
+  const t0 = Date.now(), ms: Record<string, number> = {}
+  const mark = (k: string) => { ms[k] = Date.now() - t0 }
   await aiLimit(c)
   const form = await c.req.formData().catch(() => null)
   if (!form) return c.json({ error: 'form_required' }, 400)
@@ -458,23 +483,38 @@ app.post('/v1/call', async c => {
     if (!c.env.AI) return c.json({ error: 'stt_unavailable' }, 503)
     const stt = await c.env.AI.run(CALL_STT_MODEL, { audio: toBase64(await audio.arrayBuffer()), language: 'en' }).catch((e: Error) => { console.error('stt error:', e.message); return null })
     transcript = String(stt?.text ?? '').trim()
+    mark('stt')
     if (!transcript) return c.json({ transcript: '', reply: "Sorry, I couldn't hear that. Could you say it again?" })
   }
   const picked = await pick(c, c.req.query('ids'))
-  const b = await brief(c, picked)
-  const d = await digest(c, picked)
-  const context = [briefText(b.segments), ...d.bullets.map(x => '- ' + x.text)].join('\n').slice(0, 6000)
+  // Today's brief and news, if ready within 2.5 s (they are cached, and the app warms them when the call opens).
+  // Otherwise answer from prices now and let the build finish for the next turn.
+  const full = Promise.all([brief(c, picked), digest(c, picked)])
+    .then(([b, d]) => [briefText(b.segments), ...d.bullets.map(x => '- ' + x.text)].join('\n'))
+  c.executionCtx.waitUntil(full.catch(() => ''))
+  const context = ((await Promise.race([full.catch(() => null), new Promise<null>(r => setTimeout(() => r(null), 2500))]))
+    ?? await quickContext(c, picked)).slice(0, 6000)
+  mark('context')
   // CALL_MODEL: optional faster model just for Call ("workers-ai" = Cloudflare's Llama 4 Scout); default = same as the digest.
   const base = pickProvider(c.env as any)
   const callProvider = c.env.CALL_MODEL === 'workers-ai' ? null : base && c.env.CALL_MODEL ? { ...base, chatModel: c.env.CALL_MODEL } : base
   const reply = await callReply(callMessages(context, history, transcript), callProvider, c.env.AI)
+  mark('llm')
   const said = reply ?? "I'm having trouble thinking right now. Try again in a moment."
-  // Speak it in the caller's Radio voice: synthesize + cache now so the app's GET of audioUrl is an instant cache hit.
+  // Spoken in the caller's Radio voice by GET audioUrl, which streams it: answering now saves the whole synthesis.
+  // The reply is parked for 10 minutes so that route speaks only what Otto said here.
   const v = parseVoice(c.req.query('voice'))
   let audioUrl: string | null = null
-  if (v && v.provider !== 'device' && isAvailable(v, c.env) && (await getAudio(c, v, said, 86400)))
-    audioUrl = '/v1/audio/' + await ttsHash(v.id, said)
-  console.log(`call turn chars=${transcript.length} reply=${reply ? reply.length : 'none'} audio=${!!audioUrl}`)
+  if (v && v.provider !== 'device' && isAvailable(v, c.env)) {
+    const hash = await ttsHash(v.id, said)
+    const parked = JSON.stringify({ voice: v.id, text: said })
+    await (caches as any).default.put(pendingSay(hash), new Response(parked, { headers: { 'cache-control': 'max-age=600' } }))
+    c.executionCtx.waitUntil(c.env.OTO_KV?.put('say:' + hash, parked, { expirationTtl: 600 }).catch(() => {}) ?? Promise.resolve())
+    audioUrl = '/v1/audio/' + hash
+  }
+  mark('park')
+  console.log(`call turn chars=${transcript.length} reply=${reply ? reply.length : 'none'} audio=${!!audioUrl} ms=${JSON.stringify(ms)}`)
+  c.header('server-timing', Object.entries(ms).map(([k, v]) => `${k};dur=${v}`).join(', '))
   return c.json({ transcript, reply: said, audioUrl })
 })
 
