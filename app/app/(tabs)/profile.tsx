@@ -2,7 +2,6 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import { useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
-import * as WebBrowser from 'expo-web-browser'
 import {
   Check,
   ChevronRight,
@@ -28,10 +27,9 @@ import { Button } from '@/components/Button'
 import { OttoArt } from '@/components/OttoArt'
 import { PressFeedback } from '@/components/PressFeedback'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Attribution, Enter, I, Logo, Screen, T, usd } from '@/components/ui'
+import { Attribution, Enter, I, Screen, T, usd } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { useActivity } from '@/lib/activity'
-import { useAssets } from '@/lib/api'
 import { cycleDemoBuy, useDemoBuy } from '@/lib/demo'
 import { resetOnboarding } from '@/lib/onboarding'
 import { usePortfolio } from '@/lib/use-portfolio'
@@ -51,6 +49,14 @@ type Pill = { text: string; tone?: 'muted' | 'good' | 'warn' | 'info' }
 const PILL_COLOR = { muted: C.muted, good: C.up, warn: C.down, info: C.label }
 const WALLET_ICON = C.label
 const ACTIVITY_ICON = '#4196E6'
+
+/** "2 buys, 1 sale", or "Nothing yet". */
+function activitySub(items: { type: 'buy' | 'sell' }[]) {
+  if (!items.length) return 'Nothing yet'
+  const n = (type: 'buy' | 'sell') => items.filter((i) => i.type === type).length
+  const part = (count: number, word: string) => (count ? `${count} ${word}${count === 1 ? '' : 's'}` : '')
+  return [part(n('buy'), 'buy'), part(n('sell'), 'sale')].filter(Boolean).join(', ')
+}
 const RADIO_ICON = '#9A6A44'
 const ABOUT_ICON = C.muted
 
@@ -147,16 +153,13 @@ export default function Profile() {
   const address = wallet.account?.address
   const { data: portfolio } = usePortfolio(address)
   const { data: activity = [] } = useActivity()
-  const { data: assets = [] } = useAssets()
   const { data: demoBuy = 'off' } = useDemoBuy()
   const radioVoice = useRadioVoice()
   const [copied, setCopied] = useState(false)
   const [dev, setDev] = useState(false)
-  const [showActivity, setShowActivity] = useState(false)
   const [showHow, setShowHow] = useState(false)
   const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const skrName = useSkrName(address).data
-  const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const sol = portfolio?.sol
   const lowSol = sol !== undefined && sol < LOW_SOL
 
@@ -215,37 +218,11 @@ export default function Profile() {
         <Row
           icon={History}
           iconColor={ACTIVITY_ICON}
-          label="Your buys"
-          sub={activity.length ? 'Tap to see them' : 'Nothing yet'}
+          label="Your activity"
+          sub={activitySub(activity)}
           pill={{ text: String(activity.length), tone: activity.length ? 'info' : 'muted' }}
-          onPress={activity.length ? () => setShowActivity((v) => !v) : undefined}
-          expanded={activity.length ? showActivity : undefined}
+          onPress={() => router.push('/activity')}
         />
-        {showActivity &&
-          activity.slice(0, 5).map((a, i) => {
-            const asset = assets.find((x) => x.id === a.assetId)
-            return (
-              <Enter key={a.signature} i={i}>
-                <PressFeedback
-                  onPress={() => WebBrowser.openBrowserAsync(`https://solscan.io/tx/${a.signature}`)}
-                  accessibilityRole="link"
-                  accessibilityLabel={`Bought ${a.name}, view on Solscan`}
-                  style={styles.row}
-                >
-                  <Logo asset={asset ?? { kind: 'stock', symbol: a.symbol }} size={36} />
-                  <View style={styles.rowCopy}>
-                    <T v="bodyB" numberOfLines={1} style={styles.label}>
-                      {a.name.replace(' xStock', '')}
-                    </T>
-                    <T v="caption" color={C.muted}>
-                      {when(a.at)}
-                    </T>
-                  </View>
-                  <T v="bodyB">{usd(a.usd)}</T>
-                </PressFeedback>
-              </Enter>
-            )
-          })}
       </Rows>
 
       <Rows title="Morning Radio">
