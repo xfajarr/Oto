@@ -204,6 +204,22 @@ Without `EXPO_PUBLIC_API_URL` the app runs on bundled sample data.
 
 ### 3. Deploy the backend
 
+Merging to `main` deploys it, through Cloudflare Workers Builds (Worker `oto-api` > Settings > Builds):
+
+| Setting | Value |
+|---|---|
+| Git repository / branch | `xfajarr/Oto` / `main` |
+| Root directory | `server` |
+| Build command | `pnpm exec tsc --noEmit && pnpm test` (dependencies install first, with the pnpm in `packageManager`) |
+| Deploy command | `npx wrangler deploy` |
+| Build watch paths | include `server/*` |
+| Builds for non-production branches | off (`preview_urls = false`) |
+
+A failing typecheck or test stops the deploy. Build logs are under the Worker's Deployments tab, and
+"Retry build" there redeploys without a code change.
+
+By hand, and for secrets (deploys never change them):
+
 ```bash
 cd server
 pnpm exec wrangler deploy        # serves on the custom domain in wrangler.toml
