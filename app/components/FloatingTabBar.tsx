@@ -12,7 +12,6 @@ import Animated, {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated'
 import { OttoArt } from '@/components/OttoArt'
@@ -21,14 +20,15 @@ import { TabIcon, isTab, type TabName } from '@/components/TabIcons'
 import { C, F } from '@/constants/theme'
 
 // A floating rounded bar: the tabs in one white pill, Otto in his own circle beside it.
-// Inside, Dicky's motion: the open tab widens and shows its name, the bubble springs to it, the icon plays its move.
+// Inside, Dicky's motion: the open tab widens and shows its name, the bubble slides to it, the icon plays its move.
 const BAR_HEIGHT = 64
 const BAR_GAP = 10 // above the screen's bottom edge, and the scroll room above the bar
 const BAR_PAD = 4
 const OPEN_WIDTH = 124
 const PEEK_EVERY = 6000
-const SPRING = { damping: 22, stiffness: 260, reduceMotion: ReduceMotion.System }
-// Switching screens busies the UI thread; letting the spring run this long first keeps it from freezing midway.
+// Eases into place without overshooting: no bounce at the end.
+const SLIDE = { duration: 320, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }
+// Switching screens busies the UI thread; letting the slide run this long first keeps it from freezing midway.
 const NAVIGATE_AFTER_MS = 240
 
 export function tabBarHeight(bottomInset: number) {
@@ -132,7 +132,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
 
   const position = useSharedValue(Math.max(active, 0))
   useEffect(() => {
-    if (active >= 0) position.set(withSpring(active, SPRING))
+    if (active >= 0) position.set(withTiming(active, SLIDE))
   }, [active, position])
   const bubble = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() * closedWidth }] }))
 
@@ -163,8 +163,8 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
                     tapFeedback()
                     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
                     if (focused || event.defaultPrevented) return
-                    // The spring starts on the tap; the screen follows once it is mostly there.
-                    position.set(withSpring(index, SPRING))
+                    // The slide starts on the tap; the screen follows once it is mostly there.
+                    position.set(withTiming(index, SLIDE))
                     setTimeout(() => navigateToTab(route.key), NAVIGATE_AFTER_MS)
                   }}
                 />
