@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURATED } from '../src/assets'
-import { balanceWeek, briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, parseTrade, trustedOnchain, ttsCacheUrl } from '../src/lib'
+import { balanceWeek, changeFromLine, briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, parseTrade, trustedOnchain, ttsCacheUrl } from '../src/lib'
 import worker from '../src/index'
 
 describe('request bounds', () => {
@@ -51,6 +51,15 @@ describe('parseTrade', () => {
     expect(parseTrade(buy, '7GyhUnKw2NAjTv9NmpAT3H6VXg7cFHzKA3TFnpiXEAFC', assets)).toBeNull()
     expect(parseTrade({ ...buy, meta: { ...buy.meta, err: { InstructionError: [0, 'x'] } } }, wallet, assets)).toBeNull()
     expect(parseTrade(buy, wallet, new Map())).toBeNull()
+  })
+})
+
+describe('changeFromLine', () => {
+  it('compares with the point a day back, or the oldest for a young token, and gives up with one point', () => {
+    const week = Array.from({ length: 30 }, (_, i) => 100 + i) // hourly, 129 now
+    expect(changeFromLine(110, week)).toBeCloseTo((110 / 105 - 1) * 100) // 24 h back is week[5] = 105
+    expect(changeFromLine(12, [10, 11])).toBeCloseTo(20)
+    expect(changeFromLine(12, [10])).toBeNull()
   })
 })
 

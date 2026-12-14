@@ -97,7 +97,7 @@ const universe = async (c: any): Promise<Curated[]> => {
 }
 const findAsset = async (c: any, id: string) => (await universe(c)).find(a => a.id === id)
 
-const markets = (c: any) => cached<Record<string, Market>>(c, 'markets:v2', 60, async () => parseMarkets(await cg(c.env, '/coins/markets', {
+const markets = (c: any) => cached<Record<string, Market>>(c, 'markets:v3', 60, async () => parseMarkets(await cg(c.env, '/coins/markets', {
   vs_currency: 'usd', ids: (await universe(c)).map(a => a.id).join(','), sparkline: 'true', price_change_percentage: '24h', per_page: 250 })), true)
 
 // Jupiter Price v3 per mint: Token-2022 multiplier + underlying stock price (50 ids per call), 60s.
@@ -138,8 +138,17 @@ const pick = async (c: any, raw: string | undefined): Promise<Curated[]> => {
 
 app.get('/health', c => c.json({ ok: true }))
 
+/**
+ * Markets with the 24h change filled from /simple/price where /coins/markets and its line have none. Left empty after
+ * that, the token has not traded for days (no line, no change), so its price has not moved: 0.
+ */
+async function marketsWithChange(c: any): Promise<Record<string, Market>> {
+  const [m, snap] = await Promise.all([markets(c), snapshot(c).catch(() => ({} as Snap))])
+  return Object.fromEntries(Object.entries(m).map(([id, v]) => [id, v.change24hPct == null ? { ...v, change24hPct: snap[id]?.change24h ?? 0 } : v]))
+}
+
 app.get('/v1/assets', async c => {
-  const [m, j] = await Promise.all([markets(c), jup(c)])
+  const [m, j] = await Promise.all([marketsWithChange(c), jup(c)])
   return c.json({ assets: (await universe(c)).filter(a => m[a.id]).map(a => ({ ...toAsset(a, m[a.id], multiplierOf(j, a)), spark24h: m[a.id].sparkline.slice(-24) })),
     attribution: ATTRIBUTION })
 })
@@ -151,7 +160,7 @@ const holders = (c: any, a: Curated) => cached<number | null>(c, 'holders:' + a.
 
 app.get('/v1/assets/:id', async c => {
   const a = await findAsset(c, c.req.param('id'))
-  const m = a && (await markets(c))[a.id]
+  const m = a && (await marketsWithChange(c))[a.id]
   if (!a || !m) return c.json({ error: 'unknown asset' }, 404)
   // Underlying stock price comes from Jupiter's stockData (secondary source); CoinGecko stays the token price source.
   const info = (await jup(c))[a.mint]
