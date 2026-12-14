@@ -30,6 +30,18 @@ const httpsUrl = (u: unknown) => (typeof u === 'string' && /^https:\/\/\S+$/.tes
 // ponytail: outlets whose every picture is their own logo; add one when it shows up as a repeated thumbnail.
 const LOGO_ONLY = new Set(['Lookonchain', 'PANews (EN)'])
 export const logoOnly = (source: string) => LOGO_ONLY.has(source)
+export type Told = Record<string, { title: string; source: string; at: number }>
+/** The last day's listed headlines plus these, newest 300 kept. */
+export function mergeTold(all: Told, items: NewsItem[], now: number, keepMs = 86400_000, max = 300): Told {
+  const next: Told = { ...all }
+  for (const n of items) next[n.id] = { title: n.title, source: n.source, at: now }
+  return Object.fromEntries(Object.entries(next).filter(([, v]) => now - v.at < keepMs).sort((a, b) => b[1].at - a[1].at).slice(0, max))
+}
+/** What Otto says for one headline: the title as a sentence, then its outlet. */
+export const newsLine = (n: Pick<NewsItem, 'title' | 'source'>) => {
+  const title = n.title.trim().replace(/[\s.…]+$/, '')
+  return n.source ? `${title}. From ${n.source}.` : `${title}.`
+}
 // /news rows
 export function parseNews(rows: any[], assetId: string | null): NewsItem[] {
   return (rows ?? []).filter(r => r?.title && r?.url).map(r => ({

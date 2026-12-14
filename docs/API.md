@@ -41,6 +41,7 @@ interface Holding { assetId: string; amount: number; valueUsd: number }
 | GET | `/v1/news?ids=a,b` | `{ items: NewsItem[], attribution }` ids omitted = all markets |
 | GET | `/v1/brief?ids=a,b` | `{ date, slot, segments: { label, assetId: string \| null, lines: string[] }[], attribution }` (`slot` = UTC hour, `floor(epoch ms / 3600000)`) |
 | GET | `/v1/brief/line?ids=a,b&slot=<slot>&i=<n>&voice=<id>` | `audio/mpeg` of line `n` (0-based, across segments) of that brief. 404 if `slot` is not the current or previous hour, or `n` is out of range |
+| GET | `/v1/news/line?ids=a,b&id=<story id>&voice=<id>` | `audio/mpeg` of one headline ("<title>. From <outlet>."), found by its id (the article URL) in `/v1/news` for those ids or in any list the server served in the last day. 404 `no_such_story` otherwise; never speaks text from the request |
 | GET | `/v1/audio/:hash` | `audio/mpeg` of a clip the server already synthesized (Call replies); never synthesizes, 404 when not cached |
 | GET | `/v1/portfolio/:wallet` | `{ totalUsd, holdings: Holding[], usdc, sol, slot, skr: { amount, priceUsd }, attribution }` (SKR = Seeker token, not in `totalUsd`) |
 

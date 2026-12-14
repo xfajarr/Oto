@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { CURATED, ISSUERS, mergeUniverse, type Curated } from './assets'
-import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, dedupeNews, type Segment } from './lib'
+import { PREVIEW_TEXT, aiDigest, listVoices, parseVoice, synthesize, ttsCacheUrl, isAvailable, type Ai, ATTRIBUTION, breakingMoves, briefText, llmDigest, newestFor, rankRelevant, relevantFirst, pickProvider, rulesDigest, withinHours, type Tf, TFS, buildBrief, changePct, downsample, ohlcvToPoints, parseTf, pricesToPoints, lastFridayClose, usMarketOpen, withSources, parseJupPrices, type JupInfo, parseMarkets, parseNews, ogImage, logoOnly, parseTokenAccounts, topPoolAddress, weekendMove, type Bullet, type Market, type WeekendMove, type NewsItem, CALL_STT_MODEL, callMessages, callReply, toBase64, type Turn, normalizeIds, briefKey, liveSlot, lineAt, newsLine, mergeTold, type Told, dedupeNews, type Segment } from './lib'
 
 type RateLimit = { limit(o: { key: string }): Promise<{ success: boolean }> }
 type Env = { OTO_KV?: Kv; AI?: Ai; RL_API?: RateLimit; RL_AI?: RateLimit; LLM_BASE_URL?: string; LLM_API_KEY?: string; LLM_MODEL?: string; CALL_MODEL?: string; JUPITER_API_KEY?: string; COINGECKO_API_KEY: string; SOLANA_RPC_URL?: string; DEEPINFRA_API_KEY?: string; OPENAI_API_KEY?: string; SUMMARY_MODEL?: string; KOKORO_VOICE?: string; OPENAI_TTS_VOICE?: string }
@@ -229,9 +229,22 @@ app.get('/v1/prices', async c => {
 
 // News is cached per asset and composed per request, so a new id set never costs more CoinGecko calls.
 const generalNews = (c: any) => cached<NewsItem[]>(c, 'news2:*', 600, async () =>
-  withImages(relevantFirst(dedupeNews(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))), 8))
+  remember(c, await withImages(relevantFirst(dedupeNews(parseNews(await cg(c.env, '/news', { per_page: 20, type: 'news' }), null))), 8)))
 const assetNews = (c: any, a: Curated) => cached<NewsItem[]>(c, 'news2:' + a.id, 600, async () =>
-  withImages(parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id), 2))
+  remember(c, await withImages(parseNews(await cg(c.env, '/news', { coin_id: a.id, per_page: 5, type: 'news' }), a.id), 2)))
+
+// Headlines the server listed in the last day, by id, so a story on a phone's older list can still be voiced
+// after it drops off the live one. ponytail: one blob per data center and last write wins on a race; a lost
+// entry only means the phone reads that story itself. Two cache calls per refresh, whatever the list length.
+const TOLD = () => new Request('https://cache.oto.local/told1')
+const told = async (): Promise<Told> => (await (caches as any).default.match(TOLD()))?.json() ?? {}
+function remember(c: any, items: NewsItem[]) {
+  c.executionCtx.waitUntil((async () => {
+    const next = mergeTold(await told().catch(() => ({})), items, Date.now())
+    await (caches as any).default.put(TOLD(), new Response(JSON.stringify(next), { headers: { 'cache-control': 'max-age=86400' } }))
+  })().catch(() => {}))
+  return items
+}
 // Rows CoinGecko sends without an image borrow the article's og:image.
 // ponytail: capped per list (8 general, 2 per asset) to stay under the Worker's subrequest limit; raise on a paid plan.
 async function withImages(items: NewsItem[], max: number): Promise<NewsItem[]> {
@@ -357,6 +370,14 @@ app.get('/v1/brief/line', async c => {
   const line = lineAt(b.segments, i)
   if (!line) return c.json({ error: 'no_such_line' }, 404)
   return audioResponse(c, c.req.query('voice'), line, 86400)
+})
+
+// News: voices only a headline the server listed, found by its id (the article URL) in the news for these ids or the last day's.
+app.get('/v1/news/line', async c => {
+  const id = c.req.query('id')
+  const item = id ? (await news(c, await pick(c, c.req.query('ids')))).find(n => n.id === id) ?? (await told())[id] : undefined
+  if (!item) return c.json({ error: 'no_such_story' }, 404)
+  return audioResponse(c, c.req.query('voice'), newsLine(item), 86400)
 })
 
 // Call replies are synthesized by POST /v1/call; this only replays cached clips and never synthesizes.

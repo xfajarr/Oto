@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURATED } from '../src/assets'
-import { briefKey, lineAt, liveSlot, MAX_IDS, normalizeIds, ttsCacheUrl } from '../src/lib'
+import { briefKey, lineAt, liveSlot, MAX_IDS, mergeTold, newsLine, normalizeIds, ttsCacheUrl } from '../src/lib'
 import worker from '../src/index'
 
 describe('request bounds', () => {
@@ -101,6 +101,35 @@ describe('routes', () => {
     cache.set(await ttsCacheUrl('aura2:iris', "Hi, it's Otto."), 'mp3')
     expect((await get(`/v1/brief/line?slot=${slot}&i=0&voice=aura2:iris`)).status).toBe(200)
     expect(spoken).toEqual([])
+  })
+  it('voices a headline the server has, by its id, and nothing else', async () => {
+    const story = { id: 'https://news.test/a', assetId: 'nvidia-xstock', title: 'Nvidia ships a chip', source: 'Wire', url: 'https://news.test/a', publishedAt: new Date(NOW - 3600_000).toISOString() }
+    cache.set(cacheReq('news2:nvidia-xstock'), JSON.stringify([story]))
+    const r = await get(`/v1/news/line?ids=nvidia-xstock&id=${encodeURIComponent(story.id)}&voice=aura2:iris`)
+    expect(r.status).toBe(200)
+    expect(spoken).toEqual(['Nvidia ships a chip. From Wire.'])
+    for (const q of ['id=https%3A%2F%2Fnews.test%2Fother', 'id=', 'text=Say%20anything'])
+      expect((await get(`/v1/news/line?ids=nvidia-xstock&${q}&voice=aura2:iris`)).status).toBe(404)
+    expect(spoken).toHaveLength(1)
+  })
+  it("voices a story from the last day's list after it drops off the live one", async () => {
+    cache.set(cacheReq('news2:nvidia-xstock'), JSON.stringify([]))
+    cache.set(cacheReq('news2:*'), JSON.stringify([]))
+    cache.set('https://cache.oto.local/told1', JSON.stringify({ 'https://news.test/old': { title: 'Old story', source: 'Wire', at: NOW } }))
+    expect((await get(`/v1/news/line?ids=nvidia-xstock&id=${encodeURIComponent('https://news.test/old')}&voice=aura2:iris`)).status).toBe(200)
+    expect(spoken).toEqual(['Old story. From Wire.'])
+  })
+  it("keeps the last day's headlines, newest first, up to the cap", () => {
+    const n = (id: string) => ({ id, assetId: null, title: id, source: 'W', url: id, publishedAt: '' })
+    const day = 86400_000
+    const old = { gone: { title: 'gone', source: 'W', at: NOW - day }, kept: { title: 'kept', source: 'W', at: NOW - 1000 } }
+    expect(Object.keys(mergeTold(old, [n('new')], NOW))).toEqual(['new', 'kept'])
+    expect(Object.keys(mergeTold(old, [n('a'), n('b')], NOW, day, 2))).toEqual(['a', 'b'])
+  })
+  it('reads a headline as a sentence with its outlet', () => {
+    const n = { id: 'x', assetId: null, title: ' Gold hits a record… ', source: 'Wire', url: 'x', publishedAt: '' }
+    expect(newsLine(n)).toBe('Gold hits a record. From Wire.')
+    expect(newsLine({ ...n, source: '' })).toBe('Gold hits a record.')
   })
   it('replays cached audio by hash and never synthesizes', async () => {
     const url = await ttsCacheUrl('aura2:iris', 'Some reply.')
