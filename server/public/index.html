@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oto: calm news for the stocks you own</title>
-<meta name="description" content="Oto reads you the news about your tokenized stocks, answers questions out loud, and lets you buy from $2 with USDC while it pays the network fee. Android app for Solana Seeker.">
+<meta name="description" content="Otto reads you the news about your tokenized stocks, answers out loud, and pays your gas. Android app for Solana Seeker.">
 <meta property="og:title" content="Oto: calm news for the stocks you own">
-<meta property="og:description" content="A one-minute Morning Radio about what you own, a voice call with Otto, and gasless buys of 100+ tokenized stocks on Solana.">
+<meta property="og:description" content="Morning Radio, a voice call with Otto, and gas-free buys of 100+ tokenized stocks on Solana.">
 <meta property="og:image" content="https://oto.pangotrade.xyz/icon.png">
 <meta property="og:url" content="https://oto.pangotrade.xyz/">
 <meta name="twitter:card" content="summary">
@@ -15,95 +15,159 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
-  /* Colors and type are the app's own (app/constants/theme.ts): white, ink, sky, Nunito. */
-  :root {
-    --bg: #fff; --ink: #1e1e1e; --muted: #6b6b70; --label: #48484c;
-    --fill: #f0f0f0; --group: #f7f7f7; --sky: #7fbff0; --sky-soft: #e8f3fc; --up: #23802b;
-    --radius: 28px;
-  }
+  /* Colors and type are the app's own (app/constants/theme.ts). */
+  :root { --bg: #fff; --ink: #1e1e1e; --muted: #6b6b70; --label: #48484c; --fill: #f0f0f0; --group: #f7f7f7;
+    --sky: #7fbff0; --up: #23802b; --ease: cubic-bezier(.22, 1, .36, 1); }
   * { box-sizing: border-box; margin: 0; }
   html { -webkit-text-size-adjust: 100%; }
-  body { font-family: Nunito, system-ui, sans-serif; font-weight: 600; color: var(--ink); background: var(--bg); line-height: 1.5; }
+  body { font-family: Nunito, system-ui, sans-serif; font-weight: 600; color: var(--ink); background: var(--bg); line-height: 1.45; overflow-x: hidden; }
   img { display: block; max-width: 100%; height: auto; }
   a { color: inherit; }
   .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+  h1, h2 { font-weight: 900; letter-spacing: -0.02em; line-height: 1.05; }
+  h2 { font-size: clamp(34px, 5vw, 56px); }
+  .kicker { font-weight: 800; font-size: 15px; color: var(--muted); margin-bottom: 10px; }
+  .line { margin-top: 14px; font-size: 19px; color: var(--label); max-width: 30ch; }
 
-  /* Header */
-  header { padding: 20px 0; }
-  header .wrap { display: flex; align-items: center; justify-content: space-between; }
+  header { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .9); backdrop-filter: blur(8px); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 72px; }
   .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 900; font-size: 22px; }
   .brand img { width: 40px; height: 40px; border-radius: 12px; }
 
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 28px;
-    border-radius: 999px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 800; font-size: 17px; }
-  .btn:hover { background: #000; }
+    border-radius: 999px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 800; font-size: 17px;
+    transition: transform .2s var(--ease), background .2s; }
+  .btn:hover { background: #000; transform: translateY(-2px); }
+  .btn:active { transform: translateY(1px); }
   .btn:focus-visible, a:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
   .btn.small { min-height: 44px; padding: 0 20px; font-size: 15px; }
   .btn svg { width: 20px; height: 20px; }
 
-  /* Hero: the app's sky balance card, with the real Home screen in it */
-  .hero { display: grid; gap: 40px; align-items: center; padding: 32px 0 72px; }
-  .hero h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.04; font-weight: 900; letter-spacing: -0.02em; }
-  .hero p.lead { margin-top: 20px; font-size: 19px; color: var(--label); max-width: 34ch; }
-  .cta { margin-top: 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-  .cta small { font-size: 14px; color: var(--muted); }
-  .stage { position: relative; background: var(--sky); border-radius: 40px; padding: 48px 24px 0; overflow: hidden;
-    display: flex; justify-content: center; min-height: 520px; }
-  .stage .phone { width: min(300px, 70%); margin-bottom: -120px; }
-  .stage .otto { position: absolute; left: -12px; bottom: -8px; width: 38%; max-width: 210px; }
-
   .phone { border: 10px solid var(--ink); border-radius: 44px; overflow: hidden; background: var(--ink); }
   .phone img { border-radius: 34px; }
 
-  /* Features: one per block, alternating sides, each with the real screen */
-  section.feature { padding: 72px 0; border-top: 1px solid var(--fill); }
-  .feature .wrap { display: grid; gap: 40px; align-items: center; }
-  .kicker { font-weight: 800; font-size: 15px; color: var(--muted); }
-  .feature h2 { margin-top: 8px; font-size: clamp(30px, 4vw, 44px); line-height: 1.1; font-weight: 900; letter-spacing: -0.01em; }
-  .feature p { margin-top: 16px; font-size: 18px; color: var(--label); max-width: 40ch; }
-  .facts { margin-top: 24px; display: grid; gap: 10px; padding: 0; list-style: none; }
-  .facts li { display: flex; gap: 12px; align-items: baseline; font-size: 16px; }
-  .facts li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sky); transform: translateY(-2px); }
-  .shots { display: flex; justify-content: center; gap: 20px; }
+  /* ---------- Hero ---------- */
+  .hero { display: grid; gap: 40px; align-items: center; padding: 24px 0 80px; }
+  .hero h1 { font-size: clamp(44px, 7vw, 76px); }
+  .hero h1 .w { display: inline-block; }
+  .platforms { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 14px; color: var(--muted); }
+  .platforms span { display: inline-flex; align-items: center; gap: 8px; }
+  .platforms svg, .platforms img { width: 22px; height: 22px; flex: none; }
+  .platforms img { border-radius: 6px; }
+  .cta { margin-top: 32px; }
+  .stage { position: relative; background: var(--sky); border-radius: 40px; padding: 48px 24px 0; overflow: hidden;
+    display: flex; justify-content: center; height: 560px; }
+  .stage .phone { width: min(300px, 70%); align-self: flex-start; }
+  .stage .otto { position: absolute; left: -10px; bottom: -6px; width: 38%; max-width: 210px; }
+  .chip { position: absolute; background: #fff; border-radius: 999px; padding: 10px 16px; font-weight: 800; font-size: 15px;
+    display: flex; align-items: center; gap: 8px; }
+  .chip.up { right: 20px; top: 120px; }
+  .chip.fee { right: 32px; top: 300px; }
+
+  /* ---------- Numbers ---------- */
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding-bottom: 96px; }
+  .stat { background: var(--group); border-radius: 28px; padding: 28px 24px; }
+  .stat b { display: block; font-size: clamp(40px, 5vw, 60px); font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+  .stat span { display: block; margin-top: 8px; color: var(--muted); font-weight: 800; }
+
+  /* ---------- Feature blocks ---------- */
+  .feature { padding: 96px 0; }
+  .feature .wrap { display: grid; gap: 48px; align-items: center; }
+  .shots { position: relative; display: flex; justify-content: center; gap: 20px; }
   .shots .phone { width: min(280px, 46%); }
   .shots .phone.single { width: min(300px, 72%); }
-  .shots .phone.lower { margin-top: 56px; }
 
-  /* What you own: plain, honest, not hidden in the footer */
-  .own { padding: 72px 0; }
-  .own .box { background: var(--group); border-radius: var(--radius); padding: clamp(28px, 5vw, 56px); display: grid; gap: 28px; }
-  .own h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; font-weight: 900; }
-  .own dl { display: grid; gap: 20px; }
-  .own dt { font-weight: 800; font-size: 17px; }
-  .own dd { margin-top: 4px; color: var(--label); font-size: 16px; max-width: 60ch; }
+  .wave { margin-top: 32px; display: flex; align-items: center; gap: 5px; height: 72px; }
+  .wave i { flex: 1; max-width: 8px; height: 30%; border-radius: 4px; background: var(--ink); transform-origin: center; }
+  .wave i:nth-child(n+16) { background: #d6d6da; }
 
-  /* Last call to download */
-  .end { padding: 24px 0 88px; text-align: center; }
+  .bubble { margin-top: 28px; background: var(--group); border-radius: 28px 28px 28px 8px; padding: 22px 26px; font-size: 22px;
+    font-weight: 800; line-height: 1.3; max-width: 26ch; min-height: 3.9em; }
+  .bubble .w { opacity: 0; transition: opacity .25s; }
+  .bubble .w.on { opacity: 1; }
+
+  /* ---------- Buy: pinned phone, screens change with scroll ---------- */
+  .seq { height: 320vh; position: relative; }
+  .seq .pin { position: sticky; top: 72px; height: calc(100svh - 72px); display: grid; align-items: center; }
+  .seq .wrap { display: grid; gap: 28px; align-items: center; }
+  .steps { list-style: none; padding: 0; margin-top: 28px; display: grid; gap: 10px; }
+  .steps li { display: flex; gap: 16px; align-items: center; padding: 14px 18px; border-radius: 20px; color: #a3a3a8;
+    transition: background .35s var(--ease), color .35s; }
+  .steps li b { font-size: 20px; font-weight: 900; }
+  .steps li small { display: block; font-size: 15px; font-weight: 700; }
+  .steps li .n { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 900;
+    background: var(--fill); transition: background .35s, color .35s; }
+  .steps li.on { background: var(--group); color: var(--ink); }
+  .steps li.on .n { background: var(--ink); color: #fff; }
+  .screen { position: relative; width: min(300px, 62vw, 40vh); margin-inline: auto; aspect-ratio: 540 / 1206; }
+  .screen .phone { position: absolute; inset: 0; }
+  .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04);
+    transition: opacity .45s var(--ease), transform .6s var(--ease); }
+  .screen img.on { opacity: 1; transform: none; }
+  .bar { height: 4px; border-radius: 2px; background: var(--fill); margin-top: 20px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); }
+
+  /* ---------- Honest line, end, footer ---------- */
+  .own { padding: 40px 0 24px; }
+  .own p { background: var(--group); border-radius: 24px; padding: 20px 24px; color: var(--label); font-size: 16px; text-align: center; }
+  .end { padding: 72px 0 96px; text-align: center; }
   .end .wrap { display: flex; flex-direction: column; align-items: center; }
-  .end img { width: 180px; }
-  .end h2 { margin-top: 12px; font-size: clamp(30px, 4vw, 44px); font-weight: 900; line-height: 1.1; }
-  .end p { margin-top: 12px; color: var(--label); font-size: 18px; }
+  .end img.otto { width: 180px; }
+  .end h2 { margin-top: 8px; }
   .end .btn { margin-top: 28px; }
-  .end small { margin-top: 12px; color: var(--muted); font-size: 14px; }
-
+  .end .platforms { justify-content: center; }
   footer { border-top: 1px solid var(--fill); padding: 28px 0 40px; font-size: 14px; color: var(--muted); }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
-  footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
-  footer a { text-decoration: none; font-weight: 700; color: var(--label); }
-  footer a:hover { color: var(--ink); }
+  footer nav { display: flex; gap: 20px; }
+  footer a { text-decoration: none; font-weight: 800; color: var(--label); }
 
   @media (min-width: 900px) {
-    .hero { grid-template-columns: 1fr 1fr; padding-top: 48px; }
-    .feature .wrap { grid-template-columns: 1fr 1fr; }
+    .hero { grid-template-columns: 1.05fr 1fr; padding-top: 40px; }
+    .stats { grid-template-columns: repeat(4, 1fr); }
+    .feature .wrap, .seq .wrap { grid-template-columns: 1fr 1fr; }
     .feature.flip .text { order: 2; }
-    .own .box { grid-template-columns: 1fr 1.4fr; align-items: start; }
   }
   @media (max-width: 899px) {
-    .stage { min-height: 0; }
+    .stage { height: 500px; }
+    .seq .pin { align-items: start; padding-top: 16px; }
+    .seq h2 { font-size: 30px; }
+    .steps { margin-top: 14px; gap: 6px; }
+    .steps li { padding: 10px 14px; }
+    .steps li b { font-size: 17px; }
+    .steps li small { display: none; }
+    .steps li .n { width: 30px; height: 30px; }
+    .bar { margin-top: 12px; }
+    .screen { width: min(230px, 54vw, calc((100svh - 72px - 300px) * 0.448)); }
+  }
+
+  /* ---------- Motion: one-shot entrances and scroll-linked moves only ---------- */
+  @keyframes rise { from { opacity: 0; transform: translateY(40px); } }
+  @keyframes pop { 0% { opacity: 0; transform: scale(.6) rotate(-8deg); } 70% { transform: scale(1.05) rotate(2deg); } 100% { opacity: 1; transform: none; } }
+  @keyframes up { from { transform: translateY(110%); } }
+  .js .hero h1 .w { animation: rise .8s var(--ease) both; animation-delay: calc(var(--i) * 70ms); }
+  .js .hero .line, .js .hero .cta, .js .hero .platforms { animation: rise .8s var(--ease) both .45s; }
+  .js .stage { animation: rise .9s var(--ease) both .15s; }
+  .js .stage .phone { animation: up 1.1s var(--ease) both .35s; }
+  .js .stage .otto { animation: pop .8s var(--ease) both .9s; }
+  .js .chip { animation: pop .6s var(--ease) both; }
+  .js .chip.up { animation-delay: 1.3s; }
+  .js .chip.fee { animation-delay: 1.6s; }
+
+  .js [data-reveal] { opacity: 0; transform: translateY(48px); transition: opacity .9s var(--ease), transform .9s var(--ease); transition-delay: var(--d, 0ms); }
+  .js [data-reveal="left"] { transform: translateX(-60px) rotate(-3deg); }
+  .js [data-reveal="right"] { transform: translateX(60px) rotate(3deg); }
+  .js [data-reveal="zoom"] { transform: scale(.9); }
+  .js [data-reveal].in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .js *, .js *::before { animation: none !important; transition: none !important; }
+    .js [data-reveal] { opacity: 1; transform: none; }
+    .bubble .w { opacity: 1; }
   }
 </style>
 </head>
 <body>
+<script>document.documentElement.classList.add('js')</script>
 
 <header>
   <div class="wrap">
@@ -115,37 +179,48 @@
 <main>
   <div class="wrap hero">
     <div>
-      <h1>Calm news for the stocks you own.</h1>
-      <p class="lead">Otto the otter reads you what happened to your tokenized stocks, answers your questions out loud, and lets you buy more without paying gas.</p>
+      <h1 aria-label="Calm news for the stocks you own.">
+        <span class="w" style="--i:0">Calm</span> <span class="w" style="--i:1">news</span> <span class="w" style="--i:2">for</span>
+        <span class="w" style="--i:3">the</span> <span class="w" style="--i:4">stocks</span> <span class="w" style="--i:5">you</span> <span class="w" style="--i:6">own.</span>
+      </h1>
+      <p class="line">Otto reads you the news, answers out loud, and pays your gas.</p>
       <div class="cta">
         <a class="btn" href="https://github.com/xfajarr/Oto/releases/latest/download/oto.apk">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
           Download for Android
         </a>
-        <small>Free APK for Android. Built for the Solana Seeker phone.</small>
+      </div>
+      <div class="platforms">
+        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#3DDC84" d="M17.6 9.48 19.44 6.3a.38.38 0 0 0-.66-.38l-1.86 3.22a11.6 11.6 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>Free APK for Android</span>
+        <span><img src="/landing/seeker.webp" width="22" height="22" alt="">Built for Solana Seeker</span>
       </div>
     </div>
     <div class="stage">
-      <div class="phone"><img src="/landing/home.webp" width="540" height="1206" alt="Oto's Home screen: a $2.00 balance with a week of history, Anthropic held, and a row to add another stock."></div>
+      <div class="phone"><img src="/landing/home.webp" width="540" height="1206" alt="Oto's Home: balance with a week of history, Anthropic held, and a row to add another stock."></div>
       <img class="otto" src="/landing/otto-bag.webp" width="480" height="480" alt="">
+      <div class="chip up" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>Morning Radio, 1 min</div>
+      <div class="chip fee" aria-hidden="true">Network fee: Free</div>
     </div>
+  </div>
+
+  <div class="wrap stats">
+    <div class="stat" data-reveal style="--d:0ms"><b data-count="100" data-suffix="+">100+</b><span>stocks, funds, gold</span></div>
+    <div class="stat" data-reveal style="--d:90ms"><b data-count="2" data-prefix="$">$2</b><span>to start</span></div>
+    <div class="stat" data-reveal style="--d:180ms"><b data-count="0" data-prefix="$">$0</b><span>gas, Oto pays</span></div>
+    <div class="stat" data-reveal style="--d:270ms"><b>24/7</b><span>open, weekends too</span></div>
   </div>
 
   <section class="feature" aria-labelledby="radio">
     <div class="wrap">
       <div class="text">
-        <div class="kicker">Morning Radio</div>
-        <h2 id="radio">One minute, read to you.</h2>
-        <p>Otto picks today's news about what you hold and reads it in about a minute, in a voice you choose. Skip, go back, or read the full transcript.</p>
-        <ul class="facts">
-          <li>Headlines and prices from CoinGecko, summarized in plain words</li>
-          <li>Tap any headline to hear it, or open the article inside the app</li>
-          <li>Facts only: Otto never says buy, sell or hold</li>
-        </ul>
+        <div class="kicker" data-reveal>Morning Radio</div>
+        <h2 id="radio" data-reveal style="--d:80ms">Your stocks, read to you.</h2>
+        <p class="line" data-reveal style="--d:160ms">One minute. Only what you own.</p>
+        <div class="wave" id="wave" aria-hidden="true" data-reveal style="--d:240ms"></div>
       </div>
       <div class="shots">
-        <div class="phone"><img src="/landing/news.webp" width="540" height="1206" loading="lazy" alt="News screen with the Morning Radio card and today's top story."></div>
-        <div class="phone lower"><img src="/landing/radio.webp" width="540" height="1206" loading="lazy" alt="Morning Radio playing: Otto with headphones, line 3 of 12, playback controls and a transcript button."></div>
+        <div class="phone" data-reveal="left" data-speed="-0.06"><img src="/landing/news.webp" width="540" height="1206" loading="lazy" alt="News with the Morning Radio card and today's top story."></div>
+        <div class="phone" data-reveal="right" style="--d:150ms" data-speed="0.08"><img src="/landing/radio.webp" width="540" height="1206" loading="lazy" alt="Morning Radio playing with Otto and playback controls."></div>
       </div>
     </div>
   </section>
@@ -153,85 +228,134 @@
   <section class="feature flip" aria-labelledby="call">
     <div class="wrap">
       <div class="text">
-        <div class="kicker">Call Otto</div>
-        <h2 id="call">Ask out loud. Get two sentences back.</h2>
-        <p>Tap the otter and talk. Otto answers from today's news in a couple of spoken sentences, then listens again. When it does not know, it says so.</p>
-        <ul class="facts">
-          <li>Hands-free: it hears when you stop talking</li>
-          <li>Answers start playing within a few seconds</li>
-          <li>No predictions and no advice, ever</li>
-        </ul>
+        <div class="kicker" data-reveal>Call Otto</div>
+        <h2 id="call" data-reveal style="--d:80ms">Ask anything. Out loud.</h2>
+        <p class="bubble" id="bubble" data-reveal style="--d:160ms">Today's brief doesn't say why U.S. stocks turned lower. It notes Meta and Microsoft fell, while Tesla rose.</p>
       </div>
       <div class="shots">
-        <div class="phone single"><img src="/landing/call.webp" width="540" height="1206" loading="lazy" alt="A call with Otto. Otto says: Today's brief doesn't say why U.S. stocks turned lower. It notes Meta and Microsoft fell, while Tesla rose."></div>
+        <div class="phone single" data-reveal="zoom" data-speed="-0.05"><img src="/landing/call.webp" width="540" height="1206" loading="lazy" alt="A call with Otto answering a question about today's market."></div>
       </div>
     </div>
   </section>
 
-  <section class="feature" aria-labelledby="buy">
-    <div class="wrap">
-      <div class="text">
-        <div class="kicker">Buy</div>
-        <h2 id="buy">From $2. The network fee is on us.</h2>
-        <p>Pick from 100+ tokenized stocks, funds and gold, pay with USDC, and approve in your wallet. Oto covers the Solana fee for buys from $2, up to 10 a day.</p>
-        <ul class="facts">
-          <li>Swaps route through Jupiter</li>
-          <li>Your keys stay in your wallet; Oto never holds your money</li>
-          <li>Sell any time, in part or all of it</li>
-        </ul>
-      </div>
-      <div class="shots">
-        <div class="phone"><img src="/landing/asset.webp" width="540" height="1206" loading="lazy" alt="Anthropic token page: $127.42, up 10.3% this past week, a price chart and what the company does."></div>
-        <div class="phone lower"><img src="/landing/buy.webp" width="540" height="1206" loading="lazy" alt="Buy sheet: pay $10 in USDC, get about 0.0785 ANTx, network fee free because Oto pays, routed by Jupiter."></div>
+  <section class="seq" id="seq" aria-labelledby="buy">
+    <div class="pin">
+      <div class="wrap">
+        <div>
+          <div class="kicker">Buy</div>
+          <h2 id="buy">Three taps. No gas.</h2>
+          <ol class="steps" id="steps">
+            <li class="on"><span class="n">1</span><span><b>Find it</b><small>100+ tokenized stocks</small></span></li>
+            <li><span class="n">2</span><span><b>Pick an amount</b><small>From $2, gas on us</small></span></li>
+            <li><span class="n">3</span><span><b>Approve</b><small>Your wallet, your keys</small></span></li>
+          </ol>
+          <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+        </div>
+        <div class="screen">
+          <div class="phone">
+            <img class="on" src="/landing/discover.webp" width="540" height="1206" loading="lazy" alt="Discover: a list of tokenized stocks with prices.">
+            <img src="/landing/asset.webp" width="540" height="1206" loading="lazy" alt="Anthropic token page with a price chart.">
+            <img src="/landing/buy.webp" width="540" height="1206" loading="lazy" alt="Buy sheet: $10 in USDC, network fee free, routed by Jupiter.">
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="own" aria-labelledby="own">
-    <div class="wrap">
-      <div class="box">
-        <h2 id="own">What you actually own</h2>
-        <dl>
-          <div>
-            <dt>A token that follows a share price</dt>
-            <dd>Stocks in Oto are xStocks: tracker certificates issued by Backed that follow a company's share price on Solana. You do not own the share itself and get no voting rights.</dd>
-          </div>
-          <div>
-            <dt>Open around the clock</dt>
-            <dd>The tokens trade 24/7, even when Wall Street is closed, so prices can move on weekends. Access can be limited depending on where you live.</dd>
-          </div>
-          <div>
-            <dt>News, not advice</dt>
-            <dd>Oto shares news and data only. Nothing in the app is a recommendation to buy, sell or hold.</dd>
-          </div>
-        </dl>
-      </div>
-    </div>
-  </section>
+  <div class="wrap own">
+    <p data-reveal>Stocks in Oto are xStocks by Backed: tokens that follow a share price, with no voting rights. Not financial advice.</p>
+  </div>
 
   <section class="end" aria-labelledby="get">
     <div class="wrap">
-      <img src="/landing/otto-happy.webp" width="480" height="480" loading="lazy" alt="">
-      <h2 id="get">Say hi to Otto.</h2>
-      <p>Connect your Seeker wallet and get your first Morning Radio.</p>
-      <a class="btn" href="https://github.com/xfajarr/Oto/releases/latest/download/oto.apk">
+      <img class="otto" src="/landing/otto-happy.webp" width="480" height="480" loading="lazy" alt="" data-reveal="zoom">
+      <h2 id="get" data-reveal style="--d:100ms">Say hi to Otto.</h2>
+      <a class="btn" href="https://github.com/xfajarr/Oto/releases/latest/download/oto.apk" data-reveal style="--d:200ms">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
         Download for Android
       </a>
-      <small>Latest release on GitHub. Open the APK on your phone to install.</small>
+      <div class="platforms" data-reveal style="--d:280ms">
+        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#3DDC84" d="M17.6 9.48 19.44 6.3a.38.38 0 0 0-.66-.38l-1.86 3.22a11.6 11.6 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>Free APK for Android</span>
+        <span><img src="/landing/seeker.webp" width="22" height="22" alt="">Built for Solana Seeker</span>
+      </div>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>Prices and news by <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a>. Swaps by <a href="https://jup.ag" rel="noopener">Jupiter</a>. Not financial advice.</span>
-    <nav aria-label="Links">
-      <a href="https://github.com/xfajarr/Oto" rel="noopener">GitHub</a>
-      <a href="https://github.com/xfajarr/Oto/releases" rel="noopener">Releases</a>
-    </nav>
+    <span>Prices and news by <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a>. Swaps by <a href="https://jup.ag" rel="noopener">Jupiter</a>.</span>
+    <nav aria-label="Links"><a href="https://github.com/xfajarr/Oto" rel="noopener">GitHub</a><a href="https://github.com/xfajarr/Oto/releases" rel="noopener">Releases</a></nav>
   </div>
 </footer>
 
+<script>
+(() => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)]
+
+  // Waveform bars: their heights follow the scroll, so they move only while you scroll.
+  const wave = $('#wave')
+  for (let i = 0; i < 40; i++) wave.appendChild(document.createElement('i'))
+  const bars = [...wave.children]
+
+  // Words of Otto's answer appear one by one, once, when the bubble comes into view.
+  const bubble = $('#bubble')
+  bubble.innerHTML = bubble.textContent.split(' ').map((w) => `<span class="w">${w}</span>`).join(' ')
+  const speak = () => $$('#bubble .w').forEach((w, i) => setTimeout(() => w.classList.add('on'), still ? 0 : 300 + i * 70))
+
+  // Numbers count up once.
+  const count = (el) => {
+    const end = +el.dataset.count, pre = el.dataset.prefix || '', suf = el.dataset.suffix || ''
+    if (still || !end) return
+    const t0 = performance.now()
+    const tick = (t) => {
+      const p = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - p, 3)
+      el.textContent = pre + Math.round(end * e) + suf
+      if (p < 1) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
+
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue
+      e.target.classList.add('in')
+      if (e.target === bubble) speak()
+      e.target.querySelectorAll('[data-count]').forEach(count)
+      io.unobserve(e.target)
+    }
+  }, { threshold: 0.2, rootMargin: '0px 0px -8% 0px' })
+  $$('[data-reveal]').forEach((el) => io.observe(el))
+
+  // Scroll-linked: phone parallax, waveform, and the pinned Buy sequence.
+  const seq = $('#seq'), steps = $$('#steps li'), shots = $$('.screen img'), bar = $('#bar')
+  const floaters = $$('[data-speed]')
+  let ticking = false
+  const frame = () => {
+    ticking = false
+    const vh = innerHeight
+    if (!still) for (const el of floaters) {
+      const r = el.parentElement.getBoundingClientRect()
+      el.style.translate = `0 ${((r.top + r.height / 2 - vh / 2) * +el.dataset.speed).toFixed(1)}px`
+    }
+    const wr = wave.getBoundingClientRect()
+    if (wr.bottom > 0 && wr.top < vh) {
+      const p = 1 - (wr.top + wr.height) / (vh + wr.height)
+      bars.forEach((b, i) => { b.style.transform = `scaleY(${(0.35 + 0.65 * Math.abs(Math.sin(i * 0.55 + p * 9))).toFixed(3)})`; b.style.height = '100%' })
+    }
+    const sr = seq.getBoundingClientRect()
+    const p = Math.min(1, Math.max(0, -sr.top / (sr.height - vh)))
+    const idx = Math.min(2, Math.floor(p * 3))
+    steps.forEach((s, i) => s.classList.toggle('on', i === idx))
+    shots.forEach((s, i) => s.classList.toggle('on', i === idx))
+    bar.style.transform = `scaleX(${p})`
+  }
+  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame) } }
+  addEventListener('scroll', onScroll, { passive: true })
+  addEventListener('resize', onScroll)
+  frame()
+})()
+</script>
 </body>
 </html>
