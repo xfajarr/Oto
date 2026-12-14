@@ -5,6 +5,41 @@ import { Logo, T, usd } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import type { Asset, Holding } from '@/lib/api'
 
+const USDC_LOGO = 'https://coin-images.coingecko.com/coins/images/6319/large/usdc.png'
+
+/** The wallet's USDC, listed first: it is the cash every buy is paid from. Tapping it opens Receive to add more. */
+export function UsdcRow({ amount }: { amount: number }) {
+  const router = useRouter()
+  const value = usd(amount)
+  const units = `${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`
+  return (
+    <PressFeedback
+      onPress={() => router.push('/receive')}
+      accessibilityRole="button"
+      accessibilityLabel={`USDC, ${value}, ready to invest`}
+      style={styles.row}
+    >
+      <Logo asset={{ kind: 'etf', symbol: 'USDC', logoUrl: USDC_LOGO }} size={48} />
+      <View style={styles.identity}>
+        <T v="bodyB" numberOfLines={1} style={[styles.mainText, styles.name]}>
+          USDC
+        </T>
+        <T v="caption" color={C.muted} numberOfLines={1}>
+          Ready to invest
+        </T>
+      </View>
+      <View style={styles.value}>
+        <T numberOfLines={1} adjustsFontSizeToFit style={[styles.mainText, styles.number, styles.price]}>
+          {value}
+        </T>
+        <T v="caption" color={C.muted} numberOfLines={1} adjustsFontSizeToFit style={[styles.amount, styles.number]}>
+          {units}
+        </T>
+      </View>
+    </PressFeedback>
+  )
+}
+
 export function HomeAssetRow({ asset, holding }: { asset: Asset; holding?: Holding }) {
   const router = useRouter()
   const name = asset.name.replace(' xStock', '')

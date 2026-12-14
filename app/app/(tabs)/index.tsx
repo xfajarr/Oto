@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BalanceCard } from '@/components/BalanceCard'
 import { CoinGeckoBadge } from '@/components/CoinGeckoBadge'
 import { tabBarHeight } from '@/components/FloatingTabBar'
-import { HomeAssetRow } from '@/components/HomeAssetRow'
+import { HomeAssetRow, UsdcRow } from '@/components/HomeAssetRow'
 import { OttoArt } from '@/components/OttoArt'
 import { OttoLoader, useSlow } from '@/components/OttoLoader'
 import { PressFeedback } from '@/components/PressFeedback'
@@ -59,7 +59,10 @@ export default function Home() {
     0,
   )
   const suggestions = assets.slice(0, 3)
-  const hasHoldings = holdings.length > 0
+  // USDC counts toward the balance and leads the list; under a cent is dust and stays hidden.
+  const usdc = portfolio?.usdc ?? 0
+  const hasUsdc = usdc >= 0.01
+  const hasHoldings = holdings.length > 0 || hasUsdc
 
   const connect = () => wallet.connect().catch(() => {})
 
@@ -98,7 +101,7 @@ export default function Home() {
         <>
           <BalanceCard
             connected={!!wallet.account}
-            total={portfolio?.totalUsd ?? 0}
+            total={(portfolio?.totalUsd ?? 0) + (hasUsdc ? usdc : 0)}
             changeUsd={changeUsd}
             hasHoldings={hasHoldings}
           />
@@ -121,22 +124,33 @@ export default function Home() {
               />
             )}
 
-            {(hasHoldings || suggestions.length > 0) && (
+            {hasHoldings && (
               <T v="captionB" color={C.muted} style={styles.sectionTitle}>
-                {hasHoldings ? 'Your stocks' : 'Popular to start'}
+                Your assets
               </T>
             )}
-            {hasHoldings
-              ? holdings.map((h, i) => (
-                  <Enter key={h.assetId} i={i}>
-                    <HomeAssetRow asset={h.asset} holding={h} />
-                  </Enter>
-                ))
-              : suggestions.map((asset, i) => (
-                  <Enter key={asset.id} i={i + 1}>
-                    <HomeAssetRow asset={asset} />
-                  </Enter>
-                ))}
+            {hasUsdc && (
+              <Enter i={0}>
+                <UsdcRow amount={usdc} />
+              </Enter>
+            )}
+            {holdings.map((h, i) => (
+              <Enter key={h.assetId} i={i + 1}>
+                <HomeAssetRow asset={h.asset} holding={h} />
+              </Enter>
+            ))}
+            {/* Until the first stock, show a few to start with, under the cash if there is some. */}
+            {!holdings.length && suggestions.length > 0 && (
+              <T v="captionB" color={C.muted} style={[styles.sectionTitle, hasUsdc && styles.nextSection]}>
+                Popular to start
+              </T>
+            )}
+            {!holdings.length &&
+              suggestions.map((asset, i) => (
+                <Enter key={asset.id} i={i + 1}>
+                  <HomeAssetRow asset={asset} />
+                </Enter>
+              ))}
           </View>
         </>
       )}
@@ -196,6 +210,7 @@ const styles = StyleSheet.create({
   holdings: {
     marginTop: 24,
   },
+  nextSection: { marginTop: 16 },
   sectionTitle: {
     fontSize: 14,
     lineHeight: 24,
