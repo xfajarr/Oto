@@ -27,17 +27,12 @@ export function BalanceCard({
   total,
   changeUsd,
   hasHoldings,
-  stocksUsd = 0,
-  cashUsd = 0,
   week = [],
 }: {
   connected: boolean
   total: number
   changeUsd: number
   hasHoldings: boolean
-  /** What is in stocks and what is ready to invest (USDC); shown once a wallet is connected. */
-  stocksUsd?: number
-  cashUsd?: number
   /** The wallet's value over the past week, oldest first (lib/week.ts). */
   week?: number[]
 }) {
@@ -77,27 +72,8 @@ export function BalanceCard({
           {balance}
         </Text>
         <Text style={styles.subtitle}>{connected ? today : 'Connect a wallet to see your stocks'}</Text>
-        {connected && (
-          <View style={styles.split}>
-            <Figure label="Stocks" usd={stocksUsd} />
-            <Figure label="Cash" usd={cashUsd} />
-          </View>
-        )}
       </View>
     </Enter>
-  )
-}
-
-const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-
-function Figure({ label, usd }: { label: string; usd: number }) {
-  return (
-    <View style={styles.figure} accessible accessibilityLabel={`${label} ${usd.toFixed(2)} dollars`}>
-      <Text style={styles.figureLabel}>{label}</Text>
-      <Text style={styles.figureValue} numberOfLines={1}>
-        {money(usd)}
-      </Text>
-    </View>
   )
 }
 
@@ -136,25 +112,7 @@ function WeekLine({ points }: { points: number[] }) {
 }
 
 const styles = StyleSheet.create({
-  // Ends before the Stocks and Cash figures, so the line never runs under the numbers.
-  week: { position: 'absolute', left: 0, right: 118, bottom: 28, height: LINE_HEIGHT },
-  split: { position: 'absolute', right: 22, bottom: 20, alignItems: 'flex-end', gap: 8 },
-  figure: { alignItems: 'flex-end' },
-  figureLabel: {
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontFamily: F.bold,
-    fontSize: 13,
-    lineHeight: 16,
-    includeFontPadding: false,
-  },
-  figureValue: {
-    color: C.onPrimary,
-    fontFamily: F.black,
-    fontSize: 17,
-    lineHeight: 22,
-    fontVariant: ['tabular-nums'],
-    includeFontPadding: false,
-  },
+  week: { position: 'absolute', left: 0, right: 0, bottom: 28, height: LINE_HEIGHT },
   card: {
     height: BALANCE_CARD_HEIGHT,
     borderRadius: BALANCE_CARD_RADIUS,

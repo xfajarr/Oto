@@ -266,10 +266,10 @@ describe('weekSeries', () => {
     const b = { amount: 1, spark: [5, 6] } // shorter history: only the last two points line up
     expect(weekSeries([a, b], 100)).toEqual([100 + 20 + 5, 100 + 22 + 6])
   })
-  it('is empty without stocks or history', () => {
-    expect(weekSeries([], 5)).toEqual([])
-    expect(weekSeries([{ amount: 1, spark: [1] }], 5)).toEqual([])
-    expect(weekSeries([{ amount: 0, spark: [1, 2] }], 5)).toEqual([])
+  it('is a flat week for cash alone, and empty with nothing', () => {
+    expect(weekSeries([], 5)).toEqual([5, 5])
+    expect(weekSeries([{ amount: 1, spark: [1] }], 5)).toEqual([5, 5])
+    expect(weekSeries([{ amount: 0, spark: [1, 2] }], 0)).toEqual([])
   })
 })
 

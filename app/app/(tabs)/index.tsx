@@ -110,8 +110,6 @@ export default function Home() {
             total={(portfolio?.totalUsd ?? 0) + (hasUsdc ? usdc : 0)}
             changeUsd={changeUsd}
             hasHoldings={hasHoldings}
-            stocksUsd={portfolio?.totalUsd ?? 0}
-            cashUsd={hasUsdc ? usdc : 0}
             week={week}
           />
 
