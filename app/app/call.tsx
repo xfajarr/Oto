@@ -29,7 +29,7 @@ import { PressFeedback } from '@/components/PressFeedback'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { IconButton, T } from '@/components/ui'
 import { C } from '@/constants/theme'
-import { callTurn, heldIds, usingSamples, type CallTurn } from '@/lib/api'
+import { api, callTurn, heldIds, usingSamples, type CallTurn } from '@/lib/api'
 import { usePortfolio } from '@/lib/use-portfolio'
 import { SPEECH_DEFAULTS, useVoice } from '@/lib/voice'
 import { DEVICE_VOICE, useRadioVoice } from '@/lib/voices'
@@ -40,12 +40,25 @@ const ORB_SIZE = 168
 const GREETING = "Hi, it's Otto. Ask me anything about today's news."
 const SUGGESTIONS = ["What's new with Nvidia?", 'Why is the market down?', 'What is a tokenized stock?']
 const MAX_MS = 30_000 // hard cap per question; keeps uploads small
-const SPEECH_DB = -45 // metering above this counts as speech
+// Speech is judged against the room, not a fixed level: a fan, AC or TV kept a fixed -45 dB line "speaking" forever,
+// so the turn never ended. The floor follows the quietest recent level; speech is clearly above it.
+const SPEECH_OVER_FLOOR_DB = 12 // this far above the room's noise counts as speech
+const SPEECH_MIN_DB = -50 // and never quieter than this, so a silent room does not hear breathing
+const FLOOR_RISE = 0.01 // how fast the floor follows a room that gets louder (per 100 ms)
 const MIN_SPEECH_MS = 300 // must talk this long before silence can end the turn
-const SILENCE_MS = 1100 // continuous silence that ends the turn
+const SILENCE_MS = 800 // continuous silence that ends the turn
 const NO_SPEECH_MS = 12_000 // give up listening if nothing is said
 
-type Vad = { start: number; firstVoice: number; lastVoice: number }
+// Speech only: 16 kHz mono AAC is what Whisper uses anyway and a tenth of HIGH_QUALITY's upload.
+const VOICE_RECORDING = {
+  ...RecordingPresets.HIGH_QUALITY,
+  sampleRate: 16_000,
+  numberOfChannels: 1,
+  bitRate: 32_000,
+  isMeteringEnabled: true,
+}
+
+type Vad = { start: number; firstVoice: number; lastVoice: number; floor: number }
 
 export default function Call() {
   const router = useRouter()
@@ -56,9 +69,17 @@ export default function Call() {
   const wallet = useSeekerWallet()
   const { data: portfolio } = usePortfolio(wallet.account?.address)
   const ids = heldIds(portfolio)
+  // Warm today's brief and news for these assets while Otto greets, so the first answer does not wait to build them.
+  const idsKey = ids.join(',')
+  useEffect(() => {
+    if (usingSamples()) return
+    const q = idsKey ? `?ids=${idsKey}` : ''
+    api(`/v1/brief${q}`).catch(() => {})
+    api(`/v1/digest${q}`).catch(() => {})
+  }, [idsKey])
   const { data: deviceVoice } = useVoice()
   const radio = useRadioVoice()
-  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true })
+  const recorder = useAudioRecorder(VOICE_RECORDING)
   const recState = useAudioRecorderState(recorder, 100)
   const player = useAudioPlayer(null)
 
@@ -83,7 +104,7 @@ export default function Call() {
     audioActive: false,
     listening: false,
     starting: false,
-    vad: { start: 0, firstVoice: 0, lastVoice: 0 } as Vad,
+    vad: { start: 0, firstVoice: 0, lastVoice: 0, floor: -160 } as Vad,
     poll: undefined as ReturnType<typeof setInterval> | undefined,
     watchdog: undefined as ReturnType<typeof setTimeout> | undefined,
     relisten: () => {},
@@ -242,14 +263,16 @@ export default function Call() {
       await recorder.prepareToRecordAsync().catch(() => {})
       recorder.record()
       const now = Date.now()
-      s.vad = { start: now, firstVoice: 0, lastVoice: 0 }
+      s.vad = { start: now, firstVoice: 0, lastVoice: 0, floor: s.vad.floor > -160 ? s.vad.floor : 0 }
       s.listening = true
       go('listening')
       s.poll = setInterval(() => {
         const t = Date.now()
         const v = s.vad
         const m = recorder.getStatus().metering ?? -160
-        if (m > SPEECH_DB) {
+        // Drop to any quieter level at once, rise slowly: the floor tracks the room between words.
+        v.floor = m < v.floor ? m : v.floor + (m - v.floor) * FLOOR_RISE
+        if (m > Math.max(SPEECH_MIN_DB, v.floor + SPEECH_OVER_FLOOR_DB)) {
           if (!v.firstVoice) v.firstVoice = t
           v.lastVoice = t
         } else if (v.firstVoice && v.lastVoice - v.firstVoice < MIN_SPEECH_MS && t - v.lastVoice > SILENCE_MS) {
