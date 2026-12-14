@@ -602,6 +602,38 @@ app.get('/v1/buy/sponsor', async c => {
 })
 
 // { taker, assetId, usd } -> a Jupiter order paying usd USDC for the asset, with Oto as fee payer.
+// One Jupiter order with Oto as fee payer, presigned by the payer and kept for /v1/buy/execute. Buy and sell share it.
+// With `fallback`, a pair no sponsored route quotes (setting a payer rules out OKX and Dflow) gets an ordinary order
+// instead, whose fee the wallet pays: the payer never signs it and it does not count toward the daily free ones.
+async function sponsoredOrder(c: any, taker: string, inputMint: string, outputMint: string, amount: string, fallback = false) {
+  await sponsorLimit(c, taker)
+  const payer = await feePayer(c.env.FEE_PAYER_SECRET)
+  const ask = (withPayer: boolean) =>
+    fetch(`${JUP_V2}/order?${new URLSearchParams({ inputMint, outputMint, amount, taker, slippageBps: '100', ...(withPayer ? { payer: payer.address } : {}) })}`, { headers: jupHeaders(c.env) })
+  let sponsored = true
+  let r = await ask(true)
+  let o: any = await r.json().catch(() => null)
+  if (fallback && (!r.ok || !o?.transaction)) {
+    sponsored = false
+    r = await ask(false)
+    o = await r.json().catch(() => null)
+  }
+  if (!r.ok || !o?.transaction || !o?.requestId) {
+    console.error('order:', r.status, o?.router, o?.errorCode, o?.errorMessage ?? o?.error)
+    return c.json({ error: 'no_order', code: o?.errorCode ?? null, message: o?.errorMessage ?? o?.error ?? null }, 502)
+  }
+  const { message, signers } = parseTx(fromB64(o.transaction))
+  if (!signers.includes(taker) || (sponsored && !signers.includes(payer.address))) return c.json({ error: 'not_sponsored' }, 502)
+  await (caches as any).default.put(orderCache(o.requestId), new Response(JSON.stringify({ message: toB64(message), taker, sponsored }), { headers: { 'cache-control': 'max-age=180' } }))
+  if (!sponsored) return c.json({ requestId: o.requestId, transaction: o.transaction, inAmount: o.inAmount, outAmount: o.outAmount, priceImpact: o.priceImpact ?? null, router: o.router ?? null, sponsored })
+  // The payer signs before the wallet does. A wallet will not rewrite a transaction that already carries another
+  // signature (Phantom otherwise adds its own guard instructions, which changes the message and breaks the order).
+  // The signature covers only this exact message, which Jupiter built and the server keeps.
+  const presigned = toB64(await cosign(fromB64(o.transaction), payer))
+  return c.json({ requestId: o.requestId, transaction: presigned, inAmount: o.inAmount, outAmount: o.outAmount, priceImpact: o.priceImpact ?? null, router: o.router ?? null, sponsored })
+}
+
+// { taker, assetId, usd } -> a Jupiter order paying usd USDC for the asset, with Oto as fee payer.
 app.post('/v1/buy/order', async c => {
   if (!c.env.FEE_PAYER_SECRET) return c.json({ error: 'sponsor_unavailable' }, 503)
   const body = (await c.req.json().catch(() => null)) as { taker?: unknown; assetId?: unknown; usd?: unknown } | null
@@ -610,24 +642,37 @@ app.post('/v1/buy/order', async c => {
   if (!(usd >= BUY_MIN_USD && usd <= BUY_MAX_USD)) return c.json({ error: 'invalid_amount' }, 400)
   const asset = (await universe(c)).find(a => a.id === body?.assetId)
   if (!asset) return c.json({ error: 'unknown_asset' }, 404)
-  await sponsorLimit(c, taker)
-  const payer = await feePayer(c.env.FEE_PAYER_SECRET)
-  const q = new URLSearchParams({ inputMint: USDC, outputMint: asset.mint, amount: String(Math.round(usd * 1e6)), taker, payer: payer.address, slippageBps: '100' })
-  const r = await fetch(`${JUP_V2}/order?${q}`, { headers: jupHeaders(c.env) })
-  const o: any = await r.json().catch(() => null)
-  if (!r.ok || !o?.transaction || !o?.requestId) {
-    console.error('buy order:', r.status, o?.router, o?.errorCode, o?.errorMessage ?? o?.error)
-    return c.json({ error: 'no_order', code: o?.errorCode ?? null, message: o?.errorMessage ?? o?.error ?? null }, 502)
-  }
-  const { message, signers } = parseTx(fromB64(o.transaction))
-  if (!signers.includes(payer.address) || !signers.includes(taker)) return c.json({ error: 'not_sponsored' }, 502)
-  await (caches as any).default.put(orderCache(o.requestId), new Response(JSON.stringify({ message: toB64(message), taker }), { headers: { 'cache-control': 'max-age=180' } }))
-  // The payer signs before the wallet does. A wallet will not rewrite a transaction that already carries another
-  // signature (Phantom otherwise adds its own guard instructions, which changes the message and breaks the order).
-  // The signature covers only this exact message, which Jupiter built and the server keeps.
-  const presigned = toB64(await cosign(fromB64(o.transaction), payer))
-  return c.json({ requestId: o.requestId, transaction: presigned, outAmount: o.outAmount, priceImpact: o.priceImpact ?? null, router: o.router ?? null })
+  return sponsoredOrder(c, taker, USDC, asset.mint, String(Math.round(usd * 1e6)))
 })
+
+// { taker, assetId, fraction } -> a Jupiter order selling that share (0..1] of the wallet's onchain balance of the
+// asset for USDC, with Oto as fee payer. The amount comes from the chain, never from the app, so it cannot exceed
+// what the wallet holds.
+app.post('/v1/sell/order', async c => {
+  if (!c.env.FEE_PAYER_SECRET) return c.json({ error: 'sponsor_unavailable' }, 503)
+  const body = (await c.req.json().catch(() => null)) as { taker?: unknown; assetId?: unknown; fraction?: unknown } | null
+  const taker = String(body?.taker ?? ''), fraction = Number(body?.fraction)
+  if (!isAddress(taker)) return c.json({ error: 'invalid_taker' }, 400)
+  if (!(fraction > 0 && fraction <= 1)) return c.json({ error: 'invalid_amount' }, 400)
+  const asset = (await universe(c)).find(a => a.id === body?.assetId)
+  if (!asset) return c.json({ error: 'unknown_asset' }, 404)
+  const raw = await rawBalance(c.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com', taker, asset.mint)
+  // Basis points keep the arithmetic in integers; a full sale takes every last unit.
+  const amount = fraction === 1 ? raw : (raw * BigInt(Math.round(fraction * 10_000))) / 10_000n
+  if (amount <= 0n) return c.json({ error: 'nothing_to_sell' }, 400)
+  return sponsoredOrder(c, taker, asset.mint, USDC, amount.toString(), true)
+})
+
+/** The wallet's balance of one mint in base units, summed over its token accounts (classic and Token-2022). */
+async function rawBalance(rpc: string, owner: string, mint: string): Promise<bigint> {
+  const r = await fetch(rpc, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getTokenAccountsByOwner', params: [owner, { mint }, { encoding: 'jsonParsed', commitment: 'confirmed' }] }),
+  })
+  const j: any = await r.json()
+  return (j?.result?.value ?? []).reduce((sum: bigint, a: any) => sum + BigInt(a?.account?.data?.parsed?.info?.tokenAmount?.amount ?? '0'), 0n)
+}
 
 // { requestId, signedTransaction } -> the payer co-signs the order it built (byte for byte) and Jupiter sends it.
 app.post('/v1/buy/execute', async c => {
@@ -639,7 +684,7 @@ app.post('/v1/buy/execute', async c => {
     console.warn('buy execute rejected: order_expired', requestId.slice(0, 8))
     return c.json({ error: 'order_expired' }, 404)
   }
-  const order = (await hit.json()) as { message: string; taker: string }
+  const order = (await hit.json()) as { message: string; taker: string; sponsored?: boolean }
   let parsed: ReturnType<typeof parseTx>, tx: Uint8Array
   try {
     tx = fromB64(String(body?.signedTransaction ?? ''))
@@ -658,8 +703,9 @@ app.post('/v1/buy/execute', async c => {
     console.warn('buy execute rejected: not_signed', requestId.slice(0, 8))
     return c.json({ error: 'not_signed' }, 400)
   }
-  await sponsorLimit(c, order.taker)
-  const signed = await cosign(tx, await feePayer(c.env.FEE_PAYER_SECRET))
+  if (order.sponsored !== false) await sponsorLimit(c, order.taker)
+  // An unsponsored order (a sale with no gasless route) goes out as the wallet signed it; the payer is not in it.
+  const signed = order.sponsored === false ? tx : await cosign(tx, await feePayer(c.env.FEE_PAYER_SECRET))
   await (caches as any).default.delete(orderCache(requestId))
   const r = await fetch(`${JUP_V2}/execute`, {
     method: 'POST',
@@ -668,7 +714,7 @@ app.post('/v1/buy/execute', async c => {
   })
   const out: any = await r.json().catch(() => null)
   console.log('buy execute:', out?.status, out?.code ?? '', out?.signature?.slice(0, 12) ?? '')
-  if (out?.status === 'Success') await countSponsored(c, order.taker)
+  if (out?.status === 'Success' && order.sponsored !== false) await countSponsored(c, order.taker)
   else console.error('buy execute:', r.status, out?.code, out?.error)
   return c.json({ status: out?.status ?? 'Failed', signature: out?.signature ?? null, code: out?.code ?? null, error: out?.error ?? null }, r.ok ? 200 : 502)
 })

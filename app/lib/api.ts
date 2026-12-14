@@ -158,7 +158,17 @@ export const useSponsor = () =>
     enabled: !usingSamples(),
     staleTime: 5 * 60_000,
   })
-export type BuyOrder = { requestId: string; transaction: string; outAmount: string; priceImpact: number | null }
+export type BuyOrder = {
+  requestId: string
+  transaction: string
+  inAmount?: string
+  outAmount: string
+  priceImpact: number | null
+  /** false: no gasless route, so the wallet pays the network fee in SOL. */
+  sponsored?: boolean
+}
+/** Sells a share (0..1] of the wallet's onchain balance of the asset for USDC; the server reads the amount onchain. */
+export const sellOrder = (b: { taker: string; assetId: string; fraction: number }) => post<BuyOrder>('/v1/sell/order', b)
 export const buyOrder = (b: { taker: string; assetId: string; usd: number }) => post<BuyOrder>('/v1/buy/order', b)
 export const buyExecute = (b: { requestId: string; signedTransaction: string }) =>
   post<{ status: 'Success' | 'Failed'; signature: string | null; error: string | null }>('/v1/buy/execute', b)

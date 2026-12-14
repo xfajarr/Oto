@@ -52,6 +52,14 @@ function RootStack() {
             contentStyle: { backgroundColor: 'transparent' },
           }}
         />
+        <Stack.Screen
+          name="sell/[id]"
+          options={{
+            presentation: 'transparentModal',
+            animation: 'none', // <Sheet> animates it
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
+        />
       </Stack.Protected>
     </Stack>
   )

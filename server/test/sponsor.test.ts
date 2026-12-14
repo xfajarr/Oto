@@ -54,7 +54,9 @@ describe('sponsor helpers', () => {
 describe('gasless buy routes', () => {
   let cache: Map<string, string>
   let kv: Map<string, string>
-  let jupiter: { order?: unknown; executed?: { signedTransaction: string; requestId: string } }
+  let jupiter: { order?: Record<string, string>; executed?: { signedTransaction: string; requestId: string } }
+  let held: string[] // raw balances of the asset's token accounts, as the RPC returns them
+  let gaslessRoute: boolean // whether Jupiter quotes the pair with a payer
   let payer: Awaited<ReturnType<typeof keypair>>
   let taker: Awaited<ReturnType<typeof keypair>>
   const env = () => ({
@@ -81,6 +83,8 @@ describe('gasless buy routes', () => {
     cache = new Map()
     kv = new Map([['universe:v4', JSON.stringify({ at: Date.now(), assets: CURATED })]])
     jupiter = {}
+    held = ['1000000']
+    gaslessRoute = true
     ;(globalThis as any).caches = {
       default: {
         match: async (r: Request) => (cache.has(r.url) ? new Response(cache.get(r.url)) : undefined),
@@ -90,9 +94,13 @@ describe('gasless buy routes', () => {
     }
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any, init?: any) => {
       const u = new URL(String(url))
+      if (init?.body && JSON.parse(init.body).method === 'getTokenAccountsByOwner')
+        return Response.json({ result: { value: held.map((amount) => ({ account: { data: { parsed: { info: { tokenAmount: { amount } } } } } })) } })
       if (u.pathname.endsWith('/order')) {
         jupiter.order = Object.fromEntries(u.searchParams)
-        return Response.json({ requestId: 'req-1', transaction: toB64(unsignedTx([taker.address, payer.address])), outAmount: '123', priceImpact: -0.1, router: 'metis' })
+        if (u.searchParams.has('payer') && !gaslessRoute) return Response.json({ error: 'Failed to get quotes' }, { status: 400 })
+        const signers = u.searchParams.has('payer') ? [taker.address, payer.address] : [taker.address]
+        return Response.json({ requestId: 'req-1', transaction: toB64(unsignedTx(signers)), outAmount: '123', priceImpact: -0.1, router: 'metis' })
       }
       jupiter.executed = JSON.parse(init.body)
       return Response.json({ status: 'Success', signature: 'sig-1', code: 0 })
@@ -143,6 +151,32 @@ describe('gasless buy routes', () => {
     expect((await call('/v1/buy/execute', { requestId: 'req-1', signedTransaction: toB64(takerSigned) })).status).toBe(404)
   })
 
+  it('sells a share of the onchain balance for USDC, all of it when asked', async () => {
+    held = ['600000', '400001'] // two token accounts: 1,000,001 base units
+    const sell = (fraction: number) => call('/v1/sell/order', { taker: taker.address, assetId: CURATED[0].id, fraction })
+    expect((await sell(0.25)).status).toBe(200)
+    expect(jupiter.order).toMatchObject({ inputMint: CURATED[0].mint, outputMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', amount: '250000', taker: taker.address, payer: payer.address })
+    await sell(1)
+    expect(jupiter.order?.amount).toBe('1000001')
+  })
+  it('sells without the payer when no gasless route quotes it, and sends it as the wallet signed it', async () => {
+    gaslessRoute = false
+    const r = await call('/v1/sell/order', { taker: taker.address, assetId: CURATED[0].id, fraction: 1 })
+    const body = (await r.json()) as { transaction: string; sponsored: boolean }
+    expect(body.sponsored).toBe(false)
+    expect(jupiter.order?.payer).toBeUndefined()
+    const signed = await cosign(fromB64(body.transaction), await feePayer(taker.secret))
+    expect(await (await call('/v1/buy/execute', { requestId: 'req-1', signedTransaction: toB64(signed) })).json()).toMatchObject({ status: 'Success' })
+    expect(jupiter.executed?.signedTransaction).toBe(toB64(signed)) // untouched: no payer slot to fill
+    expect([...kv.keys()].filter((k) => k.startsWith('sp:'))).toHaveLength(0) // not a free one
+  })
+  it('refuses to sell nothing or a share outside (0, 1]', async () => {
+    held = []
+    expect(((await (await call('/v1/sell/order', { taker: taker.address, assetId: CURATED[0].id, fraction: 1 })).json()) as any).error).toBe('nothing_to_sell')
+    for (const fraction of [0, 1.5, -1])
+      expect((await call('/v1/sell/order', { taker: taker.address, assetId: CURATED[0].id, fraction })).status).toBe(400)
+    expect(jupiter.order).toBeUndefined()
+  })
   it('stops sponsoring a wallet after its daily free buys', async () => {
     kv.set(`sp:${new Date().toISOString().slice(0, 10)}:${taker.address}`, '10')
     const r = await order()
