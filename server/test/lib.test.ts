@@ -146,6 +146,7 @@ describe('brief', () => {
     expect(cleanHeadline('Announcement on NVIDIA (NVDAON) and NVIDIA xStock (NVDAX) Tokenized Balance Adjustment'))
       .toBe('Announcement on Nvidia and Nvidia xStock Tokenized Balance Adjustment')
     expect(cleanHeadline('Whale deposits 958,968 $SOL ($58M) now \u{1F680} https://x.test/a')).toBe('Whale deposits 958,968 SOL (58 million dollars) now')
+    expect(cleanHeadline('USA Rare Earth shares plunged 15% after a $300 million offering')).toBe('USA Rare Earth shares plunged 15 percent after a 300 million dollars offering')
     expect(cleanHeadline('Fed holds at 4.5% & Gold up...')).toBe('Fed holds at 4.5 percent and Gold up')
     expect(cleanHeadline('Huobi HTX Lists Tesla Stock Token TSLAX Perpetual Contract')).toBe('Huobi HTX Lists Tesla Stock Token TSLAx Perpetual Contract')
     expect(cleanHeadline('Traders posting an average loss of...')).toBe('Traders posting an average loss') // truncated tail loses dangling words

@@ -156,6 +156,7 @@ export function cleanHeadline(title: string, source = ''): string {
   t = t.replace(/\s*\(\$?[A-Z][A-Z0-9.]{1,7}\)/g, '')                       // (NVDAX), ($SOL); keeps ($58M)
     .replace(/\$([A-Za-z])/g, '$1')                                     // $SOL -> SOL
     .replace(/\$(\d[\d,.]*)\s?([KMBT])\b/g, (_, n, u) => `${n} ${UNITS[u]} dollars`)
+    .replace(/\$(\d[\d,.]*) (thousand|million|billion|trillion)\b/gi, '$1 $2 dollars')
     .replace(/\$(\d[\d,.]*)/g, '$1 dollars').replace(/%/g, ' percent').replace(/&/g, ' and ')
     .replace(/\b[A-Z]{5,}\b/g, w => TICKERS.get(w.toLowerCase()) ?? (ACRONYMS.test(w) ? w : w[0] + w.slice(1).toLowerCase()))
   let cut = /(?:\.\.\.|…)\s*$/.test(t)
