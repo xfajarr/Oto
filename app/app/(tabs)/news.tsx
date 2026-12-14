@@ -124,7 +124,7 @@ export default function News() {
           <View style={styles.radioCopy}>
             <T v="h2">Morning Radio</T>
             <T v="caption" color={C.label}>
-              Today’s market brief, read by Otto
+              Today’s brief, read by Otto
             </T>
           </View>
           <View style={styles.play}>
@@ -162,7 +162,7 @@ export default function News() {
         )
       )}
 
-      <View>
+      <View style={styles.more}>
         {more.map((s, i) => {
           const item = sourceOf(s)
           const asset = assetOf(s, item)
@@ -303,6 +303,7 @@ const styles = StyleSheet.create({
   badge: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 },
   sectionHead: { gap: 2, marginBottom: -12 },
   bucket: { paddingBottom: 4 },
+  more: { marginTop: -12 },
   storyRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingVertical: 16 },
   storyCopy: { flex: 1, minHeight: 84, gap: 8, justifyContent: 'space-between' },
   storyTitle: { fontSize: 16, lineHeight: 22, includeFontPadding: false },
