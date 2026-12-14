@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tabBarHeight } from '@/components/FloatingTabBar'
 import { HomeAssetRow } from '@/components/HomeAssetRow'
 import { AssetListSkeleton } from '@/components/skeletons'
-import { Attribution, Chip, Enter, ErrorRow, I, Screen, T } from '@/components/ui'
+import { Attribution, ChipGroup, Enter, ErrorRow, I, Screen, T } from '@/components/ui'
 import { C, F } from '@/constants/theme'
 import { AssetKind, useAssets, useRefresh } from '@/lib/api'
 
@@ -57,9 +57,7 @@ export default function Discover() {
           contentContainerStyle={styles.filters}
           style={styles.filterScroll}
         >
-          {KINDS.map((k) => (
-            <Chip key={k.label} label={k.label} on={kind === k.kind} onPress={() => setKind(k.kind)} />
-          ))}
+          <ChipGroup options={KINDS.map((k) => ({ key: k.kind, label: k.label }))} value={kind} onChange={setKind} />
         </ScrollView>
         {isLoading && <AssetListSkeleton />}
         {isError && <ErrorRow message="We couldn't load the assets." onRetry={() => refetch()} />}

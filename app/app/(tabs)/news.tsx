@@ -12,7 +12,7 @@ import { PressFeedback } from '@/components/PressFeedback'
 import { Bone, Shimmer } from '@/components/Skeleton'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { NewsListSkeleton } from '@/components/skeletons'
-import { ago, Attribution, Change, Chip, Enter, ErrorRow, I, Logo, Parts, Screen, T } from '@/components/ui'
+import { ago, Attribution, Change, ChipGroup, Enter, ErrorRow, I, Logo, Parts, Screen, T } from '@/components/ui'
 import { C } from '@/constants/theme'
 import { type Breaking, heldIds, type NewsItem, useAssets, useDigest, useNews, useRefresh } from '@/lib/api'
 import { type Bucket, bucketOf } from '@/lib/time'
@@ -113,9 +113,7 @@ export default function News() {
         </View>
         <Enter>
           <View accessibilityRole="tablist" style={styles.feeds}>
-            {FEEDS.map((feed) => (
-              <Chip key={feed.key} label={feed.label} on={tab === feed.key} onPress={() => setTab(feed.key)} />
-            ))}
+            <ChipGroup options={FEEDS} value={tab} onChange={setTab} />
           </View>
         </Enter>
         {tab === 'mine' && held.length === 0 && (

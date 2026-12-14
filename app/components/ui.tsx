@@ -1,7 +1,18 @@
 import { Image } from 'expo-image'
 import type { LucideIcon } from 'lucide-react-native'
-import { Children, Fragment, ReactNode, useState } from 'react'
-import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, withSpring } from 'react-native-reanimated'
+import { Children, Fragment, ReactNode, useEffect, useState } from 'react'
+import Animated, {
+  Easing,
+  FadeInDown,
+  interpolate,
+  interpolateColor,
+  ReduceMotion,
+  type SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { RefreshControl, ScrollView, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
@@ -100,6 +111,137 @@ export function Section({ title, children }: { title?: string; children: ReactNo
   )
 }
 
+export const GLIDE = { duration: 360, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }
+
+/**
+ * Selected index as a float that glides between options. `go` starts the glide on the tap itself and calls `then`
+ * when it lands: screens that re-render heavily on change (the chart) would otherwise freeze the glide midway.
+ * A newer tap cancels the older callback. Also follows value changes made elsewhere; starts at rest, no slide on mount.
+ */
+function useGlide(selected: number) {
+  const pos = useSharedValue(selected)
+  useEffect(() => {
+    pos.set(withTiming(selected, GLIDE))
+  }, [pos, selected])
+  const go = (i: number, then: () => void) =>
+    pos.set(withTiming(i, GLIDE, (finished) => finished && scheduleOnRN(then)))
+  return { pos, go }
+}
+
+/** Label whose colour fades from `off` to `on` as the selection reaches its index. */
+function GlideText({
+  pos,
+  index,
+  on,
+  off,
+  v,
+  children,
+}: {
+  pos: SharedValue<number>
+  index: number
+  on: string
+  off: string
+  v: keyof typeof V
+  children: string
+}) {
+  const color = useAnimatedStyle(() => ({
+    color: interpolateColor(Math.min(1, Math.abs(pos.get() - index)), [0, 1], [on, off]),
+  }))
+  return <Animated.Text style={[V[v], color]}>{children}</Animated.Text>
+}
+
+/** Filter chips with one pill that slides (and resizes) to the chosen chip. Place it in a horizontal ScrollView. */
+export function ChipGroup<K>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { key: K; label: string }[]
+  value: K
+  onChange: (k: K) => void
+}) {
+  const selected = Math.max(
+    0,
+    options.findIndex((o) => o.key === value),
+  )
+  const { pos, go } = useGlide(selected)
+  const [boxes, setBoxes] = useState<{ x: number; w: number }[]>([])
+  const ready = boxes.filter(Boolean).length === options.length
+  // Plain arrays built on the JS side: the style worklet below runs on the UI thread and cannot call JS callbacks.
+  const idx = options.map((_, i) => i)
+  const xs = ready ? boxes.map((b) => b.x) : []
+  const ws = ready ? boxes.map((b) => b.w) : []
+  const pill = useAnimatedStyle(() => {
+    if (xs.length < 2) return { opacity: xs.length ? 1 : 0, width: ws[0] ?? 0 }
+    const p = pos.get()
+    return {
+      opacity: 1,
+      width: interpolate(p, idx, ws),
+      transform: [{ translateX: interpolate(p, idx, xs) }],
+    }
+  })
+
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {/* Resting tints sit under the sliding pill, so the pill always covers them cleanly. */}
+      {ready &&
+        boxes.map((b, i) => (
+          <View
+            key={i}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: b.x,
+              width: b.w,
+              borderRadius: 22,
+              backgroundColor: C.fill,
+            }}
+          />
+        ))}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 22, backgroundColor: C.primary },
+          pill,
+        ]}
+      />
+      {options.map((o, i) => (
+        <PressFeedback
+          key={o.label}
+          onPress={() => {
+            if (i === selected) return
+            go(i, () => onChange(o.key))
+          }}
+          onLayout={(e) => {
+            const { x, width } = e.nativeEvent.layout
+            setBoxes((prev) => {
+              const next = [...prev]
+              next[i] = { x, w: width }
+              return next
+            })
+          }}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: i === selected }}
+          style={{
+            minHeight: 44,
+            justifyContent: 'center',
+            paddingHorizontal: 20,
+            borderRadius: 22,
+            // The sliding pill paints the chosen chip; the rest keep their own tint.
+            backgroundColor: ready ? 'transparent' : i === selected ? C.primary : C.fill,
+          }}
+        >
+          <GlideText pos={pos} index={i} on={C.onPrimary} off={C.label} v="bodyB">
+            {o.label}
+          </GlideText>
+        </PressFeedback>
+      ))}
+    </View>
+  )
+}
+
 export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <PressFeedback
@@ -135,17 +277,8 @@ export function Segmented<K extends string>({
   const [width, setWidth] = useState(0)
   const cell = (width - 8) / options.length
   const selected = options.findIndex((o) => o.key === value)
-  const thumb = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateX: withSpring(selected * cell, {
-          damping: 22,
-          stiffness: 280,
-          reduceMotion: ReduceMotion.System,
-        }),
-      },
-    ],
-  }))
+  const { pos, go } = useGlide(Math.max(0, selected))
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: pos.get() * cell }] }))
 
   return (
     <View
@@ -176,17 +309,20 @@ export function Segmented<K extends string>({
           ]}
         />
       )}
-      {options.map((o) => (
+      {options.map((o, i) => (
         <PressFeedback
           key={o.key}
-          onPress={() => onChange(o.key)}
+          onPress={() => {
+            if (i === selected) return
+            go(i, () => onChange(o.key))
+          }}
           accessibilityRole="tab"
           accessibilityState={{ selected: o.key === value }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
         >
-          <T v={compact ? 'captionB' : 'bodyB'} color={o.key === value ? C.onPrimary : C.label}>
+          <GlideText pos={pos} index={i} on={C.onPrimary} off={C.label} v={compact ? 'captionB' : 'bodyB'}>
             {o.label}
-          </T>
+          </GlideText>
         </PressFeedback>
       ))}
     </View>
